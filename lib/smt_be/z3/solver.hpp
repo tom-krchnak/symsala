@@ -50,9 +50,9 @@ struct Z3_Solver final : backend::Solver
         {
             switch ( _solver.check() )
             {
-                case z3::sat:       _status = SolverStatus::SAT;
-                case z3::unsat:     _status = SolverStatus::UNSAT;
-                case z3::unknown:   _status = SolverStatus::UNKNOWN;
+                case z3::sat:       _status = SolverStatus::SAT;     break;
+                case z3::unsat:     _status = SolverStatus::UNSAT;   break;
+                case z3::unknown:   _status = SolverStatus::UNKNOWN; break;
                 default:            UNREACHABLE();
             }
 

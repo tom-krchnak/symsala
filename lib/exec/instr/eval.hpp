@@ -24,6 +24,11 @@ private:
     Expr operand_address( const State &, const Instr &, u64 ) const;
     Expr read_operand( State &, const Instr &, u64 );
     void write_operand( State &, const Instr &, u64, const Expr & );
+
+    Result binary( State &, const Instr &, Expr::Op );
+    Result divide( State &, const Instr &, Expr::Op );
+    Result compare( State &, const Instr &, Expr::Op );
+    Result convert( State &, const Instr &, Opcode );
 };
 
 } // namespace sala::sym::exec::instr

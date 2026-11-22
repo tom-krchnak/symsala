@@ -1,7 +1,7 @@
 BUILD_DIR ?= build
 CMAKE ?= cmake
 
-.PHONY: symsala salac clean
+.PHONY: symsala salac test clean
 .DEFAULT_GOAL := symsala
 
 symsala:
@@ -11,6 +11,11 @@ symsala:
 salac:
 	$(CMAKE) -S . -B $(BUILD_DIR)
 	$(CMAKE) --build $(BUILD_DIR) --target salac
+
+test:
+	$(CMAKE) -S . -B $(BUILD_DIR) -DBUILD_TESTING=ON
+	$(CMAKE) --build $(BUILD_DIR) --target symsala-tests
+	ctest --test-dir $(BUILD_DIR) --output-on-failure
 
 clean:
 	$(CMAKE) -E rm -rf $(BUILD_DIR)

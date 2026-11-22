@@ -54,6 +54,12 @@ Expr Context::make( Op op, const Expr &a, const Expr &b, u64 p0, u64 p1 )
     return make( op, view< Expr >( args ), p0, p1 );
 }
 
+Expr Context::make( Op op, const Expr &a, const Expr &b, const Expr &c )
+{
+    const std::array args{ a, b, c };
+    return make( op, view< Expr >( args ) );
+}
+
 Sort Context::bool_sort() noexcept
 {
     return Sort( this, Kind::Bool );

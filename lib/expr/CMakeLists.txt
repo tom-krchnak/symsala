@@ -1,0 +1,9 @@
+target_sources(symsala-lib
+    PRIVATE
+        context.cpp
+        context.hpp
+        expr.cpp
+        expr.hpp
+        op.hpp
+        sort.hpp
+)

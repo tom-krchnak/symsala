@@ -1,0 +1,10 @@
+target_sources(symsala-lib
+    PRIVATE
+        context.cpp
+        context.hpp
+        error.hpp
+        model.cpp
+        model.hpp
+        solver.cpp
+        solver.hpp
+)

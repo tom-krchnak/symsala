@@ -2,6 +2,7 @@
 
 #include "core/config.hpp"
 #include "core/types.hpp"
+#include "smt/context.hpp"
 
 
 namespace sala::sym
@@ -25,6 +26,8 @@ private:
 
     const Program &_program;
     const ExecConfig &_config;
+
+    smt::Context _smt;
 };
 
 } // namespace sala::sym

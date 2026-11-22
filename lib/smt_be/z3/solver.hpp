@@ -1,0 +1,114 @@
+#pragma once
+
+#include "core/error.hpp"
+#include "smt_be/solver.hpp"
+#include "smt_be/types.hpp"
+#include "smt_be/z3/model.hpp"
+#include "smt_be/z3/utils.hpp"
+
+
+namespace sala::sym::smt
+{
+
+struct Z3_Solver final : backend::Solver
+{
+    Z3_Solver( z3::context &context )
+        : _solver( create_solver( context ) )
+    {}
+
+    void reset() override
+    {
+        try
+        {
+            _solver.reset();
+            _status = SolverStatus::UNKNOWN;
+        }
+        catch ( z3::exception &e )
+        {
+            throw BackendFailure( e.what() );
+        }
+    }
+
+    void add( ExprHandle assertion ) override
+    {
+        try
+        {
+            _solver.add( z3::expr( _solver.ctx(), ast( assertion ) ) );
+            _status = SolverStatus::UNKNOWN;
+        }
+        catch ( z3::exception &e )
+        {
+            throw BackendFailure( e.what() );
+        }
+    }
+
+    void prepare_model_terms( view< ExprHandle > ) override {}
+
+    SolverStatus check() override
+    {
+        try
+        {
+            switch ( _solver.check() )
+            {
+                case z3::sat:       _status = SolverStatus::SAT;
+                case z3::unsat:     _status = SolverStatus::UNSAT;
+                case z3::unknown:   _status = SolverStatus::UNKNOWN;
+                default:            UNREACHABLE();
+            }
+
+            return _status;
+        }
+        catch ( z3::exception &e )
+        {
+            throw BackendFailure( e.what() );
+        }
+    }
+
+    std::string reason_unknown() const override
+    {
+        if ( _status != SolverStatus::UNKNOWN )
+            return {};
+
+        try
+        {
+            return _solver.reason_unknown();
+        }
+        catch ( z3::exception &e )
+        {
+            throw BackendFailure( e.what() );
+        }
+    }
+
+    ptr< backend::Model > model() const override
+    {
+        ASSERT( _status == SolverStatus::SAT );
+
+        try
+        {
+            return make_ptr< Z3_Model >( _solver.get_model() );
+        }
+        catch ( z3::exception &e )
+        {
+            throw BackendFailure( e.what() );
+        }
+    }
+
+private:
+
+    z3::solver _solver;
+    SolverStatus _status = SolverStatus::UNKNOWN;
+
+
+    static z3::solver create_solver( z3::context &context )
+    {
+        auto base = z3::tactic( context, "default" );
+
+        auto simplify = z3::tactic( context, "ctx-simplify" );
+        z3::params params( context );
+        params.set( "max_steps", 100000u );
+
+        return ( z3::with( simplify, params ) & base ).mk_solver();
+    }
+};
+
+} // namespace sala::sym::smt

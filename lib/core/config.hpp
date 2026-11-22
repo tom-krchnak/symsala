@@ -1,6 +1,6 @@
 #pragma once
 
-#include "smt/types.hpp"
+#include "smt_be/types.hpp"
 
 
 namespace sala::sym

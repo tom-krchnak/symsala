@@ -4,6 +4,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <span>
+#include <utility>
 
 
 namespace sala::sym
@@ -23,6 +26,9 @@ using u64 = std::uint64_t;
 
 
 template< typename T >
+using view = std::span< const T >;
+
+template< typename T >
 using ptr = std::unique_ptr< T >;
 
 template< typename T, typename... Args >
@@ -30,5 +36,8 @@ constexpr auto make_ptr( Args &&... args )
 {
     return std::make_unique< T >( std::forward< Args >( args )... );
 }
+
+template< typename T >
+using opt = std::optional< T >;
 
 } // namespace sala::sym

@@ -13,7 +13,7 @@ target_include_directories(utility PUBLIC "${libutility_SOURCE_DIR}/include")
 FetchContent_Declare(
     libsala
     GIT_REPOSITORY https://github.com/staticafi/libsala.git
-    GIT_TAG        main
+    GIT_TAG        fix/symsala
     GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(libsala)

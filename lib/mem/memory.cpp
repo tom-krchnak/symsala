@@ -1,6 +1,6 @@
 #include "mem/memory.hpp"
+#include "mem/ops/ops.hpp"
 #include "mem/storage.hpp"
-#include "expr/context.hpp"
 
 namespace sala::sym
 {
@@ -15,22 +15,22 @@ Memory::State Memory::initial() const
     return State( make_ptr< mem::Data >() );
 }
 
-Memory::Step< Memory::AllocResult > Memory::allocate( State &&, const AllocRequest & ) const
+Memory::Step< Memory::AllocResult > Memory::allocate(
+    State &&state, const AllocRequest &request ) const
 {
-    return Step< AllocResult >::incomplete( _context.bool_val( true ),
-        mem::IncompleteReason::Unsupported, "memory allocation is not implemented" );
+    return mem::ops::allocate( _context, _layout, std::move( state ), request );
 }
 
-Memory::Step< Memory::Value > Memory::load( State &&, const Pointer &, const LoadSpec & ) const
+Memory::Step< Memory::Value > Memory::load( State &&state,
+    const Pointer &pointer, const LoadSpec &spec ) const
 {
-    return Step< Value >::incomplete( _context.bool_val( true ),
-        mem::IncompleteReason::Unsupported, "memory load is not implemented" );
+    return mem::ops::load( _context, _layout, std::move( state ), pointer, spec );
 }
 
-Memory::Step< Unit > Memory::store( State &&, const Pointer &, const Value &, const StoreSpec & ) const
+Memory::Step< Unit > Memory::store( State &&state, const Pointer &pointer,
+    const Value &value, const StoreSpec &spec ) const
 {
-    return Step< Unit >::incomplete( _context.bool_val( true ),
-        mem::IncompleteReason::Unsupported, "memory store is not implemented" );
+    return mem::ops::store( _context, _layout, std::move( state ), pointer, value, spec );
 }
 
 ptr< Memory > make_memory( const sala::Program &program,

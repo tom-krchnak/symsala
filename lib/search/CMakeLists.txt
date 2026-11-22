@@ -3,4 +3,6 @@ target_sources(symsala-lib
         search.cpp
         search.hpp
         types.hpp
+
+        dfs.hpp
 )

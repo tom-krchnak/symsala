@@ -48,9 +48,9 @@ struct Context
     Expr rne();
     Expr rtz();
 
-    Expr make( Op op, view< Expr > args, u32 param0 = 0, u32 param1 = 0 );
-    Expr make( Op op, const Expr &arg, u32 p0 = 0, u32 p1 = 0 );
-    Expr make( Op op, const Expr &a, const Expr &b, u32 p0 = 0, u32 p1 = 0 );
+    Expr make( Op op, view< Expr > args, u64 param0 = 0, u64 param1 = 0 );
+    Expr make( Op op, const Expr &arg, u64 p0 = 0, u64 p1 = 0 );
+    Expr make( Op op, const Expr &a, const Expr &b, u64 p0 = 0, u64 p1 = 0 );
     Expr make( Op op, const Expr &a, const Expr &b, const Expr &c );
 
     Expr const_array( Sort index, const Expr &value );

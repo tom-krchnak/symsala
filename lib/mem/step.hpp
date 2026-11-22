@@ -95,18 +95,14 @@ struct Step
             Success< State, T >{ std::move( state ), std::move( value ) } } };
     }
 
-    static Step fault( Expr guard,
-        FaultKind kind, std::string reason )
+    static Step failure( Expr guard, Fault fault )
     {
-        return Step{ Outcome{ std::move( guard ),
-            Fault{ kind, std::move( reason ) } } };
+        return Step{ Outcome{ std::move( guard ), std::move( fault ) } };
     }
 
-    static Step incomplete( Expr guard,
-        IncompleteReason kind, std::string reason )
+    static Step failure( Expr guard, Incomplete incomplete )
     {
-        return Step{ Outcome{ std::move( guard ),
-            Incomplete{ kind, std::move( reason ) } } };
+        return Step{ Outcome{ std::move( guard ), std::move( incomplete ) } };
     }
 
     void add_success( Expr guard, State state, T value )

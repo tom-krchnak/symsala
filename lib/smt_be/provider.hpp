@@ -31,7 +31,7 @@ struct Provider
     [[nodiscard]] virtual ExprHandle symbol( std::string_view name, expr::Sort, bool fresh ) = 0;
     [[nodiscard]] virtual ExprHandle rounding( bool nearest ) = 0;
 
-    [[nodiscard]] virtual ExprHandle make( expr::Op, view< ExprHandle >, u32, u32 ) = 0;
+    [[nodiscard]] virtual ExprHandle make( expr::Op, view< ExprHandle >, u64, u64 ) = 0;
     [[nodiscard]] virtual ExprHandle const_array( expr::Sort index, ExprHandle value ) = 0;
 
     [[nodiscard]] virtual u32 child_count( ExprHandle ) const = 0;

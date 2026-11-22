@@ -73,6 +73,16 @@ Expr::Op Expr::op() const
     return ctx().backend().op( _handle );
 }
 
+opt< u64 > Expr::numeral_u64() const
+{
+    return ctx().backend().numeral_u64( _handle );
+}
+
+Expr Expr::simplify( u32 max_steps ) const
+{
+    return Expr( _owner, ctx().backend().simplify( _handle, max_steps ) );
+}
+
 std::string Expr::numeral_string() const
 {
     return ctx().backend().numeral_string( _handle );

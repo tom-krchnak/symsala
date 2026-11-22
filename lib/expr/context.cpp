@@ -21,7 +21,7 @@ Expr Context::bv_val( u64 value, u32 width )
     return Expr( this, backend().numeral_u64( value, width ) );
 }
 
-Expr Context::make( Op op, view< Expr > args, u32 p0, u32 p1 )
+Expr Context::make( Op op, view< Expr > args, u64 p0, u64 p1 )
 {
     std::vector< smt::ExprHandle > handles;
     handles.reserve( args.size() );
@@ -37,7 +37,18 @@ Expr Context::make( Op op, view< Expr > args, u32 p0, u32 p1 )
     return Expr( this, backend().make( op, handles, p0, p1 ) );
 }
 
-Expr Context::make( Op op, const Expr &a, const Expr &b, u32 p0, u32 p1 )
+Expr Context::fresh( std::string_view prefix, Sort sort )
+{
+    ASSERT( &sort.ctx() == this );
+    return Expr( this, backend().symbol( prefix, sort, true ) );
+}
+
+Expr Context::make( Op op, const Expr &arg, u64 p0, u64 p1 )
+{
+    return make( op, view< Expr >( &arg, 1 ), p0, p1 );
+}
+
+Expr Context::make( Op op, const Expr &a, const Expr &b, u64 p0, u64 p1 )
 {
     const std::array args{ a, b };
     return make( op, view< Expr >( args ), p0, p1 );

@@ -1,6 +1,7 @@
 #include "smt_be/provider.hpp"
 #include "smt_be/z3/solver.hpp"
 
+#include <limits>
 #include <vector>
 
 
@@ -117,8 +118,11 @@ struct Z3_Backend final : backend::Provider
         return own( Z3_mk_const_array( _ctx, sort, ast( value ) ) );
     }
 
-    ExprHandle make( Expr::Op op, view< ExprHandle > args, u32 p0, u32 p1 ) override
+    ExprHandle make( Expr::Op op, view< ExprHandle > args, u64 p0, u64 p1 ) override
     {
+        ASSERT( p0 <= std::numeric_limits< u32 >::max() );
+        ASSERT( p1 <= std::numeric_limits< u32 >::max() );
+
         return own( make_ast( op, args, p0, p1 ) );
     }
 

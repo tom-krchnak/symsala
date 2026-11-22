@@ -2,8 +2,10 @@
 
 #include "core/config.hpp"
 #include "core/types.hpp"
+#include "exec/state.hpp"
 #include "expr/context.hpp"
 #include "mem/memory.hpp"
+#include "search/search.hpp"
 #include "smt/context.hpp"
 
 
@@ -32,7 +34,15 @@ private:
     smt::Context _smt;
     Expr::Context &_ctx;
 
-    ptr< Memory > _mem;
+    ptr< Memory > _memory;
+
+    exec::StateManager _states;
+    ptr< Searcher > _search;
+
+    void init();
+    void reset();
+
+    void init_program();
 };
 
 } // namespace sala::sym

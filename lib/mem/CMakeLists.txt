@@ -1,0 +1,9 @@
+target_sources(symsala-lib
+    PRIVATE
+        memory.cpp
+        memory.hpp
+        state.cpp
+        state.hpp
+        step.hpp
+        storage.hpp
+)

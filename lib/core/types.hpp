@@ -38,6 +38,15 @@ constexpr auto make_ptr( Args &&... args )
 }
 
 template< typename T >
+using ref = std::unique_ptr< T >;
+
+template< typename T, typename... Args >
+constexpr auto make_ref( Args &&... args )
+{
+    return std::make_shared< T >( std::forward< Args >( args )... );
+}
+
+template< typename T >
 using opt = std::optional< T >;
 
 } // namespace sala::sym

@@ -2,6 +2,8 @@
 
 #include "core/config.hpp"
 #include "core/types.hpp"
+#include "expr/context.hpp"
+#include "mem/memory.hpp"
 #include "smt/context.hpp"
 
 
@@ -28,6 +30,9 @@ private:
     const ExecConfig &_config;
 
     smt::Context _smt;
+    Expr::Context &_ctx;
+
+    ptr< Memory > _mem;
 };
 
 } // namespace sala::sym

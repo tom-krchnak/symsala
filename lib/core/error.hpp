@@ -3,23 +3,53 @@
 #include <source_location>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <utility>
 
 
 namespace sala::sym
 {
 
-namespace detail
+namespace exc
 {
 
-template< typename... Args >
-std::runtime_error fail( std::source_location loc, Args &&... args )
-{
-    std::ostringstream oss;
-    oss << loc.file_name() << ":" << loc.line() << ":" << loc.column() << "\n";
-    ( oss << ... << args ) << "\n";
+using loc = std::source_location;
 
-    throw std::runtime_error( oss.str() );
-}
+struct Error : std::runtime_error
+{
+    using base_t = std::runtime_error;
+
+    template< typename... Args >
+    explicit Error( loc loc, Args &&... args )
+        : base_t( concat( loc, std::forward< Args >( args )... ) )
+    {}
+
+private:
+
+    template< typename... Args >
+    static std::string concat( loc loc, Args &&... args )
+    {
+        std::stringstream oss;
+
+        oss << loc.file_name()  << ":"
+            << loc.line()       << ":"
+            << loc.column()     << "\n\t";
+
+        ( oss << ... << args ) << "\n";
+
+        return oss.str();
+    }
+};
+
+struct Unsupported : Error
+{
+    template< typename... Args >
+    explicit Unsupported( loc loc, Args &&... args )
+        : Error( loc, "unsupported: ", std::forward< Args >( args )... )
+    {}
+};
+
+} // namespace exc
 
 [[noreturn]] inline void unreachable()
 {
@@ -30,16 +60,22 @@ std::runtime_error fail( std::source_location loc, Args &&... args )
 #   endif
 }
 
-} // namespace detail
-
-
-#define ERROR( ... ) detail::fail( \
-    std::source_location::current() __VA_OPT__(,) __VA_ARGS__ )
-
-#define ASSERT( COND, ... ) do { const bool cond = ( COND ); \
-    if ( !cond ) throw ERROR( __VA_ARGS__ ); } while ( false )
-
-#define UNREACHABLE() detail::unreachable()
-
-
 } // namespace sala::sym
+
+
+#define MK_ERROR( NAME, ... ) NAME( ::sala::sym::exc::loc::current() __VA_OPT__(,) __VA_ARGS__ )
+
+#define ASSERT( COND, ... )                                         \
+    do                                                              \
+    {                                                               \
+        const bool cond = ( COND );                                 \
+        if ( !cond )                                                \
+            throw ERROR( "assert: " __VA_OPT__(,) __VA_ARGS__ );    \
+                                                                    \
+    } while ( false )
+
+
+#define       ERROR( ... ) MK_ERROR( ::sala::sym::exc::Error,        __VA_ARGS__ )
+#define UNSUPPORTED( ... ) MK_ERROR( ::sala::sym::exc::Unsupported,  __VA_ARGS__ )
+
+#define UNREACHABLE() unreachable()

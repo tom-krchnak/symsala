@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/config.hpp"
 #include "core/types.hpp"
 
 
@@ -16,13 +17,14 @@ enum class RunResult
 
 struct Executor
 {
-    Executor( const Program &program );
+    Executor( const Program &program, const ExecConfig &config );
 
     RunResult run();
 
 private:
 
     const Program &_program;
+    const ExecConfig &_config;
 };
 
 } // namespace sala::sym

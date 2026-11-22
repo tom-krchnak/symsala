@@ -2,13 +2,11 @@
 
 #include "sala/streaming.hpp"
 
-#include "core/error.hpp"
 #include "core/types.hpp"
 #include "exec/exec.hpp"
 
 #include <fstream>
 #include <iostream>
-#include <stdexcept>
 
 
 namespace
@@ -16,7 +14,7 @@ namespace
 
 using namespace sala::sym;
 
-static Program parse_program( const std::string &input )
+Program parse_program( const std::string &input )
 {
     std::ifstream in( input );
 
@@ -30,7 +28,8 @@ void run( const Options &opts )
 {
     Program program = parse_program( opts.input );
 
-    Executor exec( program );
+    ExecConfig config;
+    Executor exec( program, config );
     exec.run();
 }
 

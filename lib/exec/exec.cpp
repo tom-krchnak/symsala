@@ -3,8 +3,9 @@
 namespace sala::sym
 {
 
-Executor::Executor( const Program &program )
+Executor::Executor( const Program &program, const ExecConfig &config )
     : _program( program )
+    , _config( config )
 {}
 
 RunResult Executor::run()

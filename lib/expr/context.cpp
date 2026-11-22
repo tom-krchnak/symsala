@@ -1,10 +1,47 @@
 #include "expr/context.hpp"
+#include "smt_be/provider.hpp"
+
+#include <array>
+#include <vector>
 
 #include <limits>
 
 
 namespace sala::sym::expr
 {
+
+Expr Context::bool_val( bool value )
+{
+    return Expr( this, backend().boolean( value ) );
+}
+
+Expr Context::bv_val( u64 value, u32 width )
+{
+    ASSERT( width != 0 );
+    return Expr( this, backend().numeral_u64( value, width ) );
+}
+
+Expr Context::make( Op op, view< Expr > args, u32 p0, u32 p1 )
+{
+    std::vector< smt::ExprHandle > handles;
+    handles.reserve( args.size() );
+
+    for ( const auto &arg : args )
+    {
+        ASSERT( arg.valid() );
+        ASSERT( &arg.ctx() == this );
+
+        handles.push_back( arg._handle );
+    }
+
+    return Expr( this, backend().make( op, handles, p0, p1 ) );
+}
+
+Expr Context::make( Op op, const Expr &a, const Expr &b, u32 p0, u32 p1 )
+{
+    const std::array args{ a, b };
+    return make( op, view< Expr >( args ), p0, p1 );
+}
 
 Sort Context::bool_sort() noexcept
 {

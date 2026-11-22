@@ -14,6 +14,44 @@ Expr::Expr( Context *owner, smt::ExprHandle handle )
     ASSERT( handle != 0 );
 }
 
+Expr::Expr( const Expr &other )
+    : _owner( other._owner )
+    , _handle( other._handle )
+{
+    if ( _owner )
+        _owner->backend().retain( _handle );
+}
+
+Expr::Expr( Expr &&other ) noexcept
+    : _owner( std::exchange( other._owner, nullptr ) )
+    , _handle( std::exchange( other._handle, 0 ) )
+{}
+
+Expr &Expr::operator=( const Expr &other )
+{
+    if ( this != &other )
+    {
+        Expr copy( other );
+        *this = std::move( copy );
+    }
+
+    return *this;
+}
+
+Expr &Expr::operator=( Expr &&other ) noexcept
+{
+    if ( this != &other )
+    {
+        if ( _owner )
+            _owner->backend().release( _handle );
+
+        _owner = std::exchange( other._owner, nullptr );
+        _handle = std::exchange( other._handle, 0 );
+    }
+
+    return *this;
+}
+
 Expr::~Expr()
 {
     if ( _owner != nullptr )

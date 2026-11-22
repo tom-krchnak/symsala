@@ -17,7 +17,7 @@ struct Searcher
     virtual void update( const exec::State &parent, view< exec::State * > successors ) = 0;
 
     virtual bool empty() const = 0;
-    virtual std::size_t size() const = 0;
+    virtual u64 size() const = 0;
 };
 
 

@@ -29,7 +29,7 @@ void run( const Options &opts )
     Program program = parse_program( opts.input );
 
     ExecConfig config;
-    Executor exec( program, config );
+    exec::Executor exec( program, config );
     exec.run();
 }
 

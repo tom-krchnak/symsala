@@ -1,0 +1,29 @@
+#pragma once
+
+#include "exec/instr/outcome.hpp"
+#include "exec/memory.hpp"
+#include "expr/context.hpp"
+
+namespace sala::sym::exec::instr
+{
+
+struct Evaluator
+{
+    Evaluator( const Program &program, MemoryAccess &memory )
+        : _program( program ), _memory( memory ), _ctx( memory.ctx() )
+    {}
+
+    Result step( State &state );
+
+private:
+    const Program &_program;
+    MemoryAccess &_memory;
+    Expr::Context &_ctx;
+
+    u64 operand_size( const State &, const Instr &, u64 ) const;
+    Expr operand_address( const State &, const Instr &, u64 ) const;
+    Expr read_operand( State &, const Instr &, u64 );
+    void write_operand( State &, const Instr &, u64, const Expr & );
+};
+
+} // namespace sala::sym::exec::instr

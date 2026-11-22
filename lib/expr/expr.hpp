@@ -66,7 +66,7 @@ struct Expr
     [[nodiscard]] std::string numeral_string() const;
 
     [[nodiscard]] bool identical( const Expr &other ) const;
-    [[nodiscard]] std::size_t identity_hash() const;
+    [[nodiscard]] u64 identity_hash() const;
     [[nodiscard]] std::string str() const;
 
     [[nodiscard]] Expr simplify( u32 max_steps = 0 ) const;
@@ -78,7 +78,7 @@ private:
 
     Expr( Context *owner, smt::ExprHandle handle );
     //
-    // friend class ExprContext;
+    friend struct expr::Context;
     // friend class Backend;
     friend class smt::Solver;
     friend class smt::Model;

@@ -62,7 +62,7 @@ enum class SubBytePolicy
 
 struct AccessSpec
 {
-    u32 value_bits  = 0;
+    u64 value_bits  = 0;
     u64 byte_extent = 0;
     u64 alignment   = 1;
 

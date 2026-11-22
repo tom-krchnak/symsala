@@ -3,5 +3,10 @@ target_sources(symsala-lib
         exec.cpp
         exec.hpp
         state.hpp
-        stepper.hpp
+        memory.cpp
+        memory.hpp
+
+        instr/eval.cpp
+        instr/eval.hpp
+        instr/outcome.hpp
 )

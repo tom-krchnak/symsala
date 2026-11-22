@@ -11,6 +11,16 @@
 namespace sala::sym::exec
 {
 
+struct Frame
+{
+    u32 function = 0;
+    u32 block = 0;
+    u32 instruction = 0;
+
+    std::vector< Expr > locals;
+    std::vector< Expr > params;
+};
+
 struct State
 {
     State( u32 id, mem::State mem )
@@ -20,16 +30,23 @@ struct State
 
     u32 id;
     mem::State mem;
+
+    std::vector< Expr > constants;
+    std::vector< Expr > statics;
+    std::vector< Frame > frames;
+
+    Frame &frame() { return frames.back(); }
+    const Frame &frame() const { return frames.back(); }
 };
 
 struct StateManager
 {
-    State &create( const Memory &memory )
+    State &create( mem::State memory )
     {
         if ( _next_id == max_value< u32 > )
             throw ERROR( "execution state IDs exhausted" );
 
-        _states.push_back( make_ptr< State >( _next_id++, memory.initial() ) );
+        _states.push_back( make_ptr< State >( _next_id++, std::move( memory ) ) );
         return *_states.back();
     }
 

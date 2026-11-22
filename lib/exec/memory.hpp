@@ -1,0 +1,27 @@
+#pragma once
+
+#include "exec/state.hpp"
+
+namespace sala::sym::exec
+{
+
+struct MemoryAccess
+{
+    MemoryAccess( const Program &program, const ExecConfig &config, Expr::Context &context );
+
+    mem::State initial() const { return _memory->initial(); }
+    mem::State fork( const mem::State &state ) const { return _memory->fork( state ); }
+
+    Expr allocate( State &, const AllocRequest & );
+    Expr load( State &, const Expr &address, u64 bytes );
+    void store( State &, const Expr &address, u64 bytes, const Expr &value );
+
+    Expr::Context &ctx() const { return _memory->expr_ctx(); }
+    TargetLayout layout() const { return _memory->layout(); }
+
+private:
+
+    ptr< Memory > _memory;
+};
+
+} // namespace sala::sym::exec

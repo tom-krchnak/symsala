@@ -10,7 +10,7 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
     Memory::State &&state, const Expr &pointer, const Expr &value, const StoreSpec &spec )
 {
     using Step = Memory::Step< Unit >;
-    Result< Step > r;
+    using ERR = ErrorResultStep< Step >;
 
     check_expr( ctx, pointer );
     check_expr( ctx, value );
@@ -20,18 +20,18 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
         return Step::success( guard, std::move( state ), Unit{} );
 
     if ( !spec.enable.is_true() )
-        return r.Incomplete( guard, "symbolically enabled stores are not supported" );
+        return ERR::Incomplete( guard, "symbolically enabled stores are not supported" );
 
     if ( !value.is_bv() || value.width() != spec.access.value_bits )
-        return r.Incomplete( guard, "stored value width does not match the access" );
+        return ERR::Incomplete( guard, "stored value width does not match the access" );
 
     auto &data = memory_data( state );
     const auto checked = check_access( data, layout, pointer, spec.access, AccessKind::Write );
     if ( const auto *fault = std::get_if< Fault >( &checked ) )
-        return r.Failure( guard, *fault );
+        return ERR::Failure( guard, *fault );
 
     if ( const auto *incomplete = std::get_if< mem::Incomplete >( &checked ) )
-        return r.Failure( guard, *incomplete );
+        return ERR::Failure( guard, *incomplete );
 
     const auto address = std::get< u64 >( checked );
 

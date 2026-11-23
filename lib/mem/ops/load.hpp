@@ -11,7 +11,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     Memory::State &&state, const Expr &pointer, const Memory::LoadSpec &spec )
 {
     using Step = Memory::Step< Expr >;
-    Result< Step > r;
+    using ERR = ErrorResultStep< Step >;
 
     check_expr( ctx, pointer );
     check_expr( ctx, spec.enable );
@@ -26,7 +26,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
 
     if ( !spec.enable.is_true() )
     {
-        return r.Incomplete( guard,
+        return ERR::Incomplete( guard,
             "conditional loads require a literal enable and disabled loads need a fallback" );
     }
 
@@ -34,10 +34,10 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     const auto checked = check_access( data, layout, pointer, spec.access, AccessKind::Read );
 
     if ( const auto *fault = std::get_if< Fault >( &checked ) )
-        return r.Failure( guard, *fault );
+        return ERR::Failure( guard, *fault );
 
     if ( const auto *incomplete = std::get_if< mem::Incomplete >( &checked ) )
-        return r.Failure( guard, *incomplete );
+        return ERR::Failure( guard, *incomplete );
 
     const auto address = std::get< u64 >( checked );
 
@@ -46,7 +46,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     {
         const auto &cell = data.storage.read( address + i - 1 );
         if ( std::holds_alternative< std::monostate >( cell ) )
-            return r.Uninitialized( guard, "read of an uninitialized byte" );
+            return ERR::Uninitialized( guard, "read of an uninitialized byte" );
 
         const auto *native = std::get_if< u8 >( &cell );
         Expr byte = native ? ctx.bv_val( *native, 8 ) : std::get< Expr >( cell );

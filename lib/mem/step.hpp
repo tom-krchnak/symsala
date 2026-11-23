@@ -139,4 +139,161 @@ struct Step
     PrecisionEffect precision;
 };
 
-} // namespace sala::sym
+struct ErrorResult
+{
+    static mem::Fault InvalidAccess( std::string reason )
+    {
+        return mem::Fault{ FaultKind::InvalidAccess, std::move( reason ) };
+    }
+
+    static mem::Fault OutOfBounds( std::string reason )
+    {
+        return mem::Fault{ FaultKind::OutOfBounds, std::move( reason ) };
+    }
+
+    static mem::Fault Uninitialized( std::string reason )
+    {
+        return mem::Fault{ FaultKind::Uninitialized, std::move( reason ) };
+    }
+
+    static mem::Fault InvalidFree( std::string reason )
+    {
+        return mem::Fault{ FaultKind::InvalidFree, std::move( reason ) };
+    }
+
+    static mem::Fault UseAfterLifetime( std::string reason )
+    {
+        return mem::Fault{ FaultKind::UseAfterLifetime, std::move( reason ) };
+    }
+
+    static mem::Fault PermissionDenied( std::string reason )
+    {
+        return mem::Fault{ FaultKind::PermissionDenied, std::move( reason ) };
+    }
+
+    static mem::Fault Misaligned( std::string reason )
+    {
+        return mem::Fault{ FaultKind::Misaligned, std::move( reason ) };
+    }
+
+    static mem::Fault OverlappingCopy( std::string reason )
+    {
+        return mem::Fault{ FaultKind::OverlappingCopy, std::move( reason ) };
+    }
+
+    static mem::Incomplete Incomplete( std::string reason )
+    {
+        return mem::Incomplete{ IncompleteReason::Unsupported, std::move( reason ) };
+    }
+
+    static mem::Incomplete EnumerationLimit( std::string reason )
+    {
+        return mem::Incomplete{ IncompleteReason::EnumerationLimit, std::move( reason ) };
+    }
+
+    static mem::Incomplete SolverUnknown( std::string reason )
+    {
+        return mem::Incomplete{ IncompleteReason::SolverUnknown, std::move( reason ) };
+    }
+
+    static mem::Incomplete SolverTimeout( std::string reason )
+    {
+        return mem::Incomplete{ IncompleteReason::SolverTimeout, std::move( reason ) };
+    }
+
+    static mem::Incomplete SolverFailure( std::string reason )
+    {
+        return mem::Incomplete{ IncompleteReason::SolverFailure, std::move( reason ) };
+    }
+
+    static mem::Incomplete ResourceLimit( std::string reason )
+    {
+        return mem::Incomplete{ IncompleteReason::ResourceLimit, std::move( reason ) };
+    }
+};
+
+template< typename Step >
+struct ErrorResultStep
+{
+    static Step Failure( Expr guard, mem::Fault fault )
+    {
+        return Step::failure( std::move( guard ), std::move( fault ) );
+    }
+
+    static Step Failure( Expr guard, mem::Incomplete incomplete )
+    {
+        return Step::failure( std::move( guard ), std::move( incomplete ) );
+    }
+
+    static Step InvalidAccess( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::InvalidAccess( std::move( reason ) ) );
+    }
+
+    static Step OutOfBounds( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::OutOfBounds( std::move( reason ) ) );
+    }
+
+    static Step Uninitialized( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::Uninitialized( std::move( reason ) ) );
+    }
+
+    static Step InvalidFree( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::InvalidFree( std::move( reason ) ) );
+    }
+
+    static Step UseAfterLifetime( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::UseAfterLifetime( std::move( reason ) ) );
+    }
+
+    static Step PermissionDenied( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::PermissionDenied( std::move( reason ) ) );
+    }
+
+    static Step Misaligned( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::Misaligned( std::move( reason ) ) );
+    }
+
+    static Step OverlappingCopy( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::OverlappingCopy( std::move( reason ) ) );
+    }
+
+    static Step Incomplete( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::Incomplete( std::move( reason ) ) );
+    }
+
+    static Step EnumerationLimit( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::EnumerationLimit( std::move( reason ) ) );
+    }
+
+    static Step SolverUnknown( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::SolverUnknown( std::move( reason ) ) );
+    }
+
+    static Step SolverTimeout( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::SolverTimeout( std::move( reason ) ) );
+    }
+
+    static Step SolverFailure( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::SolverFailure( std::move( reason ) ) );
+    }
+
+    static Step ResourceLimit( Expr guard, std::string reason )
+    {
+        return Failure( std::move( guard ), ErrorResult::ResourceLimit( std::move( reason ) ) );
+    }
+};
+
+} // namespace sala::sym::mem

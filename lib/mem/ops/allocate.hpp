@@ -15,19 +15,19 @@ inline Memory::Step< Memory::AllocResult > allocate( Expr::Context &ctx,
     using AllocResult = Memory::AllocResult;
     using Step = Memory::Step< AllocResult >;
 
-    Result< Step > r;
+    using ERR = ErrorResultStep< Step >;
 
     check_expr( ctx, request.size );
     auto guard = ctx.bool_val( true );
     if ( !request.size.is_bv() || request.size.width() != layout.ptr_bits )
-        return r.Incomplete( guard, "allocation extent must have pointer width" );
+        return ERR::Incomplete( guard, "allocation extent must have pointer width" );
 
     const auto size = concrete( request.size );
     if ( !size )
-        return r.Incomplete( guard, "allocation requires a concrete size" );
+        return ERR::Incomplete( guard, "allocation requires a concrete size" );
 
     if ( !power_of_two( request.alignment ) )
-        return r.Incomplete( guard, "allocation requires power of two alignment" );
+        return ERR::Incomplete( guard, "allocation requires power of two alignment" );
 
     auto &data = memory_data( state );
     const u64 remainder = data.next_address % request.alignment;
@@ -37,7 +37,7 @@ inline Memory::Step< Memory::AllocResult > allocate( Expr::Context &ctx,
     if ( data.next_address == 0 || padding > layout.max() - data.next_address
             || reserved - 1 > layout.max() - ( data.next_address + padding )
             || data.next_object == std::numeric_limits< u64 >::max() )
-        return r.ResourceLimit( guard, "memory address space exhausted" );
+        return ERR::ResourceLimit( guard, "memory address space exhausted" );
 
     const u64 base = data.next_address + padding;
     const auto id = data.next_object++;

@@ -14,5 +14,4 @@ target_sources(symsala-lib
         ops/load.hpp
         ops/store.hpp
         ops/utils.hpp
-        ops/error.hpp
 )

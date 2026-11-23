@@ -8,4 +8,5 @@ add_custom_target(symsala-tests
         eval-control-test
         eval-operand-test
         mem-allocator-test
+        mem-deallocate-test
 )

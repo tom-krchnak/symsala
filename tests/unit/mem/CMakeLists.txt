@@ -57,3 +57,13 @@ add_executable(mem-fill-test
 target_link_libraries(mem-fill-test PRIVATE symsala-test-support)
 
 add_test(NAME mem-fill COMMAND mem-fill-test)
+
+add_executable(mem-symbolize-test
+    "${PROJECT_SOURCE_DIR}/tests/unit/eval/main.cpp"
+    symbolize_test.cpp
+    fixture/memory.hpp
+)
+
+target_link_libraries(mem-symbolize-test PRIVATE symsala-test-support)
+
+add_test(NAME mem-symbolize COMMAND mem-symbolize-test)

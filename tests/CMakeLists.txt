@@ -13,4 +13,5 @@ add_custom_target(symsala-tests
         mem-copy-test
         mem-access-test
         mem-fill-test
+        mem-symbolize-test
 )

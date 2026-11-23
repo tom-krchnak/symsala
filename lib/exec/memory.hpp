@@ -23,6 +23,7 @@ struct MemoryAccess
         const Expr &extent, OverlapPolicy );
 
     void fill( State &, const Expr &dst, const Expr &value, const Expr &extent );
+    void symbolize( State &, const Expr &dst, const Expr &extent );
 
     Expr::Context &ctx() const { return _memory->expr_ctx(); }
     TargetLayout layout() const { return _memory->layout(); }

@@ -120,4 +120,10 @@ void MemoryAccess::fill( State &state, const Expr &dst,
     apply( state, _memory->fill( std::move( memory ), dst, value, extent ) );
 }
 
+void MemoryAccess::symbolize( State &state, const Expr &dst, const Expr &extent )
+{
+    auto memory = _memory->fork( state.mem );
+    apply( state, _memory->symbolize( std::move( memory ), dst, extent ) );
+}
+
 } // namespace sala::sym::exec

@@ -51,6 +51,12 @@ Memory::Step< Unit > Memory::fill( State &&state, const Pointer &dst,
     return mem::ops::fill( _context, _layout, std::move( state ), dst, value, extent );
 }
 
+Memory::Step< Unit > Memory::symbolize( State &&state, const Pointer &dst,
+    const Extent &extent ) const
+{
+    return mem::ops::symbolize( _context, _layout, std::move( state ), dst, extent );
+}
+
 Memory::State Memory::retire_scope( State &&state, mem::ScopeId scope ) const
 {
     mem::memory_data( state ).allocator.retire_scope( scope );

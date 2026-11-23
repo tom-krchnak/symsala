@@ -119,6 +119,11 @@ struct MemoryFixture
         accept( state, memory.fill( std::move( state ), dst, value, pointer( bytes ) ) );
     }
 
+    void symbolize( const Expr &dst, u64 bytes )
+    {
+        accept( state, memory.symbolize( std::move( state ), dst, pointer( bytes ) ) );
+    }
+
     void deallocate( const Expr &address )
     {
         accept( state, memory.deallocate( std::move( state ), address ) );

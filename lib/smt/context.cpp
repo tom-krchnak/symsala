@@ -10,8 +10,18 @@ static ptr< backend::Provider > select_provider( ProviderKind kind )
     return make_z3();
 }
 
+static ptr< backend::Provider > require_provider( ptr< backend::Provider > provider )
+{
+    ASSERT( provider != nullptr, "SMT context requires a provider" );
+    return provider;
+}
+
 Context::Context( ProviderKind kind )
-    : _provider( select_provider( kind ) )
+    : Context( select_provider( kind ) )
+{}
+
+Context::Context( ptr< backend::Provider > provider )
+    : _provider( require_provider( std::move( provider ) ) )
     , _terms( *_provider )
     , _solvers( *_provider, _terms )
 {}

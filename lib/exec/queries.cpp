@@ -8,6 +8,25 @@
 namespace sala::sym::exec
 {
 
+mem::Incomplete to_incomplete( const QueryFailure &failure )
+{
+    using Reason = mem::IncompleteReason;
+
+    switch ( failure.kind )
+    {
+        case QueryFailureKind::Unknown:
+            return { Reason::SolverUnknown, failure.reason };
+        case QueryFailureKind::Timeout:
+            return { Reason::SolverTimeout, failure.reason };
+        case QueryFailureKind::Unsupported:
+            return { Reason::Unsupported, failure.reason };
+        case QueryFailureKind::Failure:
+            return { Reason::SolverFailure, failure.reason };
+    }
+
+    UNREACHABLE();
+}
+
 template< typename T, typename Action >
 static QueryResult< T > run_query( Action &&action )
 {

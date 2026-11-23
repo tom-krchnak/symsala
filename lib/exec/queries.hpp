@@ -1,6 +1,7 @@
 #pragma once
 
 #include "smt/solver.hpp"
+#include "mem/step.hpp"
 
 #include <string>
 #include <variant>
@@ -25,6 +26,8 @@ struct QueryFailure
     std::string reason;
 };
 
+mem::Incomplete to_incomplete( const QueryFailure & );
+
 template< typename T >
 using QueryResult = std::variant< T, QueryUnsatisfiable, QueryFailure >;
 
@@ -47,6 +50,7 @@ private:
 
     void check_expr( const Expr & ) const;
     void reset( view< Expr > assumptions );
+
     QueryFailure unknown() const;
 
     smt::SolverFactory &_solvers;

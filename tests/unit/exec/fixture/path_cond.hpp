@@ -14,6 +14,7 @@ struct PathCondFixture
         auto solver = solvers.create();
         for ( const auto &constraint : constraints )
             solver.add( constraint );
+
         return solver.check();
     }
 

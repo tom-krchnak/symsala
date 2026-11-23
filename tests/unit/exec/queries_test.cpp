@@ -174,8 +174,10 @@ SYMSALA_TEST( execution_queries )
         SYMSALA_CHECK( sampled.is_numeral() );
         SYMSALA_CHECK( f.answer( f.queries.may_be_true( equals_sample ) ) );
         SYMSALA_CHECK( !f.answer( f.queries.must_be_true( equals_sample ) ) );
+
         const std::array fixed{ f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 7, 8 ) ) };
         const auto unique = f.value( f.queries.get_value( x, fixed ) );
+
         SYMSALA_CHECK( f.answer( f.queries.must_be_true(
             f.ctx.make( Expr::Op::Eq, x, unique ), fixed ) ) );
     } );
@@ -208,6 +210,7 @@ SYMSALA_TEST( execution_queries )
             solver.add( f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( value, 8 ) ) );
             const std::array terms{ x };
             solver.prepare_model_terms( terms );
+
             SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
             return solver.model();
         };
@@ -215,6 +218,7 @@ SYMSALA_TEST( execution_queries )
         auto first = make_model( 7 );
         auto moved = std::move( first );
         auto assigned = make_model( 9 );
+
         SYMSALA_CHECK_EXPR( f.solvers, assigned.eval( x ), f.ctx.bv_val( 9, 8 ) );
         assigned = std::move( moved );
         SYMSALA_CHECK_EXPR( f.solvers, assigned.eval( x ), f.ctx.bv_val( 7, 8 ) );
@@ -232,6 +236,7 @@ SYMSALA_TEST( execution_queries )
             SYMSALA_CHECK_THROWS_AS( f.queries.may_be_true( condition ), exc::Error );
             SYMSALA_CHECK_THROWS_AS( f.queries.must_be_true( condition ), exc::Error );
         }
+
         SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
     } );
 
@@ -250,6 +255,7 @@ SYMSALA_TEST( execution_queries )
             SYMSALA_CHECK_THROWS_AS( f.queries.get_value(
                 f.ctx.bv_val( 7, 8 ), invalid ), exc::Error );
         }
+
         SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
     } );
 
@@ -261,6 +267,7 @@ SYMSALA_TEST( execution_queries )
         SYMSALA_CHECK_THROWS_AS( f.queries.get_value( Expr{} ), exc::Error );
         SYMSALA_CHECK_THROWS_AS( f.queries.get_value(
             other.terms().bv_val( 7, 8 ) ), exc::Error );
+
         const auto expected = f.ctx.bv_val( 9, 8 );
         SYMSALA_CHECK_EXPR( f.solvers, f.value( f.queries.get_value( expected ) ), expected );
     } );

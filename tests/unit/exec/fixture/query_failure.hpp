@@ -1,0 +1,258 @@
+#pragma once
+
+#include "framework.hpp"
+#include "exec/queries.hpp"
+#include "smt/context.hpp"
+#include "smt/error.hpp"
+
+
+namespace sala::sym::test
+{
+
+enum class QueryStage
+{
+    None,
+    Make,
+    Reset,
+    Add,
+    PrepareTerms,
+    PrepareCheck,
+    Check,
+    FinishCheck,
+    ReasonUnknown,
+    Model,
+    Eval,
+};
+
+struct QueryFaults
+{
+    void hit( QueryStage current )
+    {
+        if ( stage != current )
+            return;
+
+        if ( skip )
+        {
+            --skip;
+            return;
+        }
+
+        stage = QueryStage::None;
+        if ( kind == exec::QueryFailureKind::Unsupported )
+            throw smt::Unsupported( reason );
+
+        throw smt::BackendFailure( reason );
+    }
+
+    QueryStage stage = QueryStage::None;
+    exec::QueryFailureKind kind = exec::QueryFailureKind::Failure;
+    std::string reason = "injected failure";
+
+    u32 skip = 0;
+    bool unknown = false;
+    u32 finished = 0;
+    u32 models = 0;
+};
+
+struct FaultModel final : smt::backend::Model
+{
+    FaultModel( QueryFaults &faults, ptr< smt::backend::Model > model )
+        : faults( faults ), model( std::move( model ) )
+    {}
+
+    smt::ExprHandle eval( smt::ExprHandle expr, bool completion ) const override
+    {
+        faults.hit( QueryStage::Eval );
+        return model->eval( expr, completion );
+    }
+
+    QueryFaults &faults;
+    ptr< smt::backend::Model > model;
+};
+
+struct FaultSolver final : smt::backend::Solver
+{
+    FaultSolver( QueryFaults &faults, ptr< smt::backend::Solver > solver )
+        : faults( faults ), solver( std::move( solver ) )
+    {}
+
+    void reset() override
+    {
+        faults.hit( QueryStage::Reset );
+        solver->reset();
+    }
+
+    void add( smt::ExprHandle assertion ) override
+    {
+        faults.hit( QueryStage::Add );
+        solver->add( assertion );
+    }
+
+    void prepare_model_terms( view< smt::ExprHandle > terms ) override
+    {
+        faults.hit( QueryStage::PrepareTerms );
+        solver->prepare_model_terms( terms );
+    }
+
+    void prepare_check() override
+    {
+        faults.hit( QueryStage::PrepareCheck );
+        solver->prepare_check();
+    }
+
+    void finish_check() override
+    {
+        ++faults.finished;
+        faults.hit( QueryStage::FinishCheck );
+        solver->finish_check();
+    }
+
+    smt::SolverStatus check() override
+    {
+        faults.hit( QueryStage::Check );
+        return faults.unknown ? smt::SolverStatus::UNKNOWN : solver->check();
+    }
+
+    std::string reason_unknown() const override
+    {
+        faults.hit( QueryStage::ReasonUnknown );
+        return faults.unknown ? faults.reason : solver->reason_unknown();
+    }
+
+    ptr< smt::backend::Model > model() const override
+    {
+        ++faults.models;
+        faults.hit( QueryStage::Model );
+        return make_ptr< FaultModel >( faults, solver->model() );
+    }
+
+    QueryFaults &faults;
+    ptr< smt::backend::Solver > solver;
+};
+
+struct FaultProvider final : smt::backend::Provider
+{
+    explicit FaultProvider( QueryFaults &faults )
+        : faults( faults ), provider( smt::make_z3() )
+    {}
+
+    smt::ProviderKind kind() const noexcept override { return provider->kind(); }
+    const char *version() const override { return provider->version(); }
+    void retain( smt::ExprHandle expr ) noexcept override { provider->retain( expr ); }
+    void release( smt::ExprHandle expr ) noexcept override { provider->release( expr ); }
+
+    Expr::Sort sort( Expr::Context &ctx, smt::ExprHandle expr ) const override
+    {
+        return provider->sort( ctx, expr );
+    }
+
+    Expr::Op op( smt::ExprHandle expr ) const override { return provider->op( expr ); }
+    smt::ExprHandle boolean( bool value ) override { return provider->boolean( value ); }
+
+    smt::ExprHandle numeral( std::string_view value, u32 width ) override
+    {
+        return provider->numeral( value, width );
+    }
+
+    smt::ExprHandle numeral_u64( u64 value, u32 width ) override
+    {
+        return provider->numeral_u64( value, width );
+    }
+
+    smt::ExprHandle symbol( std::string_view name, expr::Sort sort, bool fresh ) override
+    {
+        return provider->symbol( name, sort, fresh );
+    }
+
+    smt::ExprHandle rounding( bool nearest ) override { return provider->rounding( nearest ); }
+
+    smt::ExprHandle make( expr::Op op, view< smt::ExprHandle > args, u64 a, u64 b ) override
+    {
+        faults.hit( QueryStage::Make );
+        return provider->make( op, args, a, b );
+    }
+
+    smt::ExprHandle const_array( expr::Sort index, smt::ExprHandle value ) override
+    {
+        return provider->const_array( index, value );
+    }
+
+    u32 child_count( smt::ExprHandle expr ) const override
+    {
+        return provider->child_count( expr );
+    }
+
+    smt::ExprHandle child( smt::ExprHandle expr, u32 index ) const override
+    {
+        return provider->child( expr, index );
+    }
+
+    u32 param( smt::ExprHandle expr, u32 index ) const override
+    {
+        return provider->param( expr, index );
+    }
+
+    opt< u64 > numeral_u64( smt::ExprHandle expr ) const override
+    {
+        return provider->numeral_u64( expr );
+    }
+
+    std::string numeral_string( smt::ExprHandle expr ) const override
+    {
+        return provider->numeral_string( expr );
+    }
+
+    bool identical( smt::ExprHandle a, smt::ExprHandle b ) const override
+    {
+        return provider->identical( a, b );
+    }
+
+    u64 hash( smt::ExprHandle expr ) const override { return provider->hash( expr ); }
+
+    std::string display( smt::ExprHandle expr ) const override
+    {
+        return provider->display( expr );
+    }
+
+    smt::ExprHandle simplify( smt::ExprHandle expr, u32 steps ) override
+    {
+        return provider->simplify( expr, steps );
+    }
+
+    ptr< smt::backend::Solver > solver() override
+    {
+        return make_ptr< FaultSolver >( faults, provider->solver() );
+    }
+
+    QueryFaults &faults;
+    ptr< smt::backend::Provider > provider;
+};
+
+struct QueryFailureFixture
+{
+    template< typename T >
+    void failure( const exec::QueryResult< T > &result, exec::QueryFailureKind kind )
+    {
+        const auto *error = std::get_if< exec::QueryFailure >( &result );
+
+        SYMSALA_CHECK( error );
+        SYMSALA_CHECK_EQUAL( error->kind, kind );
+        SYMSALA_CHECK_EQUAL( error->reason, faults.reason );
+    }
+
+    void recovered()
+    {
+        faults.unknown = false;
+        const auto result = queries.may_be_true( ctx.bool_val( true ) );
+        const auto *answer = std::get_if< bool >( &result );
+
+        SYMSALA_CHECK( answer && *answer );
+    }
+
+    QueryFaults faults;
+    smt::Context owner{ make_ptr< FaultProvider >( faults ) };
+    Expr::Context &ctx = owner.terms();
+    exec::Queries queries{ owner.solvers() };
+};
+
+} // namespace sala::sym::test

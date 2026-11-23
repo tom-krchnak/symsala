@@ -12,6 +12,7 @@ namespace sala::sym::smt
 struct Context
 {
     explicit Context( ProviderKind kind );
+    explicit Context( ptr< backend::Provider > provider );
     ~Context();
 
     Context( const Context & ) = delete;

@@ -3,8 +3,6 @@
 #include "mem/ops/utils.hpp"
 #include "expr/context.hpp"
 
-#include <algorithm>
-
 
 namespace sala::sym::mem::ops
 {
@@ -26,24 +24,13 @@ inline Memory::Step< Memory::AllocResult > allocate( Expr::Context &ctx,
     if ( !size )
         return ERR::Incomplete( guard, "allocation requires a concrete size" );
 
-    if ( !power_of_two( request.alignment ) )
-        return ERR::Incomplete( guard, "allocation requires power of two alignment" );
-
     auto &data = memory_data( state );
-    const u64 remainder = data.next_address % request.alignment;
-    const u64 padding = remainder == 0 ? 0 : request.alignment - remainder;
-    const u64 reserved = std::max< u64 >( *size, 1 );
+    const auto allocated = data.allocator.allocate( layout, request, *size );
+    if ( const auto *incomplete = std::get_if< mem::Incomplete >( &allocated ) )
+        return ERR::Failure( guard, *incomplete );
 
-    if ( data.next_address == 0 || padding > layout.max() - data.next_address
-            || reserved - 1 > layout.max() - ( data.next_address + padding )
-            || data.next_object == std::numeric_limits< u64 >::max() )
-        return ERR::ResourceLimit( guard, "memory address space exhausted" );
-
-    const u64 base = data.next_address + padding;
-    const auto id = data.next_object++;
-    data.next_address = reserved > layout.max() - base ? 0 : base + reserved;
-    data.objects.push_back( Object{ id, base, *size, request.duration,
-        request.scope, request.permissions } );
+    const auto &allocation = std::get< Allocator::Allocation >( allocated );
+    const u64 base = allocation.base;
 
     if ( request.contents != InitialContents::Uninitialized )
     {
@@ -58,7 +45,7 @@ inline Memory::Step< Memory::AllocResult > allocate( Expr::Context &ctx,
     }
 
     return Step::success( guard, std::move( state ),
-        AllocResult{ id, ctx.bv_val( base, layout.ptr_bits ) } );
+        AllocResult{ allocation.id, ctx.bv_val( base, layout.ptr_bits ) } );
 }
 
 } // namespace sala::sym::mem::ops

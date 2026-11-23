@@ -68,29 +68,13 @@ inline Access check_access( const Data &data, TargetLayout layout,
     if ( !address )
         return ERR::Incomplete( "symbolic memory address" );
 
-    if ( *address == 0 )
-        return ERR::InvalidAccess( "null memory access" );
-
     if ( *address % spec.alignment )
         return ERR::Misaligned( "misaligned memory access" );
 
-    for ( const auto &object : data.objects )
-    {
-        if ( *address < object.base )
-            continue;
-        if ( *address - object.base >= object.size )
-            continue;
+    if ( const auto fault = data.allocator.check_access( *address, spec.byte_extent, kind ) )
+        return *fault;
 
-        if ( spec.byte_extent > object.size - ( *address - object.base ) )
-            return ERR::OutOfBounds( "access crosses allocation boundary" );
-
-        if ( kind == AccessKind::Read ? !object.permissions.read : !object.permissions.write )
-            return ERR::PermissionDenied( "memory permission denied" );
-
-        return *address;
-    }
-
-    return ERR::InvalidAccess( "address does not belong to an allocation" );
+    return *address;
 }
 
 } // namespace sala::sym::mem::ops

@@ -1,6 +1,6 @@
 #include "framework.hpp"
-#include "memory_fixture.hpp"
-#include "eval/fixture.hpp"
+#include "fixture/memory.hpp"
+#include "eval/fixture/evaluator.hpp"
 
 #include <array>
 #include <initializer_list>

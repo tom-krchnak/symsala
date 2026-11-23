@@ -1,5 +1,5 @@
 #include "framework.hpp"
-#include "fixture.hpp"
+#include "fixture/allocator.hpp"
 #include "mem/storage.hpp"
 #include "expr/context.hpp"
 

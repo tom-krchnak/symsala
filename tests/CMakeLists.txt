@@ -7,4 +7,5 @@ add_custom_target(symsala-tests
         eval-conversion-test
         eval-control-test
         eval-operand-test
+        mem-allocator-test
 )

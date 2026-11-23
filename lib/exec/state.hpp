@@ -82,6 +82,12 @@ struct StateManager
 
     const auto &states() const { return _states; }
 
+    void reset()
+    {
+        _states.clear();
+        _next_id = 0;
+    }
+
 private:
 
     std::vector< ptr< State > > _states;

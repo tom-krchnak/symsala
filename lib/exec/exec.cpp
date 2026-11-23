@@ -11,8 +11,8 @@ Executor::Executor( const Program &program, const ExecConfig &config )
     , _config( config )
     , _smt( _config.solver.provider )
     , _ctx( _smt.terms() )
-    , _memory( _program, _config, _ctx )
-    , _eval( _program, _memory )
+    , _memory( program, _config, _ctx )
+    , _eval( program, _memory )
 {}
 
 RunResult Executor::run()
@@ -22,7 +22,7 @@ RunResult Executor::run()
 
     execute();
 
-    return RunResult::Incomplete;
+    return RunResult::Exhausted;
 }
 
 
@@ -34,16 +34,19 @@ void Executor::init()
 
 void Executor::reset()
 {
-
+    _search.reset();
+    _states.reset();
 }
 
 void Executor::init_program()
 {
+    _program.entry();
+
     exec::State &initial = _states.create( _memory.initial() );
 
     for ( const auto &constant : _program.constants() )
     {
-        const auto size = _ctx.bv_val( constant.num_bytes(), _memory.layout().ptr_bits );
+        const auto size = extent( constant.num_bytes() );
         const auto address = _memory.allocate( initial,
             AllocRequest{ .size = size, .duration = StorageDuration::Global } );
 
@@ -56,6 +59,112 @@ void Executor::init_program()
                 _ctx.bv_val( constant.bytes()[ i ], 8 ) );
         }
     }
+
+    for ( const auto &variable : _program.statics() )
+    {
+        const auto size = extent( variable.num_bytes() );
+        initial.statics.push_back( _memory.allocate( initial,
+            AllocRequest{ .size = size, .duration = StorageDuration::Global } ) );
+    }
+
+    if ( _program.has_initializer() )
+        enter( initial, _program.initial_index(), {}, initial.new_scope() );
+    else
+        enter_entry( initial );
+
+    _search->start( initial );
+}
+
+Expr Executor::extent( u64 bytes ) const
+{
+    if ( bytes > _memory.layout().max() )
+        throw UNSUPPORTED( "object size exceeds pointer width" );
+
+    return _ctx.bv_val( bytes, _memory.layout().ptr_bits );
+}
+
+Expr Executor::allocate_stack( State &state, u64 bytes, mem::ScopeId scope )
+{
+    AllocRequest request
+    {
+        .size = extent( bytes ),
+        .duration = StorageDuration::Stack,
+        .scope = scope
+    };
+
+    return _memory.allocate( state, request );
+}
+
+std::vector< Expr > Executor::init_entry( State &state, mem::ScopeId scope )
+{
+    const auto &params = _program.entry().parameters();
+    if ( params.empty() )
+        return {};
+
+    const auto ptr_bytes = _memory.layout().ptr_bits / 8;
+    const bool return_buffer = params.size() == 1
+        && params[ 0 ].num_bytes() == ptr_bytes;
+    const bool main_abi = params.size() == 3
+        && params[ 0 ].num_bytes() == ptr_bytes
+        && params[ 1 ].num_bytes() == 4
+        && params[ 2 ].num_bytes() == ptr_bytes;
+
+    if ( !return_buffer && !main_abi )
+        throw UNSUPPORTED( "entry function signature" );
+
+    std::vector< Expr > args;
+    args.push_back( allocate_stack( state, 4, scope ) );
+
+    if ( main_abi )
+    {
+        const auto argv = allocate_stack( state, ptr_bytes, scope );
+        _memory.store( state, argv, ptr_bytes,
+            _ctx.bv_val( 0, _memory.layout().ptr_bits ) );
+
+        args.push_back( _ctx.bv_val( 0, 32 ) );
+        args.push_back( argv );
+    }
+
+    return args;
+}
+
+void Executor::enter_entry( State &state )
+{
+    const auto scope = state.new_scope();
+    const auto args = init_entry( state, scope );
+
+    enter( state, _program.entry_index(), args, scope );
+}
+
+void Executor::enter( State &state, u32 function_index,
+    view< Expr > args, mem::ScopeId scope )
+{
+    const auto &function = _program.function( function_index );
+
+    if ( function.is_external() )
+        throw UNSUPPORTED( "external entry function" );
+
+    if ( function.basic_blocks().empty() )
+        throw ERROR( "function has no entry block" );
+
+    if ( args.size() != function.parameters().size() )
+        throw UNSUPPORTED( "function argument count" );
+
+    Frame frame{ .function = function_index, .scope = scope };
+
+    for ( const auto &param : function.parameters() )
+        frame.params.push_back( allocate_stack( state, param.num_bytes(), frame.scope ) );
+
+    for ( const auto &local : function.local_variables() )
+        frame.locals.push_back( allocate_stack( state, local.num_bytes(), frame.scope ) );
+
+    for ( u64 i = 0; i < args.size(); ++i )
+    {
+        _memory.store( state, frame.params[ i ],
+            function.parameters()[ i ].num_bytes(), args[ i ] );
+    }
+
+    state.frames.push_back( std::move( frame ) );
 }
 
 void Executor::execute()
@@ -91,13 +200,29 @@ void Executor::handle( State &state, instr::Advance && )
 void Executor::handle( State &state, instr::Return && )
 {
     ASSERT( !state.frames.empty(), "cannot return without a frame" );
+
+    const auto function_id = state.frame().function;
+    const bool from_initializer = _program.is_initializer( function_id );
+
     _memory.retire_frame( state );
     state.frames.pop_back();
 
-    if ( state.frames.empty() )
-        _search->update( state, {} );
-    else
+    if ( !state.frames.empty() )
+    {
         handle( state, instr::Advance{} );
+        return;
+    }
+
+    if ( from_initializer )
+    {
+        enter_entry( state );
+        State *successors[] = { &state };
+        _search->update( state, successors );
+
+        return;
+    }
+
+    _search->update( state, {} );
 }
 
 void Executor::handle( State &state, instr::Halt && )
@@ -109,8 +234,9 @@ void Executor::handle( State &state, instr::Jump &&jump )
 {
     ASSERT( !state.frames.empty(), "cannot jump without a frame" );
 
-    auto &func = _program.functions().at( state.frame().function );
-    auto block_count = func.basic_blocks().size();
+    const auto &function = _program.function( state.frame().function );
+    auto block_count = function.basic_blocks().size();
+
     ASSERT( jump.block < block_count, "jump target is out of bounds" );
 
     state.frame().block = jump.block;
@@ -124,6 +250,7 @@ void Executor::handle( State &state, instr::Branch &&branch )
 {
     ASSERT( branch.condition.valid() && branch.condition.is_bool(),
         "branch condition must be a Boolean expression" );
+
     ASSERT( branch.condition.is_true() || branch.condition.is_false(),
         "symbolic branches are not implemented" );
 

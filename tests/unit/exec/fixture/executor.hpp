@@ -1,0 +1,114 @@
+#pragma once
+
+#include "framework.hpp"
+#include "exec/exec.hpp"
+
+#include <initializer_list>
+
+
+namespace sala::sym::test
+{
+
+struct ExecutorFixture
+{
+    struct Operand
+    {
+        u32 index;
+        Descriptor descriptor;
+    };
+
+    explicit ExecutorFixture( unsigned bits = 64 )
+    {
+        program.set_num_cpu_bits( bits );
+    }
+
+    u32 function( const std::string &name = "main",
+        std::initializer_list< u64 > locals = {}, std::initializer_list< u64 > params = {} )
+    {
+        const auto index = static_cast< u32 >( program.functions().size() );
+        auto &function = program.push_back_function( name );
+        function.push_back_basic_block();
+        for ( const auto bytes : locals )
+            function.push_back_local_variable().set_num_bytes( bytes );
+        for ( const auto bytes : params )
+            function.push_back_parameter().set_num_bytes( bytes );
+        return index;
+    }
+
+    u32 block( u32 function )
+    {
+        auto &f = program.function_ref( function );
+        const auto index = static_cast< u32 >( f.basic_blocks().size() );
+        f.push_back_basic_block();
+        return index;
+    }
+
+    u32 constant( u64 value, u32 bytes )
+    {
+        SYMSALA_CHECK( bytes <= sizeof( value ) );
+        const auto index = static_cast< u32 >( program.constants().size() );
+        auto &constant = program.push_back_constant();
+        for ( u32 i = 0; i < bytes; ++i )
+            constant.push_back_byte( static_cast< u8 >( value >> ( 8 * i ) ) );
+        return index;
+    }
+
+    u32 global( u64 bytes )
+    {
+        const auto index = static_cast< u32 >( program.static_variables().size() );
+        program.push_back_static_variable().set_num_bytes( bytes );
+        return index;
+    }
+
+    Instr &emit( u32 function, u32 block, Opcode opcode,
+        std::initializer_list< Operand > operands = {}, Modifier modifier = Modifier::NONE )
+    {
+        auto &instr = program.function_ref( function ).basic_block_ref( block )
+            .push_back_instruction();
+        instr.set_opcode( opcode );
+        instr.set_modifier( modifier );
+        for ( const auto &operand : operands )
+            instr.push_back_operand( operand.index, operand.descriptor );
+        return instr;
+    }
+
+    u32 expect_equal( u32 function, u32 source, Operand value, u64 expected, u32 bytes )
+    {
+        auto &f = program.function_ref( function );
+        const auto condition = static_cast< u32 >( f.local_variables().size() );
+
+        f.push_back_local_variable().set_num_bytes( 1 );
+        const auto literal = constant( expected, bytes );
+        const auto good = block( function );
+        const auto bad = block( function );
+
+        emit( function, source, Opcode::EQUAL, {
+            { condition, Descriptor::LOCAL },
+            value,
+            { literal, Descriptor::CONSTANT }
+        }, Modifier::UNSIGNED );
+
+        emit( function, source, Opcode::BRANCH, { { condition, Descriptor::LOCAL } } );
+
+        auto &branch = program.function_ref( function ).basic_block_ref( source );
+        branch.push_back_successor( bad );
+        branch.push_back_successor( good );
+
+        emit( function, bad, Opcode::__INVALID__ );
+        return good;
+    }
+
+    exec::RunResult run()
+    {
+        if ( !executor )
+            executor = make_ptr< exec::Executor >( program, config );
+
+        return executor->run();
+    }
+
+    Program program;
+    ExecConfig config;
+    ptr< exec::Executor > executor;
+};
+
+} // namespace sala::sym::test

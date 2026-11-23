@@ -11,6 +11,7 @@ add_custom_target(symsala-tests
         exec-path-cond-test
         exec-queries-test
         exec-query-failures-test
+        exec-executor-test
         mem-allocator-test
         mem-deallocate-test
         mem-retire-test

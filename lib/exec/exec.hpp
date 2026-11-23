@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/config.hpp"
+#include "core/program.hpp"
 #include "core/types.hpp"
 #include "exec/instr/eval.hpp"
 #include "exec/memory.hpp"
@@ -29,7 +30,7 @@ struct Executor
 
 private:
 
-    const Program &_program;
+    ProgramView _program;
     const ExecConfig &_config;
 
     smt::Context _smt;
@@ -47,6 +48,13 @@ private:
     void reset();
 
     void init_program();
+    std::vector< Expr > init_entry( State &, mem::ScopeId scope );
+
+    void enter_entry( State & );
+    void enter( State &, u32 function, view< Expr > args, mem::ScopeId scope );
+
+    Expr allocate_stack( State &, u64 bytes, mem::ScopeId scope );
+    Expr extent( u64 bytes ) const;
 
     void execute();
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/program.hpp"
 #include "exec/instr/outcome.hpp"
 #include "exec/memory.hpp"
 #include "expr/context.hpp"
@@ -16,7 +17,8 @@ struct Evaluator
     Result step( State &state );
 
 private:
-    const Program &_program;
+
+    ProgramView _program;
     MemoryAccess &_memory;
     Expr::Context &_ctx;
 

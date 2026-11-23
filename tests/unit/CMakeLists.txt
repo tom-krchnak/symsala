@@ -15,6 +15,7 @@ function(add_unit_test name source)
     add_test(NAME "${name}" COMMAND ${target})
 endfunction()
 
+add_subdirectory(core)
 add_subdirectory(eval)
 add_subdirectory(exec)
 add_subdirectory(mem)

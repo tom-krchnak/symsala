@@ -7,24 +7,7 @@ namespace sala::sym::exec::instr
 
 u64 Evaluator::operand_size( const State &state, const Instr &instr, u64 operand ) const
 {
-    const auto index = instr.operands().at( operand );
-    const auto &function = _program.functions()[ state.frame().function ];
-
-    switch ( instr.descriptors().at( operand ) )
-    {
-        case Descriptor::LOCAL:
-            return function.local_variables().at( index ).num_bytes();
-        case Descriptor::PARAMETER:
-            return function.parameters().at( index ).num_bytes();
-        case Descriptor::STATIC:
-            return _program.static_variables().at( index ).num_bytes();
-        case Descriptor::CONSTANT:
-            return _program.constants().at( index ).num_bytes();
-        case Descriptor::FUNCTION:
-            throw UNSUPPORTED( "function operand has no byte size" );
-    }
-
-    UNREACHABLE();
+    return _program.operand_size( state.frame().function, instr, operand );
 }
 
 Expr Evaluator::operand_address( const State &state, const Instr &instr, u64 operand ) const
@@ -187,9 +170,8 @@ Result Evaluator::step( State &state )
 
     const auto &frame = state.frame();
 
-    const auto &function = _program.functions().at( frame.function );
-    const auto &block = function.basic_blocks().at( frame.block );
-    const auto &instr = block.instructions().at( frame.instruction );
+    const auto &block = _program.block( frame.function, frame.block );
+    const auto &instr = _program.instr( frame.function, frame.block, frame.instruction );
 
     const bool is_signed = instr.modifier() == Modifier::SIGNED;
 

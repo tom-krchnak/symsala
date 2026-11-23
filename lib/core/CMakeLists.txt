@@ -3,5 +3,6 @@ target_sources(symsala-lib
         config.hpp
         error.hpp
         layout.hpp
+        program.hpp
         types.hpp
 )

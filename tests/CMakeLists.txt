@@ -3,6 +3,7 @@ add_subdirectory(unit)
 
 add_custom_target(symsala-tests
     DEPENDS
+        core-program-test
         eval-arithmetic-test
         eval-conversion-test
         eval-control-test

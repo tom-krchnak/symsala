@@ -61,6 +61,27 @@ void MemoryAccess::deallocate( State &state, const Expr &address )
     apply( state, _memory->deallocate( std::move( memory ), address ) );
 }
 
+void MemoryAccess::retire_scope( State &state, mem::ScopeId scope )
+{
+    auto memory = _memory->fork( state.mem );
+    state.mem = _memory->retire_scope( std::move( memory ), scope );
+}
+
+void MemoryAccess::retire_frame( State &state )
+{
+    ASSERT( !state.frames.empty(), "cannot retire memory without a frame" );
+
+    auto memory = _memory->fork( state.mem );
+    const auto &frame = state.frame();
+
+    ASSERT( frame.scope != 0, "frame has no assigned stack scope" );
+
+    for ( const auto scope : frame.dynamic_scopes )
+        memory = _memory->retire_scope( std::move( memory ), scope );
+
+    state.mem = _memory->retire_scope( std::move( memory ), frame.scope );
+}
+
 Expr MemoryAccess::load( State &state, const Expr &address, u64 bytes )
 {
     Memory::LoadSpec spec

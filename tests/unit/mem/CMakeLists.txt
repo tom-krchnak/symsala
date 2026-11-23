@@ -17,3 +17,13 @@ add_executable(mem-deallocate-test
 target_link_libraries(mem-deallocate-test PRIVATE symsala-test-support)
 
 add_test(NAME mem-deallocate COMMAND mem-deallocate-test)
+
+add_executable(mem-retire-test
+    "${PROJECT_SOURCE_DIR}/tests/unit/eval/main.cpp"
+    retire_test.cpp
+    fixture/memory.hpp
+)
+
+target_link_libraries(mem-retire-test PRIVATE symsala-test-support)
+
+add_test(NAME mem-retire COMMAND mem-retire-test)

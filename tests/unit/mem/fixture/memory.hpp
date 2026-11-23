@@ -48,7 +48,10 @@ struct MemoryFixture
         SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::Unsupported );
     }
 
-    Expr pointer( u64 address ) { return ctx.bv_val( address, memory.layout().ptr_bits ); }
+    Expr pointer( u64 address )
+    {
+        return ctx.bv_val( address, memory.layout().ptr_bits );
+    }
 
     Expr offset( const Expr &address, u64 bytes )
     {
@@ -58,10 +61,28 @@ struct MemoryFixture
     Expr allocate( u64 size, StorageDuration duration = StorageDuration::Heap,
         InitialContents contents = InitialContents::Zero )
     {
+        auto scope = duration == StorageDuration::Stack
+            ? opt< mem::ScopeId >( 1 )
+            : opt< mem::ScopeId >{};
+
         AllocRequest request{ .size = pointer( size ), .duration = duration,
-            .scope = duration == StorageDuration::Stack ? opt< mem::ScopeId >( 1 ) : opt< mem::ScopeId >{},
-            .contents = contents };
+            .scope = scope, .contents = contents };
+
         return accept( state, memory.allocate( std::move( state ), request ) ).base;
+    }
+
+    Expr allocate_stack( u64 size, mem::ScopeId scope,
+        InitialContents contents = InitialContents::Zero )
+    {
+        AllocRequest request{ .size = pointer( size ),
+            .duration = StorageDuration::Stack,
+            .scope = scope, .contents = contents };
+        return accept( state, memory.allocate( std::move( state ), request ) ).base;
+    }
+
+    void retire_scope( mem::ScopeId scope )
+    {
+        state = memory.retire_scope( std::move( state ), scope );
     }
 
     Memory::LoadSpec load_spec( u64 bytes )

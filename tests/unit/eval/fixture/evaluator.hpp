@@ -71,14 +71,27 @@ struct EvaluatorFixture
 
     void enter( u32 function_index )
     {
-        exec::Frame frame{ .function = function_index };
+        exec::Frame frame{ .function = function_index, .scope = state->new_scope() };
         const auto &function = program.functions().at( function_index );
         for ( const auto &parameter : function.parameters() )
-            frame.params.push_back( allocate( parameter.num_bytes() ) );
+        {
+            frame.params.push_back( allocate( parameter.num_bytes(),
+                StorageDuration::Stack, frame.scope ) );
+        }
+
         for ( const auto &local : function.local_variables() )
-            frame.locals.push_back( allocate( local.num_bytes() ) );
+        {
+            frame.locals.push_back( allocate( local.num_bytes(),
+                StorageDuration::Stack, frame.scope ) );
+        }
 
         state->frames.push_back( std::move( frame ) );
+    }
+
+    void leave()
+    {
+        memory->retire_frame( *state );
+        state->frames.pop_back();
     }
 
     Instr &add( Opcode opcode, il< Operand > operands = {},
@@ -136,8 +149,11 @@ struct EvaluatorFixture
     {
         auto &function = program.function_ref( state->frame().function );
         const auto index = static_cast< u32 >( function.parameters().size() );
+
         function.push_back_parameter().set_num_bytes( size );
-        state->frame().params.push_back( allocate( size ) );
+        state->frame().params.push_back( allocate( size,
+            StorageDuration::Stack, state->frame().scope ) );
+
         return index;
     }
 
@@ -219,10 +235,11 @@ struct EvaluatorFixture
     exec::State *state = nullptr;
 
 private:
-    Expr allocate( u64 size, StorageDuration duration = StorageDuration::Heap )
+    Expr allocate( u64 size, StorageDuration duration = StorageDuration::Heap,
+        opt< mem::ScopeId > scope = {} )
     {
         const auto size_bv = ctx.bv_val( size, program.num_cpu_bits() );
-        AllocRequest request{ .size = size_bv, .duration = duration };
+        AllocRequest request{ .size = size_bv, .duration = duration, .scope = scope };
 
         return memory->allocate( *state, request );
     }

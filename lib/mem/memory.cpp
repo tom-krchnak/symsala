@@ -38,6 +38,12 @@ Memory::Step< Unit > Memory::store( State &&state, const Pointer &pointer,
     return mem::ops::store( _context, _layout, std::move( state ), pointer, value, spec );
 }
 
+Memory::State Memory::retire_scope( State &&state, mem::ScopeId scope ) const
+{
+    mem::memory_data( state ).allocator.retire_scope( scope );
+    return std::move( state );
+}
+
 ptr< Memory > make_memory( const sala::Program &program,
     const ExecConfig &, Expr::Context &context )
 {

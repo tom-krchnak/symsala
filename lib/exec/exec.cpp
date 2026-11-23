@@ -91,6 +91,7 @@ void Executor::handle( State &state, instr::Advance && )
 void Executor::handle( State &state, instr::Return && )
 {
     ASSERT( !state.frames.empty(), "cannot return without a frame" );
+    _memory.retire_frame( state );
     state.frames.pop_back();
 
     if ( state.frames.empty() )

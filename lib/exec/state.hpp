@@ -4,6 +4,7 @@
 #include "expr/expr.hpp"
 #include "mem/memory.hpp"
 
+#include <limits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -16,6 +17,9 @@ struct Frame
     u32 function = 0;
     u32 block = 0;
     u32 instruction = 0;
+
+    mem::ScopeId scope = 0;
+    std::vector< mem::ScopeId > dynamic_scopes;
 
     std::vector< Expr > locals;
     std::vector< Expr > params;
@@ -37,6 +41,18 @@ struct State
 
     Frame &frame() { return frames.back(); }
     const Frame &frame() const { return frames.back(); }
+
+    mem::ScopeId new_scope()
+    {
+        if ( _next_scope == std::numeric_limits< mem::ScopeId >::max() )
+            throw ERROR( "stack scope IDs exhausted" );
+
+        return _next_scope++;
+    }
+
+private:
+
+    mem::ScopeId _next_scope = 1;
 };
 
 struct StateManager

@@ -47,3 +47,13 @@ add_executable(mem-access-test
 target_link_libraries(mem-access-test PRIVATE symsala-test-support)
 
 add_test(NAME mem-access COMMAND mem-access-test)
+
+add_executable(mem-fill-test
+    "${PROJECT_SOURCE_DIR}/tests/unit/eval/main.cpp"
+    fill_test.cpp
+    fixture/memory.hpp
+)
+
+target_link_libraries(mem-fill-test PRIVATE symsala-test-support)
+
+add_test(NAME mem-fill COMMAND mem-fill-test)

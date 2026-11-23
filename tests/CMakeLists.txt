@@ -12,4 +12,5 @@ add_custom_target(symsala-tests
         mem-retire-test
         mem-copy-test
         mem-access-test
+        mem-fill-test
 )

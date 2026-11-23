@@ -114,6 +114,11 @@ struct MemoryFixture
             dst, src, pointer( bytes ), overlap ) );
     }
 
+    void fill( const Expr &dst, const Expr &value, u64 bytes )
+    {
+        accept( state, memory.fill( std::move( state ), dst, value, pointer( bytes ) ) );
+    }
+
     void deallocate( const Expr &address )
     {
         accept( state, memory.deallocate( std::move( state ), address ) );

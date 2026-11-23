@@ -77,4 +77,52 @@ inline Access check_access( const Data &data, TargetLayout layout,
     return *address;
 }
 
+struct WriteRange
+{
+    u64 address;
+    u64 bytes;
+};
+
+using RangeAccess = std::variant< WriteRange, mem::Fault, mem::Incomplete >;
+
+inline RangeAccess check_write_range( Expr::Context &ctx, TargetLayout layout,
+    const Data &data, const Expr &dst, const Expr &extent )
+{
+    using ERR = ErrorResult;
+
+    check_expr( ctx, dst );
+    check_expr( ctx, extent );
+    if ( !dst.is_bv() )
+        return ERR::Incomplete( "range pointer must be a bitvector" );
+
+    if ( dst.width() != layout.ptr_bits )
+        return ERR::Incomplete( "invalid range pointer width" );
+
+    if ( !extent.is_bv() )
+        return ERR::Incomplete( "range extent must be a bitvector" );
+
+    const auto length = extent.simplify();
+    const auto bytes = length.numeral_u64();
+    if ( !bytes )
+    {
+        if ( length.is_numeral() )
+            return ERR::OutOfBounds( "range extent exceeds address space" );
+
+        return ERR::Incomplete( "symbolic range extent" );
+    }
+
+    if ( *bytes == 0 )
+        return WriteRange{ 0, 0 };
+
+    const auto address = concrete( dst );
+    if ( !address )
+        return ERR::Incomplete( "symbolic range address" );
+
+    if ( const auto fault = data.allocator.check_access(
+            *address, *bytes, AccessKind::Write ) )
+        return *fault;
+
+    return WriteRange{ *address, *bytes };
+}
+
 } // namespace sala::sym::mem::ops

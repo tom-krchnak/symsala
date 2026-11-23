@@ -113,4 +113,11 @@ void MemoryAccess::copy( State &state, const Expr &dst, const Expr &src,
     apply( state, _memory->copy( std::move( memory ), dst, src, extent, overlap ) );
 }
 
+void MemoryAccess::fill( State &state, const Expr &dst,
+    const Expr &value, const Expr &extent )
+{
+    auto memory = _memory->fork( state.mem );
+    apply( state, _memory->fill( std::move( memory ), dst, value, extent ) );
+}
+
 } // namespace sala::sym::exec

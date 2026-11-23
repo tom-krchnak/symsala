@@ -240,6 +240,16 @@ Result Evaluator::step( State &state )
             return copy( state, instr, OverlapPolicy::Allow );
         }
 
+        case Opcode::MEMSET:
+        {
+            const auto dst = read_operand( state, instr, 0 );
+            const auto value = read_operand( state, instr, 1 );
+            const auto extent = read_operand( state, instr, 2 );
+
+            _memory.fill( state, dst, value, extent );
+            return Advance{};
+        }
+
         case Opcode::FREE:
         {
             const auto address = read_operand( state, instr, 0 );

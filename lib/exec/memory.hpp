@@ -22,6 +22,8 @@ struct MemoryAccess
     void copy( State &, const Expr &dst, const Expr &src,
         const Expr &extent, OverlapPolicy );
 
+    void fill( State &, const Expr &dst, const Expr &value, const Expr &extent );
+
     Expr::Context &ctx() const { return _memory->expr_ctx(); }
     TargetLayout layout() const { return _memory->layout(); }
 

@@ -45,6 +45,12 @@ Memory::Step< Unit > Memory::copy( State &&state, const Pointer &dst,
         dst, src, extent, overlap );
 }
 
+Memory::Step< Unit > Memory::fill( State &&state, const Pointer &dst,
+    const ByteValue &value, const Extent &extent ) const
+{
+    return mem::ops::fill( _context, _layout, std::move( state ), dst, value, extent );
+}
+
 Memory::State Memory::retire_scope( State &&state, mem::ScopeId scope ) const
 {
     mem::memory_data( state ).allocator.retire_scope( scope );

@@ -27,3 +27,13 @@ add_executable(mem-retire-test
 target_link_libraries(mem-retire-test PRIVATE symsala-test-support)
 
 add_test(NAME mem-retire COMMAND mem-retire-test)
+
+add_executable(mem-copy-test
+    "${PROJECT_SOURCE_DIR}/tests/unit/eval/main.cpp"
+    copy_test.cpp
+    fixture/memory.hpp
+)
+
+target_link_libraries(mem-copy-test PRIVATE symsala-test-support)
+
+add_test(NAME mem-copy COMMAND mem-copy-test)

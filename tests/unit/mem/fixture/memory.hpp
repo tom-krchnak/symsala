@@ -107,6 +107,13 @@ struct MemoryFixture
         accept( state, memory.store( std::move( state ), address, value, store_spec( value.width() / 8 ) ) );
     }
 
+    void copy( const Expr &dst, const Expr &src, u64 bytes,
+        OverlapPolicy overlap = OverlapPolicy::Disallow )
+    {
+        accept( state, memory.copy( std::move( state ),
+            dst, src, pointer( bytes ), overlap ) );
+    }
+
     void deallocate( const Expr &address )
     {
         accept( state, memory.deallocate( std::move( state ), address ) );

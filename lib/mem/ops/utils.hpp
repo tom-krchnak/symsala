@@ -1,5 +1,6 @@
 #pragma once
 
+#include "expr/context.hpp"
 #include "mem/step.hpp"
 #include "mem/storage.hpp"
 
@@ -22,6 +23,22 @@ inline void check_expr( Expr::Context &ctx, const Expr &value )
 inline opt< u64 > concrete( const Expr &value )
 {
     return value.simplify().numeral_u64();
+}
+
+template< typename T, typename Error >
+inline Memory::Step< T > disabled_or_failure( Memory::State &&state,
+    const Expr &enable, Error error, opt< T > fallback = {} )
+{
+    auto step = Memory::Step< T >::failure( enable, std::move( error ) );
+    if ( !enable.is_true() )
+    {
+        ASSERT( fallback.has_value(), "conditional failure needs a disabled result" );
+
+        auto disabled = enable.ctx().make( Expr::Op::Not, enable ).simplify();
+        step.add_success( std::move( disabled ), std::move( state ), *fallback );
+    }
+
+    return step;
 }
 
 using Access = std::variant< u64, mem::Fault, mem::Incomplete >;

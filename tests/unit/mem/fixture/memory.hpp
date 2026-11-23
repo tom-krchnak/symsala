@@ -15,6 +15,19 @@ struct MemoryFixture
     {}
 
     template< typename T >
+    static mem::Success< mem::State, T > &success( Memory::Step< T > &step, u64 index = 0 )
+    {
+        SYMSALA_CHECK( step[ index ].guard.is_bool() );
+        SYMSALA_CHECK_EQUAL( step.precision.kind, mem::Precision::Exact );
+
+        auto *result = std::get_if< mem::Success< mem::State, T > >( &step[ index ].result );
+
+        SYMSALA_CHECK( result );
+
+        return *result;
+    }
+
+    template< typename T >
     static T accept( mem::State &state, Memory::Step< T > step )
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );

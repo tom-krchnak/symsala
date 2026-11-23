@@ -128,20 +128,46 @@ SYMSALA_TEST( memory_access )
             SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
         } );
 
-        subtest( prefix + "symbolic_scalar_enable_is_unsupported", [ = ]
+        subtest( prefix + "symbolic_scalar_enable_selects_load_or_fallback", [ = ]
         {
             MemoryFixture f( bits );
             const auto address = f.allocate( 4 );
             const auto enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
-            auto load_spec = f.load_spec( 4 );
-            auto store_spec = f.store_spec( 4 );
-            load_spec.enable = enable;
-            store_spec.enable = enable;
+            auto spec = f.load_spec( 4 );
+            spec.enable = enable;
+            spec.fallback = f.ctx.bv_val( 42, 32 );
+            const auto value = MemoryFixture::accept( f.state,
+                f.memory.load( std::move( f.state ), address, spec ) );
 
-            f.incomplete( f.memory.load( std::move( f.state ), address, load_spec ) );
-            f.incomplete( f.memory.store( std::move( f.state ), address,
-                f.ctx.bv_val( 1, 32 ), store_spec ) );
+            SYMSALA_CHECK_EXPR( f.solvers, value,
+                f.ctx.make( Expr::Op::Ite, enable, f.ctx.bv_val( 0, 32 ), *spec.fallback ) );
+            SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
+        } );
 
+        subtest( prefix + "symbolic_scalar_store_splits_enabled_and_disabled_states", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 4 );
+            const auto enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+            auto spec = f.store_spec( 4 );
+            spec.enable = enable;
+            auto step = f.memory.store( f.memory.fork( f.state ), address,
+                f.ctx.bv_val( 7, 32 ), spec );
+
+            SYMSALA_CHECK_EQUAL( step.size(), 2u );
+            SYMSALA_CHECK_EXPR( f.solvers, step[ 0 ].guard, enable );
+            SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
+                f.ctx.make( Expr::Op::Not, enable ) );
+
+            auto &enabled = MemoryFixture::success( step, 0 );
+            auto &disabled = MemoryFixture::success( step, 1 );
+            const auto written = MemoryFixture::accept( enabled.state,
+                f.memory.load( std::move( enabled.state ), address, f.load_spec( 4 ) ) );
+            const auto unchanged = MemoryFixture::accept( disabled.state,
+                f.memory.load( std::move( disabled.state ), address, f.load_spec( 4 ) ) );
+
+            SYMSALA_CHECK_EQUAL( written.numeral_u64(), 7u );
+            SYMSALA_CHECK_EQUAL( unchanged.numeral_u64(), 0u );
             SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
         } );
 

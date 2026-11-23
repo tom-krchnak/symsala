@@ -3,6 +3,7 @@ target_sources(symsala-lib
         exec.cpp
         exec.hpp
         state.hpp
+        path_cond.hpp
         memory.cpp
         memory.hpp
 

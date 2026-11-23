@@ -2,6 +2,7 @@
 
 #include "core/types.hpp"
 #include "expr/expr.hpp"
+#include "exec/path_cond.hpp"
 #include "mem/memory.hpp"
 
 #include <limits>
@@ -33,6 +34,7 @@ struct State
     {}
 
     u32 id;
+    PathCond path_cond;
     mem::State mem;
 
     std::vector< Expr > constants;

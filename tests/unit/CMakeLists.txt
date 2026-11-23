@@ -16,4 +16,5 @@ function(add_unit_test name source)
 endfunction()
 
 add_subdirectory(eval)
+add_subdirectory(exec)
 add_subdirectory(mem)

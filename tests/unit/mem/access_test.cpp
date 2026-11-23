@@ -221,6 +221,43 @@ SYMSALA_TEST( memory_access )
             }
         } );
 
+        subtest( prefix + "symbolic_low_bit_roundtrip_and_conditional_fallback", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 1, StorageDuration::Heap,
+                InitialContents::Uninitialized );
+            const auto bit = f.ctx.fresh( "bit", f.ctx.bv_sort( 1 ) );
+            const auto enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+
+            auto store_spec = f.store_spec( 1 );
+            store_spec.access.value_bits = 1;
+            store_spec.access.sub_byte = SubBytePolicy::LowBit;
+            store_spec.enable = enable;
+
+            auto step = f.memory.store( f.memory.fork( f.state ), address, bit, store_spec );
+            auto &enabled = MemoryFixture::success( step, 0 );
+            auto &disabled = MemoryFixture::success( step, 1 );
+            const auto byte = MemoryFixture::accept( enabled.state,
+                f.memory.load( std::move( enabled.state ), address, f.load_spec( 1 ) ) );
+
+            SYMSALA_CHECK_EXPR( f.solvers, byte, f.ctx.make( Expr::Op::ZExt, bit, 7 ) );
+            f.fault( f.memory.load( std::move( disabled.state ), address, f.load_spec( 1 ) ),
+                mem::FaultKind::Uninitialized );
+            f.fault( f.memory.load( std::move( f.state ), address, f.load_spec( 1 ) ),
+                mem::FaultKind::Uninitialized );
+
+            auto load_spec = f.load_spec( 1 );
+            load_spec.access.value_bits = 1;
+            load_spec.access.sub_byte = SubBytePolicy::LowBit;
+            load_spec.enable = enable;
+            load_spec.fallback = f.ctx.bv_val( 0, 1 );
+            const auto value = MemoryFixture::accept( enabled.state,
+                f.memory.load( std::move( enabled.state ), address, load_spec ) );
+
+            SYMSALA_CHECK_EXPR( f.solvers, value,
+                f.ctx.make( Expr::Op::Ite, enable, bit, *load_spec.fallback ) );
+        } );
+
         subtest( prefix + "unsupported_sub_byte_layouts_do_not_mutate_memory", [ = ]
         {
             MemoryFixture f( bits );
@@ -275,6 +312,277 @@ SYMSALA_TEST( memory_access )
             }
 
             SYMSALA_CHECK_EQUAL( f.load( address, 1 ).numeral_u64(), 0u );
+        } );
+
+        subtest( prefix + "conditional_store_preserves_disabled_initialization_and_forks", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 300, StorageDuration::Heap,
+                InitialContents::Uninitialized );
+            const auto target = f.offset( address, 254 );
+            const auto marker = f.offset( target, 1 );
+            f.store( marker, f.ctx.bv_val( 0x5a, 8 ) );
+
+            auto spec = f.store_spec( 4 );
+            spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+            auto step = f.memory.store( f.memory.fork( f.state ), target,
+                f.ctx.bv_val( 0x12345678, 32 ), spec );
+            auto &enabled = MemoryFixture::success( step, 0 );
+            auto &disabled = MemoryFixture::success( step, 1 );
+            const auto value = MemoryFixture::accept( enabled.state,
+                f.memory.load( std::move( enabled.state ), target, f.load_spec( 4 ) ) );
+
+            SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0x12345678u );
+
+            f.fault( f.memory.load( std::move( disabled.state ), target, f.load_spec( 4 ) ),
+                mem::FaultKind::Uninitialized );
+            MemoryFixture::accept( enabled.state, f.memory.store( std::move( enabled.state ),
+                marker, f.ctx.bv_val( 0xcc, 8 ), f.store_spec( 1 ) ) );
+            const auto unchanged = MemoryFixture::accept( disabled.state,
+                f.memory.load( std::move( disabled.state ), marker, f.load_spec( 1 ) ) );
+
+            SYMSALA_CHECK_EQUAL( unchanged.numeral_u64(), 0x5au );
+            SYMSALA_CHECK_EQUAL( f.load( marker, 1 ).numeral_u64(), 0x5au );
+
+            f.fault( f.memory.load( std::move( f.state ), target, f.load_spec( 4 ) ),
+                mem::FaultKind::Uninitialized );
+        } );
+
+        subtest( prefix + "conditional_load_faults_only_when_enabled", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 8 );
+            const auto uninitialized = f.allocate( 4, StorageDuration::Heap,
+                InitialContents::Uninitialized );
+            const auto retired = f.allocate( 4 );
+            const auto empty = f.allocate( 0 );
+            f.deallocate( retired );
+
+            AllocRequest request{ .size = f.pointer( 4 ), .contents = InitialContents::Zero,
+                .permissions = { .read = false } };
+            const auto unreadable = MemoryFixture::accept( f.state,
+                f.memory.allocate( std::move( f.state ), request ) ).base;
+            auto spec = f.load_spec( 4 );
+            spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+            spec.fallback = f.ctx.bv_val( 42, 32 );
+
+            const auto check = [ & ]( const Expr &pointer, mem::FaultKind kind )
+            {
+                auto step = f.memory.load( f.memory.fork( f.state ), pointer, spec );
+
+                SYMSALA_CHECK_EQUAL( step.size(), 2u );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 0 ].guard, spec.enable );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
+                    f.ctx.make( Expr::Op::Not, spec.enable ) );
+
+                const auto *fault = std::get_if< mem::Fault >( &step[ 0 ].result );
+
+                SYMSALA_CHECK( fault );
+                SYMSALA_CHECK_EQUAL( fault->kind, kind );
+
+                auto &disabled = MemoryFixture::success( step, 1 );
+
+                SYMSALA_CHECK_EXPR( f.solvers, disabled.value, *spec.fallback );
+
+                const auto value = MemoryFixture::accept( disabled.state,
+                    f.memory.load( std::move( disabled.state ), address, f.load_spec( 4 ) ) );
+
+                SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0u );
+            };
+
+            check( f.pointer( 0 ), mem::FaultKind::InvalidAccess );
+            check( empty, mem::FaultKind::InvalidAccess );
+            check( f.offset( address, 7 ), mem::FaultKind::OutOfBounds );
+            check( uninitialized, mem::FaultKind::Uninitialized );
+            check( retired, mem::FaultKind::UseAfterLifetime );
+            check( unreadable, mem::FaultKind::PermissionDenied );
+            spec.access.alignment = 8;
+            check( address, mem::FaultKind::Misaligned );
+            spec.access.alignment = 1;
+            spec.access.byte_extent = 0;
+            check( address, mem::FaultKind::InvalidAccess );
+            spec.access.value_bits = 0;
+            check( address, mem::FaultKind::InvalidAccess );
+        } );
+
+        subtest( prefix + "conditional_store_faults_leave_disabled_storage_unchanged", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 8 );
+            const auto retired = f.allocate( 4 );
+            const auto empty = f.allocate( 0 );
+            f.deallocate( retired );
+
+            AllocRequest request{ .size = f.pointer( 4 ), .contents = InitialContents::Zero,
+                .permissions = { .write = false } };
+            const auto readonly = MemoryFixture::accept( f.state,
+                f.memory.allocate( std::move( f.state ), request ) ).base;
+            auto spec = f.store_spec( 4 );
+            spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+
+            const auto check = [ & ]( const Expr &pointer, mem::FaultKind kind )
+            {
+                auto step = f.memory.store( f.memory.fork( f.state ), pointer,
+                    f.ctx.bv_val( 7, 32 ), spec );
+
+                SYMSALA_CHECK_EQUAL( step.size(), 2u );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 0 ].guard, spec.enable );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
+                    f.ctx.make( Expr::Op::Not, spec.enable ) );
+
+                const auto *fault = std::get_if< mem::Fault >( &step[ 0 ].result );
+
+                SYMSALA_CHECK( fault );
+                SYMSALA_CHECK_EQUAL( fault->kind, kind );
+
+                auto &disabled = MemoryFixture::success( step, 1 );
+                const auto value = MemoryFixture::accept( disabled.state,
+                    f.memory.load( std::move( disabled.state ), address, f.load_spec( 8 ) ) );
+
+                SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0u );
+            };
+
+            check( f.pointer( 0 ), mem::FaultKind::InvalidAccess );
+            check( empty, mem::FaultKind::InvalidAccess );
+            check( f.offset( address, 7 ), mem::FaultKind::OutOfBounds );
+            check( retired, mem::FaultKind::UseAfterLifetime );
+            check( readonly, mem::FaultKind::PermissionDenied );
+            spec.access.alignment = 8;
+            check( address, mem::FaultKind::Misaligned );
+            spec.access.alignment = 1;
+            spec.access.byte_extent = 0;
+            check( address, mem::FaultKind::InvalidAccess );
+            spec.access.value_bits = 0;
+            check( address, mem::FaultKind::InvalidAccess );
+            SYMSALA_CHECK_EQUAL( f.load( address, 8 ).numeral_u64(), 0u );
+        } );
+
+        subtest( prefix + "conditional_unsupported_access_keeps_a_disabled_success", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 4 );
+            const auto symbolic = f.ctx.fresh( "pointer", f.ctx.bv_sort( bits ) );
+            auto load_spec = f.load_spec( 4 );
+            auto store_spec = f.store_spec( 4 );
+            load_spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+            load_spec.fallback = f.ctx.bv_val( 42, 32 );
+            store_spec.enable = load_spec.enable;
+
+            const auto check = [ & ]( auto &step )
+            {
+                SYMSALA_CHECK_EQUAL( step.size(), 2u );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 0 ].guard, load_spec.enable );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
+                    f.ctx.make( Expr::Op::Not, load_spec.enable ) );
+
+                const auto *error = std::get_if< mem::Incomplete >( &step[ 0 ].result );
+
+                SYMSALA_CHECK( error );
+                SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::Unsupported );
+
+                auto &disabled = MemoryFixture::success( step, 1 );
+                const auto value = MemoryFixture::accept( disabled.state,
+                    f.memory.load( std::move( disabled.state ), address, f.load_spec( 4 ) ) );
+
+                SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0u );
+            };
+
+            for ( const auto &pointer : { address, symbolic } )
+            {
+                load_spec.access.byte_order = pointer.is_numeral()
+                    ? ByteOrder::Big : ByteOrder::Little;
+                store_spec.access.byte_order = load_spec.access.byte_order;
+                auto loaded = f.memory.load( f.memory.fork( f.state ), pointer, load_spec );
+                auto stored = f.memory.store( f.memory.fork( f.state ), pointer,
+                    f.ctx.bv_val( 7, 32 ), store_spec );
+
+                check( loaded );
+                check( stored );
+
+                SYMSALA_CHECK_EXPR( f.solvers,
+                    MemoryFixture::success( loaded, 1 ).value, *load_spec.fallback );
+            }
+            auto wrong_value = f.memory.store( f.memory.fork( f.state ), address,
+                f.ctx.bv_val( 7, 8 ), store_spec );
+
+            check( wrong_value );
+        } );
+
+        subtest( prefix + "enable_and_fallback_require_valid_typed_local_expressions", [ = ]
+        {
+            MemoryFixture f( bits );
+            smt::Context other( smt::ProviderKind::Z3 );
+            const auto address = f.allocate( 4 );
+            auto load_spec = f.load_spec( 4 );
+            auto store_spec = f.store_spec( 4 );
+            for ( const auto &enable : { f.ctx.bool_val( false ),
+                f.ctx.fresh( "enable", f.ctx.bool_sort() ) } )
+            {
+                load_spec.enable = enable;
+                load_spec.fallback.reset();
+                SYMSALA_CHECK_THROWS_AS( f.memory.load( std::move( f.state ),
+                    address, load_spec ), exc::Error );
+
+                for ( const auto &fallback : { Expr{}, f.ctx.bool_val( false ),
+                    f.ctx.bv_val( 0, 8 ) } )
+                {
+                    load_spec.fallback = fallback;
+                    SYMSALA_CHECK_THROWS_AS( f.memory.load( std::move( f.state ),
+                        address, load_spec ), exc::Error );
+                }
+            }
+
+            load_spec.fallback = other.terms().bv_val( 0, 32 );
+
+            SYMSALA_CHECK_THROWS_AS( f.memory.load( std::move( f.state ),
+                address, load_spec ), exc::Error );
+
+            load_spec.fallback = f.ctx.bv_val( 0, 32 );
+
+            for ( const auto &enable : { Expr{}, f.ctx.bv_val( 1, 1 ),
+                other.terms().bool_val( false ) } )
+            {
+                load_spec.enable = enable;
+                store_spec.enable = enable;
+
+                SYMSALA_CHECK_THROWS_AS( f.memory.load( std::move( f.state ),
+                    address, load_spec ), exc::Error );
+                SYMSALA_CHECK_THROWS_AS( f.memory.store( std::move( f.state ),
+                    address, f.ctx.bv_val( 1, 32 ), store_spec ), exc::Error );
+            }
+
+            SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
+        } );
+
+        subtest( prefix + "enable_simplifies_before_access_validation", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 4 );
+            const auto predicate = f.ctx.fresh( "predicate", f.ctx.bool_sort() );
+            auto load_spec = f.load_spec( 4 );
+            auto store_spec = f.store_spec( 4 );
+            load_spec.enable = f.ctx.make( Expr::Op::Eq, predicate, predicate );
+            const auto value = MemoryFixture::accept( f.state,
+                f.memory.load( std::move( f.state ), address, load_spec ) );
+
+            SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0u );
+
+            store_spec.enable = f.ctx.make( Expr::Op::Not, load_spec.enable );
+            store_spec.access.byte_extent = 0;
+            store_spec.access.alignment = 3;
+            store_spec.access.byte_order = ByteOrder::Big;
+
+            MemoryFixture::accept( f.state, f.memory.store( std::move( f.state ),
+                f.pointer( 0 ), f.ctx.bv_val( 7, 8 ), store_spec ) );
+            load_spec.enable = store_spec.enable;
+            load_spec.access = store_spec.access;
+            load_spec.fallback = f.ctx.bv_val( 42, 32 );
+
+            const auto fallback = MemoryFixture::accept( f.state,
+                f.memory.load( std::move( f.state ), f.pointer( 0 ), load_spec ) );
+
+            SYMSALA_CHECK_EQUAL( fallback.numeral_u64(), 42u );
+            SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
         } );
 
         subtest( prefix + "initial_contents_are_zero_or_stable_symbolic_bytes", [ = ]

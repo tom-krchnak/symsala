@@ -228,6 +228,29 @@ SYMSALA_TEST( memory_access )
             SYMSALA_CHECK_EQUAL( f.load( address, 2 ).numeral_u64(), 0u );
         } );
 
+        subtest( prefix + "empty_scalar_accesses_are_faults", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 1 );
+            auto load_spec = f.load_spec( 1 );
+            auto store_spec = f.store_spec( 1 );
+
+            for ( const auto empty_width : { false, true } )
+            {
+                load_spec.access.value_bits = empty_width ? 0 : 8;
+                load_spec.access.byte_extent = empty_width ? 1 : 0;
+                store_spec.access = load_spec.access;
+                store_spec.access.kind = AccessKind::Write;
+
+                f.fault( f.memory.load( std::move( f.state ), address, load_spec ),
+                    mem::FaultKind::InvalidAccess );
+                f.fault( f.memory.store( std::move( f.state ), address,
+                    f.ctx.bv_val( 1, 8 ), store_spec ), mem::FaultKind::InvalidAccess );
+            }
+
+            SYMSALA_CHECK_EQUAL( f.load( address, 1 ).numeral_u64(), 0u );
+        } );
+
         subtest( prefix + "initial_contents_are_zero_or_stable_symbolic_bytes", [ = ]
         {
             MemoryFixture f( bits );

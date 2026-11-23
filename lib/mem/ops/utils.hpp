@@ -40,8 +40,8 @@ inline Access check_access( const Data &data, TargetLayout layout,
     if ( spec.kind != kind )
         return ERR::Incomplete( "access kind does not match the operation" );
 
-    if ( spec.value_bits == 0 )
-        return ERR::Incomplete( "zero-width memory access" );
+    if ( spec.value_bits == 0 || spec.byte_extent == 0 )
+        return ERR::InvalidAccess( "empty scalar memory access" );
 
     if ( spec.value_bits > std::numeric_limits< u32 >::max() )
         return ERR::Incomplete( "memory access width exceeds the expression limit" );

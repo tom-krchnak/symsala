@@ -22,7 +22,9 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
     if ( !spec.enable.is_true() )
         return ERR::Incomplete( guard, "symbolically enabled stores are not supported" );
 
-    if ( !value.is_bv() || value.width() != spec.access.value_bits )
+    const bool widths_match = value.is_bv() && ( spec.access.value_bits == 0
+        || value.width() == spec.access.value_bits );
+    if ( !widths_match )
         return ERR::Incomplete( guard, "stored value width does not match the access" );
 
     auto &data = memory_data( state );

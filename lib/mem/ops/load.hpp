@@ -53,6 +53,9 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
         value = value.valid() ? ctx.make( Expr::Op::Concat, value, byte ) : std::move( byte );
     }
 
+    if ( spec.access.sub_byte == SubBytePolicy::LowBit )
+        value = ctx.make( Expr::Op::Extract, value, 0, 0 );
+
     return Step::success( guard, std::move( state ), value.simplify() );
 }
 

@@ -162,6 +162,72 @@ SYMSALA_TEST( memory_access )
             SYMSALA_CHECK_EQUAL( value.numeral_u64(), 42u );
         } );
 
+        subtest( prefix + "low_bit_loads_and_stores_use_one_complete_byte", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 2 );
+            auto load_spec = f.load_spec( 1 );
+            auto store_spec = f.store_spec( 1 );
+            load_spec.access.value_bits = 1;
+            load_spec.access.sub_byte = SubBytePolicy::LowBit;
+            store_spec.access.value_bits = 1;
+            store_spec.access.sub_byte = SubBytePolicy::LowBit;
+
+            for ( const auto byte : { 0xfeu, 0xffu } )
+            {
+                f.store( address, f.ctx.bv_val( byte, 8 ) );
+                const auto value = MemoryFixture::accept( f.state,
+                    f.memory.load( std::move( f.state ), address, load_spec ) );
+
+                SYMSALA_CHECK_EQUAL( value.width(), 1u );
+                SYMSALA_CHECK_EQUAL( value.numeral_u64(), byte & 1 );
+            }
+
+            f.store( f.offset( address, 1 ), f.ctx.bv_val( 0xab, 8 ) );
+
+            for ( const auto bit : { 0u, 1u } )
+            {
+                MemoryFixture::accept( f.state, f.memory.store( std::move( f.state ),
+                    address, f.ctx.bv_val( bit, 1 ), store_spec ) );
+
+                SYMSALA_CHECK_EQUAL( f.load( address, 1 ).numeral_u64(), bit );
+                SYMSALA_CHECK_EQUAL( f.load( f.offset( address, 1 ), 1 ).numeral_u64(), 0xabu );
+            }
+        } );
+
+        subtest( prefix + "unsupported_sub_byte_layouts_do_not_mutate_memory", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto address = f.allocate( 2 );
+            auto load_spec = f.load_spec( 1 );
+            auto store_spec = f.store_spec( 1 );
+
+            for ( const auto width : { 1u, 2u, 7u, 8u, 9u } )
+            {
+                for ( const auto policy : { SubBytePolicy::ByteMultiple, SubBytePolicy::LowBit } )
+                {
+                    if ( ( width == 8 && policy == SubBytePolicy::ByteMultiple )
+                            || ( width == 1 && policy == SubBytePolicy::LowBit ) )
+                        continue;
+
+                    load_spec.access.value_bits = width;
+                    load_spec.access.sub_byte = policy;
+                    store_spec.access.value_bits = width;
+                    store_spec.access.sub_byte = policy;
+
+                    f.incomplete( f.memory.load( std::move( f.state ), address, load_spec ) );
+                    f.incomplete( f.memory.store( std::move( f.state ), address,
+                        f.ctx.bv_val( 1, width ), store_spec ) );
+                }
+            }
+            load_spec.access.value_bits = 1;
+            load_spec.access.byte_extent = 2;
+            load_spec.access.sub_byte = SubBytePolicy::LowBit;
+            f.incomplete( f.memory.load( std::move( f.state ), address, load_spec ) );
+
+            SYMSALA_CHECK_EQUAL( f.load( address, 2 ).numeral_u64(), 0u );
+        } );
+
         subtest( prefix + "initial_contents_are_zero_or_stable_symbolic_bytes", [ = ]
         {
             MemoryFixture f( bits );

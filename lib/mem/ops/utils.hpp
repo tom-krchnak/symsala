@@ -46,14 +46,21 @@ inline Access check_access( const Data &data, TargetLayout layout,
     if ( spec.value_bits > std::numeric_limits< u32 >::max() )
         return ERR::Incomplete( "memory access width exceeds the expression limit" );
 
-    if ( spec.value_bits % 8 )
-        return ERR::Incomplete( "only whole-byte accesses are supported" );
+    if ( spec.sub_byte == SubBytePolicy::LowBit )
+    {
+        if ( spec.value_bits != 1 || spec.byte_extent != 1 )
+            return ERR::Incomplete( "low-bit accesses require one bit in one byte" );
+    }
+    else if ( spec.sub_byte == SubBytePolicy::ByteMultiple )
+    {
+        if ( spec.value_bits % 8 )
+            return ERR::Incomplete( "access width must be a multiple of eight" );
 
-    if ( spec.byte_extent != spec.value_bits / 8 )
-        return ERR::Incomplete( "byte extent does not match the access width" );
-
-    if ( spec.sub_byte != SubBytePolicy::ByteMultiple )
-        return ERR::Incomplete( "sub-byte accesses are not supported" );
+        if ( spec.byte_extent != spec.value_bits / 8 )
+            return ERR::Incomplete( "byte extent does not match the access width" );
+    }
+    else
+        return ERR::Incomplete( "unsupported sub-byte policy" );
 
     if ( spec.byte_order != ByteOrder::TargetDefault && spec.byte_order != ByteOrder::Little )
         return ERR::Incomplete( "only little-endian accesses are supported" );

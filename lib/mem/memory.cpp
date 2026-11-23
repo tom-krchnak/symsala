@@ -26,6 +26,12 @@ Memory::Step< Unit > Memory::deallocate( State &&state, const Pointer &pointer )
     return mem::ops::deallocate( _context, _layout, std::move( state ), pointer );
 }
 
+Memory::Step< Memory::Pointer > Memory::reallocate( State &&state,
+    const Pointer &pointer, const Extent &extent ) const
+{
+    return mem::ops::reallocate( _context, _layout, std::move( state ), pointer, extent );
+}
+
 Memory::Step< Memory::Value > Memory::load( State &&state,
     const Pointer &pointer, const LoadSpec &spec ) const
 {

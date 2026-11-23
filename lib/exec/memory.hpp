@@ -15,10 +15,14 @@ struct MemoryAccess
 
     Expr allocate( State &, const AllocRequest & );
     void deallocate( State &, const Expr &address );
+    Expr reallocate( State &, const Expr &address, const Expr &extent );
+
     void retire_scope( State &, mem::ScopeId );
     void retire_frame( State & );
+
     Expr load( State &, const Expr &address, u64 bytes );
     void store( State &, const Expr &address, u64 bytes, const Expr &value );
+
     void copy( State &, const Expr &dst, const Expr &src,
         const Expr &extent, OverlapPolicy );
 

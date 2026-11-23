@@ -39,13 +39,14 @@ struct MemoryFixture
     }
 
     template< typename T >
-    void incomplete( const Memory::Step< T > &step ) const
+    void incomplete( const Memory::Step< T > &step,
+        mem::IncompleteReason expected = mem::IncompleteReason::Unsupported ) const
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );
         SYMSALA_CHECK( step.first.guard.is_true() );
         const auto *error = std::get_if< mem::Incomplete >( &step.first.result );
         SYMSALA_CHECK( error );
-        SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::Unsupported );
+        SYMSALA_CHECK_EQUAL( error->kind, expected );
     }
 
     Expr pointer( u64 address )
@@ -104,7 +105,8 @@ struct MemoryFixture
 
     void store( const Expr &address, const Expr &value )
     {
-        accept( state, memory.store( std::move( state ), address, value, store_spec( value.width() / 8 ) ) );
+        accept( state, memory.store( std::move( state ), address, value,
+            store_spec( value.width() / 8 ) ) );
     }
 
     void copy( const Expr &dst, const Expr &src, u64 bytes,
@@ -122,6 +124,11 @@ struct MemoryFixture
     void symbolize( const Expr &dst, u64 bytes )
     {
         accept( state, memory.symbolize( std::move( state ), dst, pointer( bytes ) ) );
+    }
+
+    Expr reallocate( const Expr &address, u64 bytes )
+    {
+        return accept( state, memory.reallocate( std::move( state ), address, pointer( bytes ) ) );
     }
 
     void deallocate( const Expr &address )

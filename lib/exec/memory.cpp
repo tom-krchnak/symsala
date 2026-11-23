@@ -61,6 +61,12 @@ void MemoryAccess::deallocate( State &state, const Expr &address )
     apply( state, _memory->deallocate( std::move( memory ), address ) );
 }
 
+Expr MemoryAccess::reallocate( State &state, const Expr &address, const Expr &extent )
+{
+    auto memory = _memory->fork( state.mem );
+    return apply( state, _memory->reallocate( std::move( memory ), address, extent ) );
+}
+
 void MemoryAccess::retire_scope( State &state, mem::ScopeId scope )
 {
     auto memory = _memory->fork( state.mem );

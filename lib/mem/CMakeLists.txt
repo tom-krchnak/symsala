@@ -14,6 +14,7 @@ target_sources(symsala-lib
         ops/ops.hpp
         ops/allocate.hpp
         ops/deallocate.hpp
+        ops/reallocate.hpp
         ops/copy.hpp
         ops/fill.hpp
         ops/symbolize.hpp

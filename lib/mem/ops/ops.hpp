@@ -2,6 +2,7 @@
 
 #include "mem/ops/allocate.hpp"
 #include "mem/ops/deallocate.hpp"
+#include "mem/ops/reallocate.hpp"
 #include "mem/ops/copy.hpp"
 #include "mem/ops/fill.hpp"
 #include "mem/ops/symbolize.hpp"

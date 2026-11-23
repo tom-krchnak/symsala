@@ -67,3 +67,13 @@ add_executable(mem-symbolize-test
 target_link_libraries(mem-symbolize-test PRIVATE symsala-test-support)
 
 add_test(NAME mem-symbolize COMMAND mem-symbolize-test)
+
+add_executable(mem-reallocate-test
+    "${PROJECT_SOURCE_DIR}/tests/unit/eval/main.cpp"
+    reallocate_test.cpp
+    fixture/memory.hpp
+)
+
+target_link_libraries(mem-reallocate-test PRIVATE symsala-test-support)
+
+add_test(NAME mem-reallocate COMMAND mem-reallocate-test)

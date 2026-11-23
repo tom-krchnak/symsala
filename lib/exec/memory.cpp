@@ -106,4 +106,11 @@ void MemoryAccess::store( State &state, const Expr &address, u64 bytes, const Ex
     apply( state, _memory->store( std::move( memory ), address, value, spec ) );
 }
 
+void MemoryAccess::copy( State &state, const Expr &dst, const Expr &src,
+    const Expr &extent, OverlapPolicy overlap )
+{
+    auto memory = _memory->fork( state.mem );
+    apply( state, _memory->copy( std::move( memory ), dst, src, extent, overlap ) );
+}
+
 } // namespace sala::sym::exec

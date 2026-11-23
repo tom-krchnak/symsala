@@ -7,7 +7,8 @@ namespace sala::sym::exec
 
 struct MemoryAccess
 {
-    MemoryAccess( const Program &program, const ExecConfig &config, Expr::Context &context );
+    MemoryAccess( const Program &program, const ExecConfig &config,
+        Expr::Context &context );
 
     mem::State initial() const { return _memory->initial(); }
     mem::State fork( const mem::State &state ) const { return _memory->fork( state ); }
@@ -18,6 +19,8 @@ struct MemoryAccess
     void retire_frame( State & );
     Expr load( State &, const Expr &address, u64 bytes );
     void store( State &, const Expr &address, u64 bytes, const Expr &value );
+    void copy( State &, const Expr &dst, const Expr &src,
+        const Expr &extent, OverlapPolicy );
 
     Expr::Context &ctx() const { return _memory->expr_ctx(); }
     TargetLayout layout() const { return _memory->layout(); }

@@ -117,6 +117,16 @@ Result Evaluator::divide( State &state, const Instr &instr, Expr::Op op )
     return Advance{};
 }
 
+Result Evaluator::copy( State &state, const Instr &instr, OverlapPolicy overlap )
+{
+    const auto dst = read_operand( state, instr, 0 );
+    const auto src = read_operand( state, instr, 1 );
+    const auto extent = read_operand( state, instr, 2 );
+
+    _memory.copy( state, dst, src, extent, overlap );
+    return Advance{};
+}
+
 Result Evaluator::compare( State &state, const Instr &instr, Expr::Op op )
 {
     const auto modifier = instr.modifier();
@@ -219,6 +229,15 @@ Result Evaluator::step( State &state )
 
             _memory.store( state, address, size, value );
             return Advance{};
+        }
+
+        case Opcode::MEMCPY:
+        {
+            return copy( state, instr, OverlapPolicy::Disallow );
+        }
+        case Opcode::MEMMOVE:
+        {
+            return copy( state, instr, OverlapPolicy::Allow );
         }
 
         case Opcode::FREE:

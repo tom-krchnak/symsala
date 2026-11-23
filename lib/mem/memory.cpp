@@ -38,6 +38,13 @@ Memory::Step< Unit > Memory::store( State &&state, const Pointer &pointer,
     return mem::ops::store( _context, _layout, std::move( state ), pointer, value, spec );
 }
 
+Memory::Step< Unit > Memory::copy( State &&state, const Pointer &dst,
+    const Pointer &src, const Extent &extent, OverlapPolicy overlap ) const
+{
+    return mem::ops::copy( _context, _layout, std::move( state ),
+        dst, src, extent, overlap );
+}
+
 Memory::State Memory::retire_scope( State &&state, mem::ScopeId scope ) const
 {
     mem::memory_data( state ).allocator.retire_scope( scope );

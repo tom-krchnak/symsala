@@ -27,6 +27,7 @@ private:
 
     Result binary( State &, const Instr &, Expr::Op );
     Result divide( State &, const Instr &, Expr::Op );
+    Result copy( State &, const Instr &, OverlapPolicy );
     Result compare( State &, const Instr &, Expr::Op );
     Result convert( State &, const Instr &, Opcode );
 };

@@ -2,6 +2,8 @@ target_sources(symsala-lib
     PRIVATE
         exec.cpp
         exec.hpp
+        branch.cpp
+        branch.hpp
         state.hpp
         path_cond.hpp
         queries.cpp

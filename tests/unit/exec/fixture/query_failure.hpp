@@ -50,6 +50,8 @@ struct QueryFaults
 
     u32 skip = 0;
     bool unknown = false;
+    opt< u32 > unknown_at;
+    u32 checks = 0;
     u32 finished = 0;
     u32 models = 0;
 };
@@ -79,6 +81,7 @@ struct FaultSolver final : smt::backend::Solver
     void reset() override
     {
         faults.hit( QueryStage::Reset );
+        forced_unknown = false;
         solver->reset();
     }
 
@@ -110,13 +113,15 @@ struct FaultSolver final : smt::backend::Solver
     smt::SolverStatus check() override
     {
         faults.hit( QueryStage::Check );
-        return faults.unknown ? smt::SolverStatus::UNKNOWN : solver->check();
+        ++faults.checks;
+        forced_unknown = faults.unknown || faults.unknown_at == faults.checks;
+        return forced_unknown ? smt::SolverStatus::UNKNOWN : solver->check();
     }
 
     std::string reason_unknown() const override
     {
         faults.hit( QueryStage::ReasonUnknown );
-        return faults.unknown ? faults.reason : solver->reason_unknown();
+        return forced_unknown ? faults.reason : solver->reason_unknown();
     }
 
     ptr< smt::backend::Model > model() const override
@@ -128,6 +133,7 @@ struct FaultSolver final : smt::backend::Solver
 
     QueryFaults &faults;
     ptr< smt::backend::Solver > solver;
+    bool forced_unknown = false;
 };
 
 struct FaultProvider final : smt::backend::Provider

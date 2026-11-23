@@ -1,4 +1,5 @@
 #include "exec/exec.hpp"
+#include "exec/branch.hpp"
 
 #include "search/search.hpp"
 #include "smt/error.hpp"
@@ -12,6 +13,7 @@ Executor::Executor( const Program &program, const ExecConfig &config )
     , _config( config )
     , _smt( _config.solver.provider )
     , _ctx( _smt.terms() )
+    , _queries( _smt.solvers() )
     , _memory( program, _config, _ctx )
     , _eval( program, _memory )
 {}
@@ -300,18 +302,23 @@ void Executor::handle( State &state, instr::Halt && )
     fail( state, ProgramError{ "halt instruction" }, _ctx.bool_val( true ) );
 }
 
-void Executor::handle( State &state, instr::Jump &&jump )
+void Executor::jump( State &state, u32 block )
 {
     ASSERT( !state.frames.empty(), "cannot jump without a frame" );
 
     const auto &function = _program.function( state.frame().loc.func );
     auto block_count = function.basic_blocks().size();
 
-    ASSERT( jump.block < block_count, "jump target is out of bounds" );
+    ASSERT( block < block_count, "jump target is out of bounds" );
 
     auto &loc = state.frame().loc;
-    loc.block = jump.block;
+    loc.block = block;
     loc.instr = 0;
+}
+
+void Executor::handle( State &state, instr::Jump &&target )
+{
+    jump( state, target.block );
 
     State *successors[] = { &state };
     _search->update( state, successors );
@@ -319,14 +326,28 @@ void Executor::handle( State &state, instr::Jump &&jump )
 
 void Executor::handle( State &state, instr::Branch &&branch )
 {
-    ASSERT( branch.condition.valid() && branch.condition.is_bool(),
-        "branch condition must be a Boolean expression" );
+    const auto arms = fork_branch( state, branch, _states, _queries );
+    if ( arms.empty() )
+    {
+        _search->update( state, {} );
+        return;
+    }
 
-    if ( !branch.condition.is_true() && !branch.condition.is_false() )
-        throw UNSUPPORTED( "symbolic branches" );
+    std::vector< State * > successors;
+    for ( const auto &arm : arms )
+    {
+        if ( arm.failure )
+        {
+            fail( *arm.state, *arm.failure, arm.guard );
+            continue;
+        }
 
-    handle( state, instr::Jump{ branch.condition.is_true()
-        ? branch.true_block : branch.false_block } );
+        jump( *arm.state, arm.block );
+        successors.push_back( arm.state );
+    }
+
+    if ( !successors.empty() )
+        _search->update( state, successors );
 }
 
 void Executor::handle( State &, instr::Call && )

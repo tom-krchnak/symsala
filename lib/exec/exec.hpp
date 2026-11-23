@@ -5,6 +5,7 @@
 #include "core/types.hpp"
 #include "exec/instr/eval.hpp"
 #include "exec/memory.hpp"
+#include "exec/queries.hpp"
 #include "exec/state.hpp"
 #include "expr/context.hpp"
 #include "search/search.hpp"
@@ -16,7 +17,6 @@ namespace sala::sym::exec
 
 enum class RunResult
 {
-    // All paths were processed; terminal errors may still be present.
     Exhausted,
     Covered,
     Incomplete
@@ -41,6 +41,7 @@ private:
 
     smt::Context _smt;
     Expr::Context &_ctx;
+    Queries _queries;
 
     MemoryAccess _memory;
 
@@ -77,6 +78,8 @@ private:
     void handle( State &, instr::Jump && );
     void handle( State &, instr::Branch && );
     void handle( State &, instr::Call && );
+
+    void jump( State &, u32 block );
 };
 
 } // namespace sala::sym

@@ -106,6 +106,42 @@ struct ExecutorFixture
         return executor->run();
     }
 
+    const exec::State &state( u64 index = 0 ) const
+    {
+        SYMSALA_CHECK( executor != nullptr );
+        return executor->state( index );
+    }
+
+    template< typename Error >
+    const Error &failure() const
+    {
+        const auto &terminal = state().terminal;
+        SYMSALA_CHECK( terminal.has_value() );
+        SYMSALA_CHECK( terminal->guard.valid() && terminal->guard.is_bool() );
+        const auto *error = std::get_if< Error >( &terminal->error );
+        SYMSALA_CHECK( error );
+        return *error;
+    }
+
+    void completed() const
+    {
+        SYMSALA_CHECK_EQUAL( state().status, exec::State::Status::Completed );
+        SYMSALA_CHECK( !state().terminal );
+        SYMSALA_CHECK( state().frames.empty() );
+    }
+
+    void fault( mem::FaultKind kind ) const
+    {
+        SYMSALA_CHECK_EQUAL( state().status, exec::State::Status::Error );
+        SYMSALA_CHECK_EQUAL( failure< mem::Fault >().kind, kind );
+    }
+
+    void incomplete( mem::IncompleteReason kind = mem::IncompleteReason::Unsupported ) const
+    {
+        SYMSALA_CHECK_EQUAL( state().status, exec::State::Status::Incomplete );
+        SYMSALA_CHECK_EQUAL( failure< mem::Incomplete >().kind, kind );
+    }
+
     Program program;
     ExecConfig config;
     ptr< exec::Executor > executor;

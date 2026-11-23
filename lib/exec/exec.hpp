@@ -16,17 +16,23 @@ namespace sala::sym::exec
 
 enum class RunResult
 {
+    // All paths were processed; terminal errors may still be present.
     Exhausted,
     Covered,
     Incomplete
 };
 
 
+RunResult result( const StateManager &states );
+
 struct Executor
 {
     Executor( const Program &program, const ExecConfig &config );
 
     RunResult run();
+
+    u64 num_states() const { return _states.states().size(); }
+    const State &state( u64 index ) const { return *_states.states().at( index ); }
 
 private:
 
@@ -48,6 +54,7 @@ private:
     void reset();
 
     void init_program();
+    void init_program( State & );
     std::vector< Expr > init_entry( State &, mem::ScopeId scope );
 
     void enter_entry( State & );
@@ -57,6 +64,11 @@ private:
     Expr extent( u64 bytes ) const;
 
     void execute();
+
+    void fail( State &, Terminal::Error, Expr guard );
+
+    template< typename Action >
+    void attempt( State &, Action && );
 
     void handle_result( State &state, instr::Result &&result );
     void handle( State &, instr::Advance && );

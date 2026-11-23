@@ -1,6 +1,7 @@
 #include "exec/exec.hpp"
 
 #include "search/search.hpp"
+#include "smt/error.hpp"
 
 
 namespace sala::sym::exec
@@ -22,7 +23,64 @@ RunResult Executor::run()
 
     execute();
 
+    return result( _states );
+}
+
+RunResult result( const StateManager &states )
+{
+    for ( const auto &state : states.states() )
+    {
+        if ( state->status == State::Status::Running
+                || state->status == State::Status::Incomplete )
+            return RunResult::Incomplete;
+    }
+
     return RunResult::Exhausted;
+}
+
+void Executor::fail( State &state, Terminal::Error error, Expr guard )
+{
+    ASSERT( state.status == State::Status::Running, "state is already terminal" );
+    ASSERT( guard.valid() && guard.is_bool() && &guard.ctx() == &_ctx,
+        "invalid terminal guard" );
+
+    const auto location = state.frames.empty()
+        ? opt< ProgramLocation >{} : opt< ProgramLocation >{ state.frame().loc };
+    const auto status = std::holds_alternative< mem::Incomplete >( error )
+        ? State::Status::Incomplete : State::Status::Error;
+
+    state.path_cond.add( guard );
+    state.terminal = Terminal{ std::move( guard ), location, std::move( error ) };
+    state.status = status;
+    _search->update( state, {} );
+}
+
+template< typename Action >
+void Executor::attempt( State &state, Action &&action )
+{
+    using ERR = mem::ErrorResult;
+
+    try
+    {
+        action();
+    }
+    catch ( const MemoryFailure &failure )
+    {
+        std::visit( [ & ]( const auto &error )
+            { fail( state, error, failure.guard ); }, failure.error );
+    }
+    catch ( const exc::Unsupported &error )
+    {
+        fail( state, ERR::Incomplete( error.what() ), _ctx.bool_val( true ) );
+    }
+    catch ( const smt::Unsupported &error )
+    {
+        fail( state, ERR::Incomplete( error.what() ), _ctx.bool_val( true ) );
+    }
+    catch ( const smt::BackendFailure &error )
+    {
+        fail( state, ERR::SolverFailure( error.what() ), _ctx.bool_val( true ) );
+    }
 }
 
 
@@ -43,7 +101,11 @@ void Executor::init_program()
     _program.entry();
 
     exec::State &initial = _states.create( _memory.initial() );
+    attempt( initial, [ & ] { init_program( initial ); } );
+}
 
+void Executor::init_program( State &initial )
+{
     for ( const auto &constant : _program.constants() )
     {
         const auto size = extent( constant.num_bytes() );
@@ -172,14 +234,21 @@ void Executor::execute()
     while ( !_search->empty() )
     {
         State &state = _search->take();
+        if ( state.status != State::Status::Running )
+            continue;
 
-        auto result = _eval.step( state );
-        handle_result( state, std::move( result ) );
+        attempt( state, [ & ]
+        {
+            auto result = _eval.step( state );
+            handle_result( state, std::move( result ) );
+        } );
     }
 }
 
 void Executor::handle_result( State &state, instr::Result &&result )
 {
+    ASSERT( state.status == State::Status::Running, "cannot execute a terminal state" );
+
     auto step = [ &state, this ]( auto &&step )
     {
         handle( state, std::forward< decltype( step ) >( step ) );
@@ -222,12 +291,13 @@ void Executor::handle( State &state, instr::Return && )
         return;
     }
 
+    state.status = State::Status::Completed;
     _search->update( state, {} );
 }
 
 void Executor::handle( State &state, instr::Halt && )
 {
-    _search->update( state, {} );
+    fail( state, ProgramError{ "halt instruction" }, _ctx.bool_val( true ) );
 }
 
 void Executor::handle( State &state, instr::Jump &&jump )
@@ -252,8 +322,8 @@ void Executor::handle( State &state, instr::Branch &&branch )
     ASSERT( branch.condition.valid() && branch.condition.is_bool(),
         "branch condition must be a Boolean expression" );
 
-    ASSERT( branch.condition.is_true() || branch.condition.is_false(),
-        "symbolic branches are not implemented" );
+    if ( !branch.condition.is_true() && !branch.condition.is_false() )
+        throw UNSUPPORTED( "symbolic branches" );
 
     handle( state, instr::Jump{ branch.condition.is_true()
         ? branch.true_block : branch.false_block } );
@@ -261,7 +331,7 @@ void Executor::handle( State &state, instr::Branch &&branch )
 
 void Executor::handle( State &, instr::Call && )
 {
-    ASSERT( false, "function calls are not implemented" );
+    throw UNSUPPORTED( "function calls" );
 }
 
 } // namespace sala::sym::exec

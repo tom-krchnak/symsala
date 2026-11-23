@@ -132,7 +132,8 @@ SYMSALA_TEST( executor_startup )
                 { { 1, Descriptor::LOCAL }, { 0, Descriptor::LOCAL } } );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::Error );
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+            f.fault( mem::FaultKind::UseAfterLifetime );
         } );
 
         subtest( prefix + "entry_return_buffer_is_writable", [ = ]
@@ -209,12 +210,18 @@ SYMSALA_TEST( executor_startup )
                 { { 0, Descriptor::LOCAL }, { 1, Descriptor::LOCAL } } );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::Error );
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::Error );
+            for ( unsigned run = 0; run < 2; ++run )
+            {
+                SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+                f.fault( mem::FaultKind::Uninitialized );
+                SYMSALA_CHECK_EQUAL( f.executor->num_states(), 1u );
+                SYMSALA_CHECK_EQUAL( f.state().id, 0u );
+            }
 
             f.program.function_ref( main ).basic_block_ref( 0 )
                 .instruction_ref( 0 ).set_opcode( Opcode::RET );
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+            f.completed();
         } );
 
         subtest( prefix + "statics_need_initialization_before_reading", [ = ]
@@ -227,7 +234,8 @@ SYMSALA_TEST( executor_startup )
                 { { 0, Descriptor::LOCAL }, { global, Descriptor::STATIC } } );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::Error );
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+            f.fault( mem::FaultKind::Uninitialized );
         } );
 
         subtest( prefix + "malformed_entry_signatures_are_rejected", [ = ]
@@ -240,7 +248,9 @@ SYMSALA_TEST( executor_startup )
                 const auto main = f.function( "main", {}, params );
                 f.emit( main, 0, Opcode::RET );
 
-                SYMSALA_CHECK_THROWS_AS( f.run(), exc::Unsupported );
+                SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+                f.incomplete();
+                SYMSALA_CHECK( !f.state().terminal->location );
             }
         } );
 
@@ -251,7 +261,8 @@ SYMSALA_TEST( executor_startup )
             f.program.function_ref( main ).set_external( true );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::Unsupported );
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+            f.incomplete();
         } );
 
         subtest( prefix + "missing_entry_function_or_block_is_rejected", [ = ]
@@ -277,7 +288,8 @@ SYMSALA_TEST( executor_startup )
             f.emit( init, 0, Opcode::RET );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::Unsupported );
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+            f.incomplete();
         } );
 
         subtest( prefix + "zero_size_storage_can_be_created_and_retired", [ = ]
@@ -309,9 +321,15 @@ SYMSALA_TEST( executor_startup )
                 f.emit( main, 0, Opcode::RET );
 
                 if ( bits == 32 )
-                    SYMSALA_CHECK_THROWS_AS( f.run(), exc::Unsupported );
+                {
+                    SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+                    f.incomplete();
+                }
                 else
+                {
                     SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+                    f.completed();
+                }
             }
         } );
     }

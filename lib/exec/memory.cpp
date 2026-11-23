@@ -33,17 +33,29 @@ static T apply( State &state, Memory::Step< T > step )
         if ( outcome.guard.is_false() )
             continue;
 
-        ASSERT( outcome.guard.is_true() && !selected,
-            "guarded memory outcomes require execution path splitting" );
+        if ( !outcome.guard.is_true() || selected )
+            throw UNSUPPORTED( "guarded memory outcomes require execution path splitting" );
 
         selected = &outcome;
     }
 
-    ASSERT( selected && step.precision.kind == mem::Precision::Exact,
-        "memory operation has no unconditional exact outcome" );
+    if ( step.precision.kind != mem::Precision::Exact )
+        throw UNSUPPORTED( "non-exact memory outcomes" );
+
+    if ( !selected )
+    {
+        throw MemoryFailure( step.first.guard.ctx().bool_val( true ),
+            mem::ErrorResult::SolverFailure( "memory outcomes did not cover the current path" ) );
+    }
+
+    if ( const auto *fault = std::get_if< mem::Fault >( &selected->result ) )
+        throw MemoryFailure( selected->guard, *fault );
+
+    if ( const auto *incomplete = std::get_if< mem::Incomplete >( &selected->result ) )
+        throw MemoryFailure( selected->guard, *incomplete );
 
     auto *success = std::get_if< Success >( &selected->result );
-    ASSERT( success, "memory operation did not succeed" );
+    ASSERT( success, "invalid memory outcome" );
 
     state.mem = std::move( success->state );
     return std::move( success->value );

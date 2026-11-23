@@ -1,9 +1,23 @@
 #pragma once
 
+#include "core/error.hpp"
 #include "exec/state.hpp"
 
 namespace sala::sym::exec
 {
+
+struct MemoryFailure : exc::Error
+{
+    template< typename Error >
+    MemoryFailure( Expr guard, Error error )
+        : exc::Error( exc::loc::current(), error.reason )
+        , guard( std::move( guard ) )
+        , error( std::move( error ) )
+    {}
+
+    Expr guard;
+    std::variant< mem::Fault, mem::Incomplete > error;
+};
 
 struct MemoryAccess
 {

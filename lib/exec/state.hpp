@@ -7,6 +7,7 @@
 #include "mem/memory.hpp"
 
 #include <limits>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -25,14 +26,41 @@ struct Frame
     std::vector< Expr > params;
 };
 
+struct ProgramError
+{
+    std::string reason;
+};
+
+struct Terminal
+{
+    using Error = std::variant< ProgramError, mem::Fault, mem::Incomplete >;
+
+    Expr guard;
+    opt< ProgramLocation > location;
+    Error error;
+};
+
 struct State
 {
+    enum class Status
+    {
+        Running,
+        Completed,
+        Infeasible,
+        Error,
+        Incomplete,
+    };
+
     State( u32 id, mem::State mem )
         : id( id )
         , mem( std::move( mem ) )
     {}
 
     u32 id;
+
+    Status status = Status::Running;
+    opt< Terminal > terminal;
+
     PathCond path_cond;
     mem::State mem;
 
@@ -69,6 +97,9 @@ struct StateManager
 
     State &fork( const State &parent )
     {
+        ASSERT( parent.status == State::Status::Running,
+            "cannot fork a terminal state" );
+
         if ( _next_id == max_value< u32 > )
             throw ERROR( "execution state IDs exhausted" );
 

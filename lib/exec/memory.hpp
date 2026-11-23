@@ -13,6 +13,7 @@ struct MemoryAccess
     mem::State fork( const mem::State &state ) const { return _memory->fork( state ); }
 
     Expr allocate( State &, const AllocRequest & );
+    void deallocate( State &, const Expr &address );
     Expr load( State &, const Expr &address, u64 bytes );
     void store( State &, const Expr &address, u64 bytes, const Expr &value );
 

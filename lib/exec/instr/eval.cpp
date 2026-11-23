@@ -221,6 +221,13 @@ Result Evaluator::step( State &state )
             return Advance{};
         }
 
+        case Opcode::FREE:
+        {
+            const auto address = read_operand( state, instr, 0 );
+            _memory.deallocate( state, address );
+            return Advance{};
+        }
+
         case Opcode::ADD:
         {
             return binary( state, instr, Expr::Op::Add );

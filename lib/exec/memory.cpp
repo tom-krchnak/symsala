@@ -55,6 +55,12 @@ Expr MemoryAccess::allocate( State &state, const AllocRequest &request )
     return apply( state, _memory->allocate( std::move( memory ), request ) ).base;
 }
 
+void MemoryAccess::deallocate( State &state, const Expr &address )
+{
+    auto memory = _memory->fork( state.mem );
+    apply( state, _memory->deallocate( std::move( memory ), address ) );
+}
+
 Expr MemoryAccess::load( State &state, const Expr &address, u64 bytes )
 {
     Memory::LoadSpec spec

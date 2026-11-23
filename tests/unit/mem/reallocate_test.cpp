@@ -434,7 +434,7 @@ SYMSALA_TEST( reallocate )
             SYMSALA_CHECK_EXPR( f.solvers,
                 f.memory->load( *f.state, f.local( 0 ), bits / 8 ), old );
             SYMSALA_CHECK_THROWS_AS( f.memory->load( *f.state, old, 4 ), exc::Error );
-            SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+            SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
         } );
 
         subtest( prefix + "MemoryAccess_failure_preserves_old_heap_and_frame", [ = ]

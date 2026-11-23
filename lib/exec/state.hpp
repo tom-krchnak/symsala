@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "core/program.hpp"
 #include "expr/expr.hpp"
 #include "exec/path_cond.hpp"
 #include "mem/memory.hpp"
@@ -15,9 +16,7 @@ namespace sala::sym::exec
 
 struct Frame
 {
-    u32 function = 0;
-    u32 block = 0;
-    u32 instruction = 0;
+    ProgramLocation loc{};
 
     mem::ScopeId scope = 0;
     std::vector< mem::ScopeId > dynamic_scopes;

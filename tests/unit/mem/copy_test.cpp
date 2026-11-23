@@ -413,7 +413,7 @@ SYMSALA_TEST( copy )
                 const auto result = f.evaluator->step( *f.state );
 
                 SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
-                SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+                SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
                 SYMSALA_CHECK_EQUAL( f.memory->load( *f.state, dst, 4 )
                     .numeral_u64(), 0xabcdefu );
                 SYMSALA_CHECK_EQUAL( f.memory->load( *f.state, src, 4 )
@@ -439,7 +439,7 @@ SYMSALA_TEST( copy )
             SYMSALA_CHECK_THROWS_AS( f.evaluator->step( *f.state ), exc::Error );
             SYMSALA_CHECK_EQUAL( f.memory->load( *f.state, address, 8 )
                 .numeral_u64(), 0x0807060504030201ULL );
-            SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+            SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
 
             f.add( Opcode::MEMMOVE, {
                 { 0, Descriptor::LOCAL },
@@ -452,7 +452,7 @@ SYMSALA_TEST( copy )
             SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
             SYMSALA_CHECK_EQUAL( f.memory->load( *f.state, address, 8 )
                 .numeral_u64(), 0x0706050403020101ULL );
-            SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 1u );
+            SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 1u );
         } );
     }
 }

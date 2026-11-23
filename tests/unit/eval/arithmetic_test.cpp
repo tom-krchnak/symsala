@@ -53,7 +53,7 @@ void rejected_binary_case( Opcode opcode, Modifier modifier, u64 lhs, u64 rhs, u
             f.state->frame().locals.at( 2 ), bits / 8 );
 
         SYMSALA_CHECK_EXPR( f.solvers, unchanged, f.value( 17, bits ) );
-        SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
     } );
 }
 

@@ -150,7 +150,7 @@ void Executor::enter( State &state, u32 function_index,
     if ( args.size() != function.parameters().size() )
         throw UNSUPPORTED( "function argument count" );
 
-    Frame frame{ .function = function_index, .scope = scope };
+    Frame frame{ .loc = { .func = function_index }, .scope = scope };
 
     for ( const auto &param : function.parameters() )
         frame.params.push_back( allocate_stack( state, param.num_bytes(), frame.scope ) );
@@ -191,7 +191,7 @@ void Executor::handle_result( State &state, instr::Result &&result )
 void Executor::handle( State &state, instr::Advance && )
 {
     ASSERT( !state.frames.empty(), "cannot advance without a frame" );
-    ++state.frame().instruction;
+    ++state.frame().loc.instr;
 
     State *successors[] = { &state };
     _search->update( state, successors );
@@ -201,7 +201,7 @@ void Executor::handle( State &state, instr::Return && )
 {
     ASSERT( !state.frames.empty(), "cannot return without a frame" );
 
-    const auto function_id = state.frame().function;
+    const auto function_id = state.frame().loc.func;
     const bool from_initializer = _program.is_initializer( function_id );
 
     _memory.retire_frame( state );
@@ -234,13 +234,14 @@ void Executor::handle( State &state, instr::Jump &&jump )
 {
     ASSERT( !state.frames.empty(), "cannot jump without a frame" );
 
-    const auto &function = _program.function( state.frame().function );
+    const auto &function = _program.function( state.frame().loc.func );
     auto block_count = function.basic_blocks().size();
 
     ASSERT( jump.block < block_count, "jump target is out of bounds" );
 
-    state.frame().block = jump.block;
-    state.frame().instruction = 0;
+    auto &loc = state.frame().loc;
+    loc.block = jump.block;
+    loc.instr = 0;
 
     State *successors[] = { &state };
     _search->update( state, successors );

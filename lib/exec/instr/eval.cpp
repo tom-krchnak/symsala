@@ -7,7 +7,7 @@ namespace sala::sym::exec::instr
 
 u64 Evaluator::operand_size( const State &state, const Instr &instr, u64 operand ) const
 {
-    return _program.operand_size( state.frame().function, instr, operand );
+    return _program.operand_size( state.frame().loc.func, instr, operand );
 }
 
 Expr Evaluator::operand_address( const State &state, const Instr &instr, u64 operand ) const
@@ -168,10 +168,10 @@ Result Evaluator::step( State &state )
     if ( state.frames.empty() )
         throw ERROR( "instruction evaluation requires a frame" );
 
-    const auto &frame = state.frame();
+    const auto &loc = state.frame().loc;
 
-    const auto &block = _program.block( frame.function, frame.block );
-    const auto &instr = _program.instr( frame.function, frame.block, frame.instruction );
+    const auto &block = _program.block( loc );
+    const auto &instr = _program.instr( loc );
 
     const bool is_signed = instr.modifier() == Modifier::SIGNED;
 

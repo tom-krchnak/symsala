@@ -71,7 +71,7 @@ struct EvaluatorFixture
 
     void enter( u32 function_index )
     {
-        exec::Frame frame{ .function = function_index, .scope = state->new_scope() };
+        exec::Frame frame{ .loc = { .func = function_index }, .scope = state->new_scope() };
         const auto &function = program.functions().at( function_index );
         for ( const auto &parameter : function.parameters() )
         {
@@ -97,7 +97,7 @@ struct EvaluatorFixture
     Instr &add( Opcode opcode, il< Operand > operands = {},
         Modifier modifier = Modifier::NONE, u32 block_id = 0 )
     {
-        auto &function = program.function_ref( state->frame().function );
+        auto &function = program.function_ref( state->frame().loc.func );
         auto &block = function.basic_block_ref( block_id );
         auto &instr = block.push_back_instruction();
 
@@ -123,7 +123,7 @@ struct EvaluatorFixture
 
     u32 add_block()
     {
-        auto &function = program.function_ref( state->frame().function );
+        auto &function = program.function_ref( state->frame().loc.func );
         const auto index = static_cast< u32 >( function.basic_blocks().size() );
         function.push_back_basic_block();
         return index;
@@ -131,15 +131,16 @@ struct EvaluatorFixture
 
     void successors( u32 block, il< u32 > values )
     {
-        auto &function = program.function_ref( state->frame().function );
+        auto &function = program.function_ref( state->frame().loc.func );
         for ( const auto value : values )
             function.basic_block_ref( block ).push_back_successor( value );
     }
 
     void pc( u32 block, u32 instr )
     {
-        state->frame().block = block;
-        state->frame().instruction = instr;
+        auto &loc = state->frame().loc;
+        loc.block = block;
+        loc.instr = instr;
     }
 
     Expr local( u32 index ) const { return state->frame().locals.at( index ); }
@@ -147,7 +148,7 @@ struct EvaluatorFixture
 
     u32 add_parameter( u64 size )
     {
-        auto &function = program.function_ref( state->frame().function );
+        auto &function = program.function_ref( state->frame().loc.func );
         const auto index = static_cast< u32 >( function.parameters().size() );
 
         function.push_back_parameter().set_num_bytes( size );
@@ -194,7 +195,7 @@ struct EvaluatorFixture
 
     void set_parameter( u32 index, u64 value )
     {
-        const auto &function = program.functions().at( state->frame().function );
+        const auto &function = program.functions().at( state->frame().loc.func );
         const auto size = function.parameters().at( index ).num_bytes();
         memory->store( *state, parameter( index ), size, ctx.bv_val( value, size * 8 ) );
     }
@@ -211,10 +212,10 @@ struct EvaluatorFixture
 
     Expr evaluate( u32 destination )
     {
-        const auto instr = state->frame().instruction;
+        const auto instr = state->frame().loc.instr;
         const auto result = evaluator->step( *state );
         SYMSALA_CHECK( std::holds_alternative< exec::instr::Advance >( result ) );
-        SYMSALA_CHECK_EQUAL( state->frame().instruction, instr );
+        SYMSALA_CHECK_EQUAL( state->frame().loc.instr, instr );
         return memory->load( *state, local( destination ), bytes( destination ) );
     }
 
@@ -246,7 +247,7 @@ private:
 
     u64 bytes( u32 index ) const
     {
-        const auto &function = program.functions().at( state->frame().function );
+        const auto &function = program.functions().at( state->frame().loc.func );
         return function.local_variables().at( index ).num_bytes();
     }
 };

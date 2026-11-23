@@ -26,8 +26,8 @@ SYMSALA_TEST( control )
             const auto result = f.evaluator->step( *f.state );
 
             SYMSALA_CHECK( result_is< Result::Advance >( result ) );
-            SYMSALA_CHECK_EQUAL( f.state->frame().block, 0u );
-            SYMSALA_CHECK_EQUAL( f.state->frame().instruction, instr );
+            SYMSALA_CHECK_EQUAL( f.state->frame().loc.block, 0u );
+            SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, instr );
         } );
     }
 
@@ -43,8 +43,8 @@ SYMSALA_TEST( control )
         const auto &jump = result_as< Result::Jump >( result );
 
         SYMSALA_CHECK_EQUAL( jump.block, first );
-        SYMSALA_CHECK_EQUAL( f.state->frame().block, 0u );
-        SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.block, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
     } );
 
     for ( const auto value : { u64( 0 ), u64( 1 ) } )
@@ -65,8 +65,8 @@ SYMSALA_TEST( control )
             SYMSALA_CHECK_EQUAL( branch.true_block, true_block );
             SYMSALA_CHECK_EQUAL( branch.condition.is_true(), value != 0 );
             SYMSALA_CHECK_EQUAL( branch.condition.is_false(), value == 0 );
-            SYMSALA_CHECK_EQUAL( f.state->frame().block, 0u );
-            SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+            SYMSALA_CHECK_EQUAL( f.state->frame().loc.block, 0u );
+            SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
         } );
     }
     subtest( "branch_preserves_symbolic_condition", [ & ]
@@ -89,7 +89,7 @@ SYMSALA_TEST( control )
         SYMSALA_CHECK_EXPR( f.solvers, branch.condition, condition );
         SYMSALA_CHECK_EQUAL( branch.false_block, false_block );
         SYMSALA_CHECK_EQUAL( branch.true_block, true_block );
-        SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
     } );
 
 
@@ -135,7 +135,7 @@ SYMSALA_TEST( control )
         SYMSALA_CHECK_EXPR( f.solvers, arg( 2 ), f.value( v2, 32 ) );
         SYMSALA_CHECK_EXPR( f.solvers, arg( 3 ), f.value( v1, 16 ) );
 
-        SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
         SYMSALA_CHECK_EQUAL( f.state->frames.size(), std::size_t( 1 ) );
     } );
 
@@ -157,7 +157,7 @@ SYMSALA_TEST( control )
 
         SYMSALA_CHECK_EQUAL( call.args.size(), std::size_t( 1 ) );
         SYMSALA_CHECK_EXPR( f.solvers, call.args[ 0 ], argument );
-        SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
     } );
 
     subtest( "call_with_no_arguments", [ & ]
@@ -171,7 +171,7 @@ SYMSALA_TEST( control )
 
         SYMSALA_CHECK_EQUAL( call.function, callee );
         SYMSALA_CHECK( call.args.empty() );
-        SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
     } );
 
     constexpr std::array descriptors =
@@ -220,7 +220,7 @@ SYMSALA_TEST( control )
             SYMSALA_CHECK_EQUAL( call.function, callee );
             SYMSALA_CHECK_EQUAL( call.args.size(), std::size_t( 1 ) );
             SYMSALA_CHECK_EXPR( f.solvers, call.args[ 0 ], f.value( expected, 8 ) );
-            SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+            SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
         } );
     }
 
@@ -232,7 +232,7 @@ SYMSALA_TEST( control )
         const auto result = f.evaluator->step( *f.state );
 
         SYMSALA_CHECK( result_is< Result::Return >( result ) );
-        SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
         SYMSALA_CHECK_EQUAL( f.state->frames.size(), std::size_t( 1 ) );
     } );
 
@@ -244,7 +244,7 @@ SYMSALA_TEST( control )
         const auto result = f.evaluator->step( *f.state );
 
         SYMSALA_CHECK( result_is< Result::Halt >( result ) );
-        SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 0u );
+        SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
     } );
 
 }
@@ -281,7 +281,7 @@ SYMSALA_TEST( branch_from_wide_comparison )
                 SYMSALA_CHECK_EXPR( f.solvers, branch.condition, condition );
                 SYMSALA_CHECK_EQUAL( branch.false_block, false_block );
                 SYMSALA_CHECK_EQUAL( branch.true_block, true_block );
-                SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 1u );
+                SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 1u );
             } );
         }
     }
@@ -326,10 +326,10 @@ SYMSALA_TEST( active_frame_and_immediate_store )
     const auto actual = f.evaluate( 1 );
 
     SYMSALA_CHECK_EXPR( f.solvers, actual, f.value( 0x2468, 16 ) );
-    SYMSALA_CHECK_EQUAL( f.state->frame().function, callee );
-    SYMSALA_CHECK_EQUAL( f.state->frame().block, block );
-    SYMSALA_CHECK_EQUAL( f.state->frame().instruction, 1u );
-    SYMSALA_CHECK_EQUAL( f.state->frames[ 0 ].instruction, 3u );
+    SYMSALA_CHECK_EQUAL( f.state->frame().loc.func, callee );
+    SYMSALA_CHECK_EQUAL( f.state->frame().loc.block, block );
+    SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 1u );
+    SYMSALA_CHECK_EQUAL( f.state->frames[ 0 ].loc.instr, 3u );
 
     SYMSALA_CHECK_EXPR( f.solvers, f.memory->load( *f.state,
         f.local( 1 ), 2 ), f.value( 0x2468, 16 ) );
@@ -356,7 +356,7 @@ SYMSALA_TEST( forked_frames_keep_independent_values_and_call_stacks )
     auto &child = f.states.fork( parent );
     f.memory->store( child, local, 8, f.value( 41, 64 ) );
     f.memory->store( child, parameter, 8, f.value( 43, 64 ) );
-    child.frame().instruction = 7;
+    child.frame().loc.instr = 7;
 
     f.state = &child;
     const auto callee = f.add_function( { 8 }, { 8 } );
@@ -367,8 +367,8 @@ SYMSALA_TEST( forked_frames_keep_independent_values_and_call_stacks )
         f.local( 0 ), 8 ), f.value( 59, 64 ) );
     child.frames.pop_back();
 
-    SYMSALA_CHECK_EQUAL( parent.frame().instruction, 0u );
-    SYMSALA_CHECK_EQUAL( child.frame().instruction, 7u );
+    SYMSALA_CHECK_EQUAL( parent.frame().loc.instr, 0u );
+    SYMSALA_CHECK_EQUAL( child.frame().loc.instr, 7u );
     SYMSALA_CHECK_EQUAL( parent.frames.size(), 1u );
     SYMSALA_CHECK_EXPR( f.solvers, f.memory->load( parent, local, 8 ),
         f.value( 17, 64 ) );

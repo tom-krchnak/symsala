@@ -4,6 +4,8 @@ target_sources(symsala-lib
         exec.hpp
         state.hpp
         path_cond.hpp
+        queries.cpp
+        queries.hpp
         memory.cpp
         memory.hpp
 

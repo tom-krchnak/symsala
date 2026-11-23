@@ -16,6 +16,11 @@ Model::Model( Expr::Context *ctx, ptr< backend::Model > impl )
     , _impl( std::move( impl ) )
 {}
 
+Model::~Model() = default;
+
+Model::Model( Model && ) noexcept = default;
+Model &Model::operator=( Model && ) noexcept = default;
+
 Expr Model::eval( const Expr &expr, bool completion ) const
 {
     ASSERT( _impl != nullptr );

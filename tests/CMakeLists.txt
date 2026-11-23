@@ -8,6 +8,7 @@ add_custom_target(symsala-tests
         eval-control-test
         eval-operand-test
         exec-path-cond-test
+        exec-queries-test
         mem-allocator-test
         mem-deallocate-test
         mem-retire-test

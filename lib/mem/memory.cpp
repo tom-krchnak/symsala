@@ -2,7 +2,7 @@
 #include "mem/ops/ops.hpp"
 #include "mem/storage.hpp"
 
-namespace sala::sym
+namespace sala::sym::mem
 {
 
 Memory::Memory( Expr::Context &context, TargetLayout layout )
@@ -10,12 +10,12 @@ Memory::Memory( Expr::Context &context, TargetLayout layout )
     , _layout( layout )
 {}
 
-Memory::State Memory::initial() const
+State Memory::initial() const
 {
     return State( make_ptr< mem::Data >() );
 }
 
-Memory::Step< Memory::AllocResult > Memory::allocate(
+Memory::Step< Allocation > Memory::allocate(
     State &&state, const AllocRequest &request ) const
 {
     return mem::ops::allocate( _context, _layout, std::move( state ), request );
@@ -26,13 +26,13 @@ Memory::Step< Unit > Memory::deallocate( State &&state, const Pointer &pointer )
     return mem::ops::deallocate( _context, _layout, std::move( state ), pointer );
 }
 
-Memory::Step< Memory::Pointer > Memory::reallocate( State &&state,
+Memory::Step< Pointer > Memory::reallocate( State &&state,
     const Pointer &pointer, const Extent &extent ) const
 {
     return mem::ops::reallocate( _context, _layout, std::move( state ), pointer, extent );
 }
 
-Memory::Step< Memory::Value > Memory::load( State &&state,
+Memory::Step< Value > Memory::load( State &&state,
     const Pointer &pointer, const LoadSpec &spec ) const
 {
     return mem::ops::load( _context, _layout, std::move( state ), pointer, spec );
@@ -63,20 +63,25 @@ Memory::Step< Unit > Memory::symbolize( State &&state, const Pointer &dst,
     return mem::ops::symbolize( _context, _layout, std::move( state ), dst, extent );
 }
 
-Memory::State Memory::retire_scope( State &&state, mem::ScopeId scope ) const
+State Memory::retire_scope( State &&state, mem::ScopeId scope ) const
 {
     mem::memory_data( state ).allocator.retire_scope( scope );
     return std::move( state );
 }
 
-ptr< Memory > make_memory( const sala::Program &program,
+} // namespace sala::sym::mem
+
+namespace sala::sym
+{
+
+ptr< mem::Memory > make_memory( const sala::Program &program,
     const ExecConfig &, Expr::Context &context )
 {
     const unsigned ptr_bits = program.num_cpu_bits();
     if ( ptr_bits != 32 && ptr_bits != 64 )
         throw UNSUPPORTED( "mem: program pointer width: ", ptr_bits );
 
-    return make_ptr< Memory >( context, TargetLayout{ .ptr_bits = ptr_bits } );
+    return make_ptr< mem::Memory >( context, TargetLayout{ .ptr_bits = ptr_bits } );
 }
 
 } // namespace sala::sym

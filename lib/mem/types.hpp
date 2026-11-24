@@ -10,12 +10,11 @@ namespace sala::sym::mem
 using ScopeId  = u64;
 using ObjectId = u64;
 
-} // namespace sala::sym::mem
+using Extent    = Expr;
+using Pointer   = Expr;
+using Value     = Expr;
+using ByteValue = Expr;
 
-namespace sala::sym
-{
-
-using Extent = Expr;
 
 enum class StorageDuration
 {
@@ -56,4 +55,4 @@ enum class AccessKind
     Write,
 };
 
-} // namespace sala::sym
+} // namespace sala::sym::mem

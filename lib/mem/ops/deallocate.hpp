@@ -8,7 +8,7 @@ namespace sala::sym::mem::ops
 {
 
 inline Memory::Step< Unit > deallocate( Expr::Context &ctx, TargetLayout layout,
-    Memory::State &&state, const Expr &pointer )
+    State &&state, const Expr &pointer )
 {
     using Step = Memory::Step< Unit >;
 

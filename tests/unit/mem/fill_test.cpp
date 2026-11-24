@@ -27,8 +27,8 @@ SYMSALA_TEST( fill )
         subtest( prefix + "fill_initializes_only_the_requested_range", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 8, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto address = f.allocate( 8, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
 
             f.fill( f.offset( address, 2 ), f.ctx.bv_val( 0x7b, 8 ), 4 );
 
@@ -133,8 +133,8 @@ SYMSALA_TEST( fill )
                 f.fault( f.memory.fill( std::move( f.state ), dead,
                     byte, f.pointer( 4 ) ), mem::FaultKind::UseAfterLifetime );
 
-            AllocRequest request{ .size = f.pointer( 4 ),
-                .contents = InitialContents::Zero, .permissions = { .write = false } };
+            mem::AllocRequest request{ .size = f.pointer( 4 ),
+                .contents = mem::InitialContents::Zero, .permissions = { .write = false } };
             const auto readonly = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
             f.fault( f.memory.fill( std::move( f.state ), readonly,
@@ -206,8 +206,8 @@ SYMSALA_TEST( fill )
         subtest( prefix + "fill_at_last_address_does_not_wrap", [ = ]
         {
             MemoryFixture f( bits );
-            f.allocate( f.memory.layout().max(), StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            f.allocate( f.memory.layout().max(), mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto last = f.pointer( f.memory.layout().max() );
             const auto byte = f.ctx.bv_val( 0xab, 8 );
 
@@ -221,7 +221,7 @@ SYMSALA_TEST( fill )
         subtest( prefix + "fill_is_path_local", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 4, StorageDuration::Heap, InitialContents::Symbolic );
+            const auto address = f.allocate( 4, mem::StorageDuration::Heap, mem::InitialContents::Symbolic );
             const auto original = f.load( address, 4 );
             auto child = f.memory.fork( f.state );
 
@@ -238,7 +238,7 @@ SYMSALA_TEST( fill )
         {
             EvaluatorFixture f( { bits / 8, 1, 1 }, {}, bits );
             const auto address = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ) } );
+                mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.set_local( 0, address );
             f.set_local( 1, 0x55 );
             f.set_local( 2, 4 );

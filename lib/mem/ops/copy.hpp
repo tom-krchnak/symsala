@@ -8,7 +8,7 @@ namespace sala::sym::mem::ops
 {
 
 inline Memory::Step< Unit > copy( Expr::Context &ctx, TargetLayout layout,
-    Memory::State &&state, const Expr &dst, const Expr &src,
+    State &&state, const Expr &dst, const Expr &src,
     const Expr &extent, OverlapPolicy overlap )
 {
     using Step = Memory::Step< Unit >;

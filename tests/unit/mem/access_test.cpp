@@ -14,7 +14,7 @@ SYMSALA_TEST( memory_access )
         subtest( prefix + "error_results_preserve_the_guard", [ = ]
         {
             MemoryFixture f( bits );
-            using Step = Memory::Step< Unit >;
+            using Step = mem::Memory::Step< Unit >;
     
             const auto incomplete = Step::incomplete( f.ctx.bool_val( true ), "not implemented" );
             const auto fault = Step::invalid_access( f.ctx.bool_val( true ), "invalid address" );
@@ -31,8 +31,8 @@ SYMSALA_TEST( memory_access )
         subtest( prefix + "little_endian_scalar_access_crosses_a_page", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 300, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto address = f.allocate( 300, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
 
             SYMSALA_CHECK_EQUAL( address.numeral_u64(), 1u );
             f.fault( f.memory.load( std::move( f.state ), address, f.load_spec( 4 ) ),
@@ -48,8 +48,8 @@ SYMSALA_TEST( memory_access )
         subtest( prefix + "forked_scalar_writes_preserve_parent_bytes", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 300, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto address = f.allocate( 300, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto target = f.offset( address, 254 );
             f.store( target, f.ctx.bv_val( 0x12345678, 32 ) );
             auto child = f.memory.fork( f.state );
@@ -91,7 +91,7 @@ SYMSALA_TEST( memory_access )
             f.incomplete( f.memory.store( std::move( f.state ), symbolic,
                 f.ctx.bv_val( 1, 32 ), f.store_spec( 4 ) ) );
             f.incomplete( f.memory.allocate( std::move( f.state ),
-                AllocRequest{ .size = symbolic } ) );
+                mem::AllocRequest{ .size = symbolic } ) );
         } );
 
         subtest( prefix + "misaligned_scalar_access", [ = ]
@@ -194,9 +194,9 @@ SYMSALA_TEST( memory_access )
             auto load_spec = f.load_spec( 1 );
             auto store_spec = f.store_spec( 1 );
             load_spec.access.value_bits = 1;
-            load_spec.access.sub_byte = SubBytePolicy::LowBit;
+            load_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
             store_spec.access.value_bits = 1;
-            store_spec.access.sub_byte = SubBytePolicy::LowBit;
+            store_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
 
             for ( const auto byte : { 0xfeu, 0xffu } )
             {
@@ -223,14 +223,14 @@ SYMSALA_TEST( memory_access )
         subtest( prefix + "symbolic_low_bit_roundtrip_and_conditional_fallback", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 1, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto address = f.allocate( 1, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto bit = f.ctx.fresh( "bit", f.ctx.bv_sort( 1 ) );
             const auto enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
 
             auto store_spec = f.store_spec( 1 );
             store_spec.access.value_bits = 1;
-            store_spec.access.sub_byte = SubBytePolicy::LowBit;
+            store_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
             store_spec.enable = enable;
 
             auto step = f.memory.store( f.memory.fork( f.state ), address, bit, store_spec );
@@ -247,7 +247,7 @@ SYMSALA_TEST( memory_access )
 
             auto load_spec = f.load_spec( 1 );
             load_spec.access.value_bits = 1;
-            load_spec.access.sub_byte = SubBytePolicy::LowBit;
+            load_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
             load_spec.enable = enable;
             load_spec.fallback = f.ctx.bv_val( 0, 1 );
             const auto value = MemoryFixture::accept( enabled.state,
@@ -266,10 +266,10 @@ SYMSALA_TEST( memory_access )
 
             for ( const auto width : { 1u, 2u, 7u, 8u, 9u } )
             {
-                for ( const auto policy : { SubBytePolicy::ByteMultiple, SubBytePolicy::LowBit } )
+                for ( const auto policy : { mem::SubBytePolicy::ByteMultiple, mem::SubBytePolicy::LowBit } )
                 {
-                    if ( ( width == 8 && policy == SubBytePolicy::ByteMultiple )
-                            || ( width == 1 && policy == SubBytePolicy::LowBit ) )
+                    if ( ( width == 8 && policy == mem::SubBytePolicy::ByteMultiple )
+                            || ( width == 1 && policy == mem::SubBytePolicy::LowBit ) )
                         continue;
 
                     load_spec.access.value_bits = width;
@@ -284,7 +284,7 @@ SYMSALA_TEST( memory_access )
             }
             load_spec.access.value_bits = 1;
             load_spec.access.byte_extent = 2;
-            load_spec.access.sub_byte = SubBytePolicy::LowBit;
+            load_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
             f.incomplete( f.memory.load( std::move( f.state ), address, load_spec ) );
 
             SYMSALA_CHECK_EQUAL( f.load( address, 2 ).numeral_u64(), 0u );
@@ -302,7 +302,7 @@ SYMSALA_TEST( memory_access )
                 load_spec.access.value_bits = empty_width ? 0 : 8;
                 load_spec.access.byte_extent = empty_width ? 1 : 0;
                 store_spec.access = load_spec.access;
-                store_spec.access.kind = AccessKind::Write;
+                store_spec.access.kind = mem::AccessKind::Write;
 
                 f.fault( f.memory.load( std::move( f.state ), address, load_spec ),
                     mem::FaultKind::InvalidAccess );
@@ -316,8 +316,8 @@ SYMSALA_TEST( memory_access )
         subtest( prefix + "conditional_store_preserves_disabled_initialization_and_forks", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 300, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto address = f.allocate( 300, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto target = f.offset( address, 254 );
             const auto marker = f.offset( target, 1 );
             f.store( marker, f.ctx.bv_val( 0x5a, 8 ) );
@@ -351,13 +351,13 @@ SYMSALA_TEST( memory_access )
         {
             MemoryFixture f( bits );
             const auto address = f.allocate( 8 );
-            const auto uninitialized = f.allocate( 4, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto uninitialized = f.allocate( 4, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto retired = f.allocate( 4 );
             const auto empty = f.allocate( 0 );
             f.deallocate( retired );
 
-            AllocRequest request{ .size = f.pointer( 4 ), .contents = InitialContents::Zero,
+            mem::AllocRequest request{ .size = f.pointer( 4 ), .contents = mem::InitialContents::Zero,
                 .permissions = { .read = false } };
             const auto unreadable = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
@@ -412,7 +412,7 @@ SYMSALA_TEST( memory_access )
             const auto empty = f.allocate( 0 );
             f.deallocate( retired );
 
-            AllocRequest request{ .size = f.pointer( 4 ), .contents = InitialContents::Zero,
+            mem::AllocRequest request{ .size = f.pointer( 4 ), .contents = mem::InitialContents::Zero,
                 .permissions = { .write = false } };
             const auto readonly = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
@@ -587,8 +587,8 @@ SYMSALA_TEST( memory_access )
         subtest( prefix + "initial_contents_are_zero_or_stable_symbolic_bytes", [ = ]
         {
             MemoryFixture f( bits );
-            const auto zero = f.allocate( 4, StorageDuration::Heap, InitialContents::Zero );
-            const auto symbolic = f.allocate( 4, StorageDuration::Heap, InitialContents::Symbolic );
+            const auto zero = f.allocate( 4, mem::StorageDuration::Heap, mem::InitialContents::Zero );
+            const auto symbolic = f.allocate( 4, mem::StorageDuration::Heap, mem::InitialContents::Symbolic );
             const auto first = f.load( symbolic, 4 );
             const auto second = f.load( symbolic, 4 );
 
@@ -600,8 +600,8 @@ SYMSALA_TEST( memory_access )
         subtest( prefix + "allocation_alignment_and_read_only_storage", [ = ]
         {
             MemoryFixture f( bits );
-            AllocRequest request{ .size = f.pointer( 4 ), .alignment = 16,
-                .contents = InitialContents::Zero, .permissions = { .write = false } };
+            mem::AllocRequest request{ .size = f.pointer( 4 ), .alignment = 16,
+                .contents = mem::InitialContents::Zero, .permissions = { .write = false } };
             const auto address = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
 
@@ -610,7 +610,7 @@ SYMSALA_TEST( memory_access )
                 f.ctx.bv_val( 1, 32 ), f.store_spec( 4 ) ),
                 mem::FaultKind::PermissionDenied );
             f.incomplete( f.memory.allocate( std::move( f.state ),
-                AllocRequest{ .size = f.pointer( 4 ), .alignment = 3 } ) );
+                mem::AllocRequest{ .size = f.pointer( 4 ), .alignment = 3 } ) );
             SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
         } );
 
@@ -626,10 +626,10 @@ SYMSALA_TEST( memory_access )
         subtest( prefix + "allocation_exhaustion_reports_a_resource_limit", [ = ]
         {
             MemoryFixture f( bits );
-            f.allocate( f.memory.layout().max(), StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            f.allocate( f.memory.layout().max(), mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto result = f.memory.allocate( std::move( f.state ),
-                AllocRequest{ .size = f.pointer( 1 ) } );
+                mem::AllocRequest{ .size = f.pointer( 1 ) } );
             const auto *error = std::get_if< mem::Incomplete >( &result.first.result );
 
             SYMSALA_CHECK( error );

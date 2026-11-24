@@ -22,7 +22,7 @@ SYMSALA_TEST( reallocate )
 
             SYMSALA_CHECK( allocation );
             SYMSALA_CHECK( allocation->live );
-            SYMSALA_CHECK_EQUAL( allocation->duration, StorageDuration::Heap );
+            SYMSALA_CHECK_EQUAL( allocation->duration, mem::StorageDuration::Heap );
             SYMSALA_CHECK_EQUAL( allocation->size, 4u );
             SYMSALA_CHECK_EQUAL( address.width(), bits );
 
@@ -107,8 +107,8 @@ SYMSALA_TEST( reallocate )
         subtest( prefix + "realloc_preserves_symbolic_and_uninitialized_bytes", [ = ]
         {
             MemoryFixture f( bits );
-            const auto old = f.allocate( 8, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto old = f.allocate( 8, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto byte = f.ctx.fresh( "realloc_byte", f.ctx.bv_sort( 8 ) );
             f.store( f.offset( old, 1 ), byte );
             f.store( f.offset( old, 6 ), f.ctx.bv_val( 0xab, 8 ) );
@@ -128,8 +128,8 @@ SYMSALA_TEST( reallocate )
         subtest( prefix + "symbolic_prefix_survives_multiple_resizes", [ = ]
         {
             MemoryFixture f( bits );
-            const auto old = f.allocate( 8, StorageDuration::Heap,
-                InitialContents::Symbolic );
+            const auto old = f.allocate( 8, mem::StorageDuration::Heap,
+                mem::InitialContents::Symbolic );
             const auto expected = f.load( old, 8 );
             const auto larger = f.reallocate( old, 16 );
             const auto smaller = f.reallocate( larger, 8 );
@@ -203,7 +203,7 @@ SYMSALA_TEST( reallocate )
             MemoryFixture f( bits );
             const auto old = f.allocate( 4 );
             const auto stack = f.allocate_stack( 4, 1 );
-            const auto global = f.allocate( 4, StorageDuration::Global );
+            const auto global = f.allocate( 4, mem::StorageDuration::Global );
             f.store( old, f.ctx.bv_val( 99, 32 ) );
 
             for ( const auto &pointer : { f.offset( old, 1 ), stack, global,
@@ -282,8 +282,8 @@ SYMSALA_TEST( reallocate )
             MemoryFixture f( bits );
             const auto old = f.allocate( 4 );
             f.store( old, f.ctx.bv_val( 55, 32 ) );
-            f.allocate( f.memory.layout().max() - 4, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            f.allocate( f.memory.layout().max() - 4, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
 
             for ( const auto size : { 2u, 4u, 8u } )
             {
@@ -344,8 +344,8 @@ SYMSALA_TEST( reallocate )
         subtest( prefix + "realloc_at_last_address_can_free_without_allocating", [ = ]
         {
             MemoryFixture f( bits );
-            f.allocate( f.memory.layout().max() - 1, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            f.allocate( f.memory.layout().max() - 1, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto last = f.allocate( 1 );
             f.store( last, f.ctx.bv_val( 0xab, 8 ) );
 
@@ -407,8 +407,8 @@ SYMSALA_TEST( reallocate )
         subtest( prefix + "realloc_copies_internal_bytes_without_user_read_permission", [ = ]
         {
             MemoryFixture f( bits );
-            AllocRequest request{ .size = f.pointer( 4 ),
-                .contents = InitialContents::Zero,
+            mem::AllocRequest request{ .size = f.pointer( 4 ),
+                .contents = mem::InitialContents::Zero,
                 .permissions = { .read = false, .write = false } };
             const auto old = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
@@ -425,7 +425,7 @@ SYMSALA_TEST( reallocate )
         {
             EvaluatorFixture f( { bits / 8 }, {}, bits );
             const auto old = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ) } );
+                mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.memory->store( *f.state, old, 4, f.value( 17, 32 ) );
             f.set_local( 0, old );
             const auto fresh = f.memory->reallocate( *f.state, old, f.value( 8, bits ) );
@@ -442,7 +442,7 @@ SYMSALA_TEST( reallocate )
             EvaluatorFixture f( { 4 }, {}, bits );
             f.set_local( 0, 29 );
             const auto old = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ) } );
+                mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.memory->store( *f.state, old, 4, f.value( 41, 32 ) );
             const auto symbolic = f.ctx.fresh( "new_size", f.ctx.bv_sort( bits ) );
 
@@ -456,7 +456,7 @@ SYMSALA_TEST( reallocate )
 
             const auto used = *old.numeral_u64() + 3;
             f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( f.memory->layout().max() - used, bits ) } );
+                mem::AllocRequest{ .size = f.value( f.memory->layout().max() - used, bits ) } );
 
             SYMSALA_CHECK_THROWS_AS( f.memory->reallocate( *f.state,
                 old, f.value( 8, bits ) ), exc::Error );

@@ -7,7 +7,7 @@ namespace sala::sym::mem::ops
 {
 
 inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
-    Memory::State &&state, const Expr &pointer, const Expr &value, const StoreSpec &spec )
+    State &&state, const Expr &pointer, const Expr &value, const StoreSpec &spec )
 {
     using Step = Memory::Step< Unit >;
     check_expr( ctx, pointer );
@@ -39,7 +39,7 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
 
     const auto address = std::get< u64 >( checked );
 
-    Memory::State disabled;
+    State disabled;
     if ( !enable.is_true() )
         disabled = state;
 

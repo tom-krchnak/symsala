@@ -47,7 +47,7 @@ SYMSALA_TEST( copy )
                 const u64 src = backward ? 0 : 2;
 
                 f.copy( f.offset( address, dst ), f.offset( address, src ),
-                    8, OverlapPolicy::Allow );
+                    8, mem::OverlapPolicy::Allow );
 
                 for ( u64 i = 0; i < 16; ++i )
                 {
@@ -70,7 +70,7 @@ SYMSALA_TEST( copy )
                 const auto dst = backward ? f.offset( address, 1 ) : address;
                 const auto src = backward ? address : f.offset( address, 1 );
                 const auto result = f.memory.copy( std::move( f.state ), dst, src,
-                    f.pointer( 7 ), OverlapPolicy::Disallow );
+                    f.pointer( 7 ), mem::OverlapPolicy::Disallow );
 
                 f.fault( result, mem::FaultKind::OverlappingCopy );
 
@@ -82,14 +82,14 @@ SYMSALA_TEST( copy )
         subtest( prefix + "self_copy_policy_and_uninitializedness", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 4, StorageDuration::Heap,
-                InitialContents::Uninitialized );
-            f.copy( address, address, 4, OverlapPolicy::Allow );
+            const auto address = f.allocate( 4, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
+            f.copy( address, address, 4, mem::OverlapPolicy::Allow );
 
             f.fault( f.memory.load( std::move( f.state ), address, f.load_spec( 1 ) ),
                 mem::FaultKind::Uninitialized );
             f.fault( f.memory.copy( std::move( f.state ), address, address,
-                f.pointer( 4 ), OverlapPolicy::Disallow ),
+                f.pointer( 4 ), mem::OverlapPolicy::Disallow ),
                 mem::FaultKind::OverlappingCopy );
         } );
 
@@ -107,8 +107,8 @@ SYMSALA_TEST( copy )
         subtest( prefix + "copy_propagates_uninitialized_bytes", [ = ]
         {
             MemoryFixture f( bits );
-            const auto src = f.allocate( 4, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto src = f.allocate( 4, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto dst = f.allocate( 4 );
             f.store( src, f.ctx.bv_val( 0xab, 8 ) );
             f.store( f.offset( src, 3 ), f.ctx.bv_val( 0xcd, 8 ) );
@@ -128,12 +128,12 @@ SYMSALA_TEST( copy )
         subtest( prefix + "overlapping_move_preserves_uninitialized_cells", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 6, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto address = f.allocate( 6, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             f.store( f.offset( address, 1 ), f.ctx.bv_val( 0xaa, 8 ) );
             f.store( f.offset( address, 3 ), f.ctx.bv_val( 0xbb, 8 ) );
 
-            f.copy( f.offset( address, 1 ), address, 4, OverlapPolicy::Allow );
+            f.copy( f.offset( address, 1 ), address, 4, mem::OverlapPolicy::Allow );
 
             SYMSALA_CHECK_EQUAL( f.load( f.offset( address, 2 ), 1 ).numeral_u64(), 0xaau );
             SYMSALA_CHECK_EQUAL( f.load( f.offset( address, 4 ), 1 ).numeral_u64(), 0xbbu );
@@ -149,8 +149,8 @@ SYMSALA_TEST( copy )
         subtest( prefix + "symbolic_bytes_are_copied_not_aliased", [ = ]
         {
             MemoryFixture f( bits );
-            const auto src = f.allocate( 8, StorageDuration::Heap,
-                InitialContents::Symbolic );
+            const auto src = f.allocate( 8, mem::StorageDuration::Heap,
+                mem::InitialContents::Symbolic );
             const auto dst = f.allocate( 8 );
             f.store( src, f.ctx.bv_val( 0xab, 8 ) );
             const auto expected = f.load( src, 8 );
@@ -201,16 +201,16 @@ SYMSALA_TEST( copy )
             f.store( dst, f.ctx.bv_val( 0xabcdef, 32 ) );
 
             f.fault( f.memory.copy( std::move( f.state ), dst, f.offset( src, 3 ),
-                f.pointer( 2 ), OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
+                f.pointer( 2 ), mem::OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
             f.fault( f.memory.copy( std::move( f.state ), f.offset( dst, 3 ), src,
-                f.pointer( 2 ), OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
+                f.pointer( 2 ), mem::OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
             f.fault( f.memory.copy( std::move( f.state ), dst, src,
-                f.pointer( f.memory.layout().max() ), OverlapPolicy::Allow ),
+                f.pointer( f.memory.layout().max() ), mem::OverlapPolicy::Allow ),
                 mem::FaultKind::OutOfBounds );
             f.fault( f.memory.copy( std::move( f.state ), dst, f.pointer( 0 ),
-                f.pointer( 1 ), OverlapPolicy::Allow ), mem::FaultKind::InvalidAccess );
+                f.pointer( 1 ), mem::OverlapPolicy::Allow ), mem::FaultKind::InvalidAccess );
             f.fault( f.memory.copy( std::move( f.state ), f.pointer( 0 ), src,
-                f.pointer( 1 ), OverlapPolicy::Allow ), mem::FaultKind::InvalidAccess );
+                f.pointer( 1 ), mem::OverlapPolicy::Allow ), mem::FaultKind::InvalidAccess );
 
             SYMSALA_CHECK_EQUAL( f.load( dst, 4 ).numeral_u64(), 0xabcdefu );
         } );
@@ -219,8 +219,8 @@ SYMSALA_TEST( copy )
         {
             MemoryFixture f( bits );
             const auto normal = f.allocate( 4 );
-            AllocRequest request{ .size = f.pointer( 4 ),
-                .contents = InitialContents::Zero,
+            mem::AllocRequest request{ .size = f.pointer( 4 ),
+                .contents = mem::InitialContents::Zero,
                 .permissions = { .write = false } };
             const auto readonly = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
@@ -231,9 +231,9 @@ SYMSALA_TEST( copy )
             f.copy( normal, readonly, 4 );
             f.copy( writeonly, normal, 4 );
             f.fault( f.memory.copy( std::move( f.state ), readonly, normal,
-                f.pointer( 4 ), OverlapPolicy::Allow ), mem::FaultKind::PermissionDenied );
+                f.pointer( 4 ), mem::OverlapPolicy::Allow ), mem::FaultKind::PermissionDenied );
             f.fault( f.memory.copy( std::move( f.state ), normal, writeonly,
-                f.pointer( 4 ), OverlapPolicy::Allow ), mem::FaultKind::PermissionDenied );
+                f.pointer( 4 ), mem::OverlapPolicy::Allow ), mem::FaultKind::PermissionDenied );
         } );
 
         subtest( prefix + "copy_rejects_freed_and_retired_ranges", [ = ]
@@ -249,11 +249,11 @@ SYMSALA_TEST( copy )
             for ( const auto &dead : { heap, stack } )
             {
                 f.fault( f.memory.copy( std::move( f.state ), live, dead, f.pointer( 4 ),
-                    OverlapPolicy::Allow ), mem::FaultKind::UseAfterLifetime );
+                    mem::OverlapPolicy::Allow ), mem::FaultKind::UseAfterLifetime );
                 f.fault( f.memory.copy( std::move( f.state ), dead, live, f.pointer( 4 ),
-                    OverlapPolicy::Allow ), mem::FaultKind::UseAfterLifetime );
+                    mem::OverlapPolicy::Allow ), mem::FaultKind::UseAfterLifetime );
                 f.fault( f.memory.copy( std::move( f.state ), dead, dead, f.pointer( 4 ),
-                    OverlapPolicy::Allow ), mem::FaultKind::UseAfterLifetime );
+                    mem::OverlapPolicy::Allow ), mem::FaultKind::UseAfterLifetime );
             }
 
             SYMSALA_CHECK_EQUAL( f.load( live, 4 ).numeral_u64(), 0u );
@@ -268,11 +268,11 @@ SYMSALA_TEST( copy )
             const auto length = f.ctx.fresh( "copy_length", f.ctx.bv_sort( bits ) );
 
             f.incomplete( f.memory.copy( std::move( f.state ),
-                dst, symbolic, f.pointer( 1 ), OverlapPolicy::Allow ) );
+                dst, symbolic, f.pointer( 1 ), mem::OverlapPolicy::Allow ) );
             f.incomplete( f.memory.copy( std::move( f.state ),
-                symbolic, src, f.pointer( 1 ), OverlapPolicy::Allow ) );
+                symbolic, src, f.pointer( 1 ), mem::OverlapPolicy::Allow ) );
             f.incomplete( f.memory.copy( std::move( f.state ),
-                dst, src, length, OverlapPolicy::Allow ) );
+                dst, src, length, mem::OverlapPolicy::Allow ) );
 
             SYMSALA_CHECK_EQUAL( f.load( dst, 4 ).numeral_u64(), 0u );
         } );
@@ -284,7 +284,7 @@ SYMSALA_TEST( copy )
             const auto dst = f.allocate( 4 );
             f.store( src, f.ctx.bv_val( 123, 32 ) );
             MemoryFixture::accept( f.state, f.memory.copy( std::move( f.state ),
-                dst, src, f.ctx.bv_val( 4, 128 ), OverlapPolicy::Disallow ) );
+                dst, src, f.ctx.bv_val( 4, 128 ), mem::OverlapPolicy::Disallow ) );
 
             SYMSALA_CHECK_EQUAL( f.load( dst, 4 ).numeral_u64(), 123u );
 
@@ -292,7 +292,7 @@ SYMSALA_TEST( copy )
                 f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( 64, 128 ) );
 
             f.fault( f.memory.copy( std::move( f.state ), dst, src,
-                too_large, OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
+                too_large, mem::OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
         } );
 
         subtest( prefix + "malformed_and_foreign_copy_expressions", [ = ]
@@ -303,29 +303,29 @@ SYMSALA_TEST( copy )
             const auto boolean = f.ctx.bool_val( false );
 
             f.incomplete( f.memory.copy( std::move( f.state ),
-                wrong_width, address, f.pointer( 0 ), OverlapPolicy::Allow ) );
+                wrong_width, address, f.pointer( 0 ), mem::OverlapPolicy::Allow ) );
             f.incomplete( f.memory.copy( std::move( f.state ),
-                address, wrong_width, f.pointer( 0 ), OverlapPolicy::Allow ) );
+                address, wrong_width, f.pointer( 0 ), mem::OverlapPolicy::Allow ) );
             f.incomplete( f.memory.copy( std::move( f.state ),
-                boolean, address, f.pointer( 0 ), OverlapPolicy::Allow ) );
+                boolean, address, f.pointer( 0 ), mem::OverlapPolicy::Allow ) );
             f.incomplete( f.memory.copy( std::move( f.state ),
-                address, address, boolean, OverlapPolicy::Allow ) );
+                address, address, boolean, mem::OverlapPolicy::Allow ) );
 
             SYMSALA_CHECK_THROWS_AS( f.memory.copy( std::move( f.state ), address,
-                Expr{}, f.pointer( 0 ), OverlapPolicy::Allow ), exc::Error );
+                Expr{}, f.pointer( 0 ), mem::OverlapPolicy::Allow ), exc::Error );
 
             smt::Context other( smt::ProviderKind::Z3 );
             const auto foreign = other.terms().bv_val( 0, bits );
 
             SYMSALA_CHECK_THROWS_AS( f.memory.copy( std::move( f.state ), foreign,
-                address, f.pointer( 0 ), OverlapPolicy::Allow ), exc::Error );
+                address, f.pointer( 0 ), mem::OverlapPolicy::Allow ), exc::Error );
         } );
 
         subtest( prefix + "copy_at_last_address_cannot_wrap", [ = ]
         {
             MemoryFixture f( bits );
             const auto src = f.allocate( f.memory.layout().max() - 2,
-                StorageDuration::Heap, InitialContents::Uninitialized );
+                mem::StorageDuration::Heap, mem::InitialContents::Uninitialized );
             const auto dst = f.allocate( 2 );
             f.store( src, f.ctx.bv_val( 0x1234, 16 ) );
 
@@ -337,7 +337,7 @@ SYMSALA_TEST( copy )
 
             f.fault( f.memory.copy( std::move( f.state ),
                 f.pointer( f.memory.layout().max() ), src, f.pointer( 2 ),
-                OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
+                mem::OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
         } );
 
         for ( const auto backward : { false, true } )
@@ -350,14 +350,14 @@ SYMSALA_TEST( copy )
             {
                 MemoryFixture f( bits );
                 const auto address = f.allocate( 300,
-                    StorageDuration::Heap, InitialContents::Symbolic );
+                    mem::StorageDuration::Heap, mem::InitialContents::Symbolic );
                 auto child = f.memory.fork( f.state );
                 const u64 dst = backward ? 1 : 0;
                 const u64 src = backward ? 0 : 1;
 
                 MemoryFixture::accept( child, f.memory.copy( std::move( child ),
                     f.offset( address, dst ), f.offset( address, src ), f.pointer( 299 ),
-                    OverlapPolicy::Allow ) );
+                    mem::OverlapPolicy::Allow ) );
 
                 for ( u64 i = 0; i < 300; ++i )
                 {
@@ -382,7 +382,7 @@ SYMSALA_TEST( copy )
             auto child = f.memory.fork( f.state );
 
             MemoryFixture::accept( child, f.memory.copy( std::move( child ), dst, src,
-                f.pointer( 4 ), OverlapPolicy::Disallow ) );
+                f.pointer( 4 ), mem::OverlapPolicy::Disallow ) );
             const auto copied = MemoryFixture::accept( child,
                 f.memory.load( std::move( child ), dst, f.load_spec( 4 ) ) );
 
@@ -397,9 +397,9 @@ SYMSALA_TEST( copy )
             {
                 EvaluatorFixture f( { bits / 8, bits / 8, 1 }, {}, bits );
                 const auto src = f.memory->allocate( *f.state,
-                    AllocRequest{ .size = f.value( 4, bits ) } );
+                    mem::AllocRequest{ .size = f.value( 4, bits ) } );
                 const auto dst = f.memory->allocate( *f.state,
-                    AllocRequest{ .size = f.value( 4, bits ) } );
+                    mem::AllocRequest{ .size = f.value( 4, bits ) } );
 
                 f.memory->store( *f.state, src, 4, f.value( 0xabcdef, 32 ) );
                 f.set_local( 0, dst );
@@ -425,7 +425,7 @@ SYMSALA_TEST( copy )
         {
             EvaluatorFixture f( { bits / 8, bits / 8, bits / 8 }, {}, bits );
             const auto address = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 8, bits ) } );
+                mem::AllocRequest{ .size = f.value( 8, bits ) } );
 
             f.memory->store( *f.state, address, 8, f.value( 0x0807060504030201ULL, 64 ) );
             f.set_local( 0, f.ctx.make( Expr::Op::Add, address, f.value( 1, bits ) ) );

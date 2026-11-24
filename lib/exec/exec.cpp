@@ -110,7 +110,7 @@ void Executor::init_program( State &initial )
     {
         const auto size = extent( constant.num_bytes() );
         const auto address = _memory.allocate( initial,
-            AllocRequest{ .size = size, .duration = StorageDuration::Global } );
+            mem::AllocRequest{ .size = size, .duration = mem::StorageDuration::Global } );
 
         initial.constants.push_back( address );
 
@@ -126,7 +126,7 @@ void Executor::init_program( State &initial )
     {
         const auto size = extent( variable.num_bytes() );
         initial.statics.push_back( _memory.allocate( initial,
-            AllocRequest{ .size = size, .duration = StorageDuration::Global } ) );
+            mem::AllocRequest{ .size = size, .duration = mem::StorageDuration::Global } ) );
     }
 
     if ( _program.has_initializer() )
@@ -147,10 +147,10 @@ Expr Executor::extent( u64 bytes ) const
 
 Expr Executor::allocate_stack( State &state, u64 bytes, mem::ScopeId scope )
 {
-    AllocRequest request
+    mem::AllocRequest request
     {
         .size = extent( bytes ),
-        .duration = StorageDuration::Stack,
+        .duration = mem::StorageDuration::Stack,
         .scope = scope
     };
 

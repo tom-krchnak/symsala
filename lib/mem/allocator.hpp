@@ -1,6 +1,8 @@
 #pragma once
 
-#include "mem/memory.hpp"
+#include "core/layout.hpp"
+#include "mem/error.hpp"
+#include "mem/types.hpp"
 
 #include <variant>
 #include <vector>

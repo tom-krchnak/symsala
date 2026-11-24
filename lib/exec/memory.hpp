@@ -27,7 +27,7 @@ struct MemoryAccess
     mem::State initial() const { return _memory->initial(); }
     mem::State fork( const mem::State &state ) const { return _memory->fork( state ); }
 
-    Expr allocate( State &, const AllocRequest & );
+    Expr allocate( State &, const mem::AllocRequest & );
     void deallocate( State &, const Expr &address );
     Expr reallocate( State &, const Expr &address, const Expr &extent );
 
@@ -38,7 +38,7 @@ struct MemoryAccess
     void store( State &, const Expr &address, u64 bytes, const Expr &value );
 
     void copy( State &, const Expr &dst, const Expr &src,
-        const Expr &extent, OverlapPolicy );
+        const Expr &extent, mem::OverlapPolicy );
 
     void fill( State &, const Expr &dst, const Expr &value, const Expr &extent );
     void symbolize( State &, const Expr &dst, const Expr &extent );
@@ -48,7 +48,7 @@ struct MemoryAccess
 
 private:
 
-    ptr< Memory > _memory;
+    ptr< mem::Memory > _memory;
 };
 
 } // namespace sala::sym::exec

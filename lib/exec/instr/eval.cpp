@@ -100,7 +100,7 @@ Result Evaluator::divide( State &state, const Instr &instr, Expr::Op op )
     return Advance{};
 }
 
-Result Evaluator::copy( State &state, const Instr &instr, OverlapPolicy overlap )
+Result Evaluator::copy( State &state, const Instr &instr, mem::OverlapPolicy overlap )
 {
     const auto dst = read_operand( state, instr, 0 );
     const auto src = read_operand( state, instr, 1 );
@@ -215,11 +215,11 @@ Result Evaluator::step( State &state )
 
         case Opcode::MEMCPY:
         {
-            return copy( state, instr, OverlapPolicy::Disallow );
+            return copy( state, instr, mem::OverlapPolicy::Disallow );
         }
         case Opcode::MEMMOVE:
         {
-            return copy( state, instr, OverlapPolicy::Allow );
+            return copy( state, instr, mem::OverlapPolicy::Allow );
         }
 
         case Opcode::MEMSET:

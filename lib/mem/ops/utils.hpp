@@ -1,7 +1,7 @@
 #pragma once
 
 #include "expr/context.hpp"
-#include "mem/step.hpp"
+#include "mem/memory.hpp"
 #include "mem/storage.hpp"
 
 #include <limits>
@@ -26,7 +26,7 @@ inline opt< u64 > concrete( const Expr &value )
 }
 
 template< typename T, typename Error >
-inline Memory::Step< T > disabled_or_failure( Memory::State &&state,
+inline Memory::Step< T > disabled_or_failure( State &&state,
     const Expr &enable, Error error, opt< T > fallback = {} )
 {
     auto step = Memory::Step< T >::failure( enable, std::move( error ) );

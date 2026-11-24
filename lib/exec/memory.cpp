@@ -11,19 +11,19 @@ MemoryAccess::MemoryAccess( const Program &program, const ExecConfig &config,
     : _memory( make_memory( program, config, context ) )
 {}
 
-static AccessSpec access_spec( u64 bytes, AccessKind kind )
+static mem::AccessSpec access_spec( u64 bytes, mem::AccessKind kind )
 {
     if ( bytes == 0 || bytes > std::numeric_limits< u64 >::max() / 8 )
         throw UNSUPPORTED( "invalid memory access size: ", bytes );
 
-    return AccessSpec{ .value_bits = 8 * bytes, .byte_extent = bytes, .kind = kind };
+    return mem::AccessSpec{ .value_bits = 8 * bytes, .byte_extent = bytes, .kind = kind };
 }
 
 template< typename T >
-static T apply( State &state, Memory::Step< T > step )
+static T apply( State &state, mem::Memory::Step< T > step )
 {
-    using Success = mem::Success< Memory::State, T >;
-    using Outcome = Memory::Step< T >::Outcome;
+    using Success = mem::Success< mem::State, T >;
+    using Outcome = mem::Memory::Step< T >::Outcome;
 
     Outcome *selected = nullptr;
 
@@ -61,7 +61,7 @@ static T apply( State &state, Memory::Step< T > step )
     return std::move( success->value );
 }
 
-Expr MemoryAccess::allocate( State &state, const AllocRequest &request )
+Expr MemoryAccess::allocate( State &state, const mem::AllocRequest &request )
 {
     auto memory = _memory->fork( state.mem );
     return apply( state, _memory->allocate( std::move( memory ), request ) ).base;
@@ -102,9 +102,9 @@ void MemoryAccess::retire_frame( State &state )
 
 Expr MemoryAccess::load( State &state, const Expr &address, u64 bytes )
 {
-    Memory::LoadSpec spec
+    mem::LoadSpec spec
     {
-        .access = access_spec( bytes, AccessKind::Read ),
+        .access = access_spec( bytes, mem::AccessKind::Read ),
         .enable = ctx().bool_val( true )
     };
 
@@ -114,9 +114,9 @@ Expr MemoryAccess::load( State &state, const Expr &address, u64 bytes )
 
 void MemoryAccess::store( State &state, const Expr &address, u64 bytes, const Expr &value )
 {
-    StoreSpec spec
+    mem::StoreSpec spec
     {
-        .access = access_spec( bytes, AccessKind::Write ),
+        .access = access_spec( bytes, mem::AccessKind::Write ),
         .enable = ctx().bool_val( true )
     };
 
@@ -125,7 +125,7 @@ void MemoryAccess::store( State &state, const Expr &address, u64 bytes, const Ex
 }
 
 void MemoryAccess::copy( State &state, const Expr &dst, const Expr &src,
-    const Expr &extent, OverlapPolicy overlap )
+    const Expr &extent, mem::OverlapPolicy overlap )
 {
     auto memory = _memory->fork( state.mem );
     apply( state, _memory->copy( std::move( memory ), dst, src, extent, overlap ) );

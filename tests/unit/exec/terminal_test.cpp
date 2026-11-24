@@ -83,7 +83,7 @@ SYMSALA_TEST( terminal_results )
             {
                 const auto *allocation = allocator.find( *address.numeral_u64() );
                 SYMSALA_CHECK( allocation && allocation->live );
-                SYMSALA_CHECK_EQUAL( allocation->duration, StorageDuration::Global );
+                SYMSALA_CHECK_EQUAL( allocation->duration, mem::StorageDuration::Global );
             }
         } );
 

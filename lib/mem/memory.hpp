@@ -14,6 +14,9 @@ namespace sala::sym
 
 struct Unit {};
 
+namespace mem
+{
+
 enum class SubBytePolicy
 {
     ByteMultiple,
@@ -31,12 +34,11 @@ struct AccessSpec
     SubBytePolicy sub_byte = SubBytePolicy::ByteMultiple;
 };
 
-template< typename Value >
 struct LoadSpec
 {
     AccessSpec access { .kind = AccessKind::Read };
     Expr enable;
-    opt< Value > fallback;
+    opt< Expr > fallback;
 };
 
 struct StoreSpec
@@ -51,25 +53,15 @@ enum class OverlapPolicy
     Allow,
 };
 
-template< typename Pointer >
 struct Allocation
 {
     mem::ObjectId object;
-    Pointer base;
+    Expr base;
 };
 
 
 struct Memory
 {
-
-    using State         = mem::State;
-    using Pointer       = Expr;
-    using Value         = Expr;
-    using Extent        = sym::Extent;
-    using ByteValue     = Expr;
-    using AllocResult   = Allocation< Pointer >;
-    using LoadSpec      = sym::LoadSpec< Value >;
-
     template< typename T >
     using Step = mem::Step< State, T >;
 
@@ -82,7 +74,7 @@ struct Memory
 
     State fork( const State &state ) const { return state; }
 
-    Step< AllocResult > allocate( State &&, const AllocRequest & ) const;
+    Step< Allocation > allocate( State &&, const AllocRequest & ) const;
     Step< Unit > deallocate( State &&, const Pointer & ) const;
     Step< Pointer > reallocate( State &&, const Pointer &, const Extent & ) const;
 
@@ -104,8 +96,9 @@ private:
     TargetLayout _layout;
 };
 
+} // namespace mem
 
-ptr< Memory > make_memory( const sala::Program &program,
+ptr< mem::Memory > make_memory( const sala::Program &program,
     const ExecConfig &config, Expr::Context &context );
 
 } // namespace sala::sym

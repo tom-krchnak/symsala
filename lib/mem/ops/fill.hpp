@@ -8,7 +8,7 @@ namespace sala::sym::mem::ops
 {
 
 inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
-    Memory::State &&state, const Expr &dst, const Expr &value, const Expr &extent )
+    State &&state, const Expr &dst, const Expr &value, const Expr &extent )
 {
     using Step = Memory::Step< Unit >;
 

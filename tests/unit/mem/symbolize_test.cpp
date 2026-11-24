@@ -24,8 +24,8 @@ SYMSALA_TEST( symbolize )
         subtest( prefix + "symbolize_initializes_bytes_and_repeated_reads_are_stable", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 4, StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            const auto address = f.allocate( 4, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
 
             f.symbolize( address, 4 );
             const auto first = f.load( address, 4 );
@@ -120,8 +120,8 @@ SYMSALA_TEST( symbolize )
         subtest( prefix + "invalid_symbolize_range_leaves_values_unchanged", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 4, StorageDuration::Heap,
-                InitialContents::Symbolic );
+            const auto address = f.allocate( 4, mem::StorageDuration::Heap,
+                mem::InitialContents::Symbolic );
             const auto old = f.load( address, 4 );
 
             f.fault( f.memory.symbolize( std::move( f.state ),
@@ -144,8 +144,8 @@ SYMSALA_TEST( symbolize )
                 f.fault( f.memory.symbolize( std::move( f.state ), dead,
                     f.pointer( 4 ) ), mem::FaultKind::UseAfterLifetime );
 
-            AllocRequest request{ .size = f.pointer( 4 ),
-                .contents = InitialContents::Zero, .permissions = { .write = false } };
+            mem::AllocRequest request{ .size = f.pointer( 4 ),
+                .contents = mem::InitialContents::Zero, .permissions = { .write = false } };
             const auto readonly = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
             f.fault( f.memory.symbolize( std::move( f.state ), readonly,
@@ -198,8 +198,8 @@ SYMSALA_TEST( symbolize )
         subtest( prefix + "symbolize_last_address_does_not_wrap", [ = ]
         {
             MemoryFixture f( bits );
-            f.allocate( f.memory.layout().max(), StorageDuration::Heap,
-                InitialContents::Uninitialized );
+            f.allocate( f.memory.layout().max(), mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized );
             const auto last = f.pointer( f.memory.layout().max() );
             f.symbolize( last, 1 );
             const auto byte = f.load( last, 1 );

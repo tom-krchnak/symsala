@@ -43,7 +43,7 @@ struct EvaluatorFixture
             for ( const auto byte : bytes )
                 constant.push_back_byte( byte );
 
-            const auto address = allocate( bytes.size(), StorageDuration::Global );
+            const auto address = allocate( bytes.size(), mem::StorageDuration::Global );
             state->constants.push_back( address );
             u64 offset = 0;
             for ( const auto byte : bytes )
@@ -76,13 +76,13 @@ struct EvaluatorFixture
         for ( const auto &parameter : function.parameters() )
         {
             frame.params.push_back( allocate( parameter.num_bytes(),
-                StorageDuration::Stack, frame.scope ) );
+                mem::StorageDuration::Stack, frame.scope ) );
         }
 
         for ( const auto &local : function.local_variables() )
         {
             frame.locals.push_back( allocate( local.num_bytes(),
-                StorageDuration::Stack, frame.scope ) );
+                mem::StorageDuration::Stack, frame.scope ) );
         }
 
         state->frames.push_back( std::move( frame ) );
@@ -153,7 +153,7 @@ struct EvaluatorFixture
 
         function.push_back_parameter().set_num_bytes( size );
         state->frame().params.push_back( allocate( size,
-            StorageDuration::Stack, state->frame().scope ) );
+            mem::StorageDuration::Stack, state->frame().scope ) );
 
         return index;
     }
@@ -162,7 +162,7 @@ struct EvaluatorFixture
     {
         const auto index = static_cast< u32 >( program.static_variables().size() );
         program.push_back_static_variable().set_num_bytes( size );
-        state->statics.push_back( allocate( size, StorageDuration::Global ) );
+        state->statics.push_back( allocate( size, mem::StorageDuration::Global ) );
         return index;
     }
 
@@ -236,11 +236,11 @@ struct EvaluatorFixture
     exec::State *state = nullptr;
 
 private:
-    Expr allocate( u64 size, StorageDuration duration = StorageDuration::Heap,
+    Expr allocate( u64 size, mem::StorageDuration duration = mem::StorageDuration::Heap,
         opt< mem::ScopeId > scope = {} )
     {
         const auto size_bv = ctx.bv_val( size, program.num_cpu_bits() );
-        AllocRequest request{ .size = size_bv, .duration = duration, .scope = scope };
+        mem::AllocRequest request{ .size = size_bv, .duration = duration, .scope = scope };
 
         return memory->allocate( *state, request );
     }

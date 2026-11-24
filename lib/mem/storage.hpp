@@ -2,6 +2,7 @@
 
 #include "core/error.hpp"
 #include "mem/allocator.hpp"
+#include "mem/state.hpp"
 #include "mem/storage/pages.hpp"
 
 

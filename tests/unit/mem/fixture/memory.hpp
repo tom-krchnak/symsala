@@ -15,7 +15,7 @@ struct MemoryFixture
     {}
 
     template< typename T >
-    static mem::Success< mem::State, T > &success( Memory::Step< T > &step, u64 index = 0 )
+    static mem::Success< mem::State, T > &success( mem::Memory::Step< T > &step, u64 index = 0 )
     {
         SYMSALA_CHECK( step[ index ].guard.is_bool() );
         SYMSALA_CHECK_EQUAL( step.precision.kind, mem::Precision::Exact );
@@ -28,7 +28,7 @@ struct MemoryFixture
     }
 
     template< typename T >
-    static T accept( mem::State &state, Memory::Step< T > step )
+    static T accept( mem::State &state, mem::Memory::Step< T > step )
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );
         SYMSALA_CHECK( step.first.guard.is_true() );
@@ -42,7 +42,7 @@ struct MemoryFixture
     }
 
     template< typename T >
-    void fault( const Memory::Step< T > &step, mem::FaultKind expected ) const
+    void fault( const mem::Memory::Step< T > &step, mem::FaultKind expected ) const
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );
         SYMSALA_CHECK( step.first.guard.is_true() );
@@ -52,7 +52,7 @@ struct MemoryFixture
     }
 
     template< typename T >
-    void incomplete( const Memory::Step< T > &step,
+    void incomplete( const mem::Memory::Step< T > &step,
         mem::IncompleteReason expected = mem::IncompleteReason::Unsupported ) const
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );
@@ -72,24 +72,24 @@ struct MemoryFixture
         return ctx.make( Expr::Op::Add, address, pointer( bytes ) );
     }
 
-    Expr allocate( u64 size, StorageDuration duration = StorageDuration::Heap,
-        InitialContents contents = InitialContents::Zero )
+    Expr allocate( u64 size, mem::StorageDuration duration = mem::StorageDuration::Heap,
+        mem::InitialContents contents = mem::InitialContents::Zero )
     {
-        auto scope = duration == StorageDuration::Stack
+        auto scope = duration == mem::StorageDuration::Stack
             ? opt< mem::ScopeId >( 1 )
             : opt< mem::ScopeId >{};
 
-        AllocRequest request{ .size = pointer( size ), .duration = duration,
+        mem::AllocRequest request{ .size = pointer( size ), .duration = duration,
             .scope = scope, .contents = contents };
 
         return accept( state, memory.allocate( std::move( state ), request ) ).base;
     }
 
     Expr allocate_stack( u64 size, mem::ScopeId scope,
-        InitialContents contents = InitialContents::Zero )
+        mem::InitialContents contents = mem::InitialContents::Zero )
     {
-        AllocRequest request{ .size = pointer( size ),
-            .duration = StorageDuration::Stack,
+        mem::AllocRequest request{ .size = pointer( size ),
+            .duration = mem::StorageDuration::Stack,
             .scope = scope, .contents = contents };
         return accept( state, memory.allocate( std::move( state ), request ) ).base;
     }
@@ -99,16 +99,16 @@ struct MemoryFixture
         state = memory.retire_scope( std::move( state ), scope );
     }
 
-    Memory::LoadSpec load_spec( u64 bytes )
+    mem::LoadSpec load_spec( u64 bytes )
     {
-        return Memory::LoadSpec{ .access = { .value_bits = bytes * 8, .byte_extent = bytes },
+        return mem::LoadSpec{ .access = { .value_bits = bytes * 8, .byte_extent = bytes },
             .enable = ctx.bool_val( true ) };
     }
 
-    StoreSpec store_spec( u64 bytes )
+    mem::StoreSpec store_spec( u64 bytes )
     {
-        return StoreSpec{ .access = { .value_bits = bytes * 8, .byte_extent = bytes,
-            .kind = AccessKind::Write }, .enable = ctx.bool_val( true ) };
+        return mem::StoreSpec{ .access = { .value_bits = bytes * 8, .byte_extent = bytes,
+            .kind = mem::AccessKind::Write }, .enable = ctx.bool_val( true ) };
     }
 
     Expr load( const Expr &address, u64 bytes )
@@ -123,7 +123,7 @@ struct MemoryFixture
     }
 
     void copy( const Expr &dst, const Expr &src, u64 bytes,
-        OverlapPolicy overlap = OverlapPolicy::Disallow )
+        mem::OverlapPolicy overlap = mem::OverlapPolicy::Disallow )
     {
         accept( state, memory.copy( std::move( state ),
             dst, src, pointer( bytes ), overlap ) );
@@ -152,7 +152,7 @@ struct MemoryFixture
     smt::Context owner{ smt::ProviderKind::Z3 };
     Expr::Context &ctx = owner.terms();
     smt::SolverFactory &solvers = owner.solvers();
-    Memory memory;
+    mem::Memory memory;
     mem::State state;
 };
 

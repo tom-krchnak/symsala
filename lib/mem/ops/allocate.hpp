@@ -7,10 +7,10 @@
 namespace sala::sym::mem::ops
 {
 
-inline Memory::Step< Memory::AllocResult > allocate( Expr::Context &ctx,
-    TargetLayout layout, Memory::State &&state, const AllocRequest &request )
+inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
+    TargetLayout layout, State &&state, const AllocRequest &request )
 {
-    using AllocResult = Memory::AllocResult;
+    using AllocResult = Allocation;
     using Step = Memory::Step< AllocResult >;
 
 

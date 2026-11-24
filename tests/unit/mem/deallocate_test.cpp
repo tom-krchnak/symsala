@@ -69,7 +69,7 @@ SYMSALA_TEST( deallocate )
         subtest( prefix + "non_heap_allocations_cannot_be_freed", [ = ]
         {
             MemoryFixture f( bits );
-            for ( const auto duration : { StorageDuration::Global, StorageDuration::Stack } )
+            for ( const auto duration : { mem::StorageDuration::Global, mem::StorageDuration::Stack } )
             {
                 const auto address = f.allocate( 4, duration );
                 f.store( address, f.ctx.bv_val( 17, 32 ) );
@@ -149,7 +149,7 @@ SYMSALA_TEST( deallocate )
         subtest( prefix + "freed_uninitialized_memory_reports_lifetime_fault", [ = ]
         {
             MemoryFixture f( bits );
-            const auto address = f.allocate( 4, StorageDuration::Heap, InitialContents::Uninitialized );
+            const auto address = f.allocate( 4, mem::StorageDuration::Heap, mem::InitialContents::Uninitialized );
             f.deallocate( address );
 
             f.fault( f.memory.load( std::move( f.state ), address, f.load_spec( 4 ) ),
@@ -159,7 +159,7 @@ SYMSALA_TEST( deallocate )
         subtest( prefix + "free_requires_no_read_or_write_permission", [ = ]
         {
             MemoryFixture f( bits );
-            AllocRequest request{ .size = f.pointer( 4 ),
+            mem::AllocRequest request{ .size = f.pointer( 4 ),
                 .permissions = { .read = false, .write = false } };
             const auto address = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
@@ -174,7 +174,7 @@ SYMSALA_TEST( deallocate )
         {
             MemoryFixture f( bits );
             const auto address = f.allocate( f.memory.layout().max(),
-                StorageDuration::Heap, InitialContents::Uninitialized );
+                mem::StorageDuration::Heap, mem::InitialContents::Uninitialized );
             const auto last = f.pointer( f.memory.layout().max() );
             f.store( last, f.ctx.bv_val( 0xab, 8 ) );
 
@@ -226,8 +226,8 @@ SYMSALA_TEST( deallocate )
         {
             MemoryFixture f( bits );
             const auto first = f.allocate( 1 );
-            AllocRequest request{ .size = f.pointer( 4 ), .alignment = 16,
-                .contents = InitialContents::Zero };
+            mem::AllocRequest request{ .size = f.pointer( 4 ), .alignment = 16,
+                .contents = mem::InitialContents::Zero };
             const auto aligned = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
 
@@ -246,7 +246,7 @@ SYMSALA_TEST( deallocate )
         {
             MemoryFixture f( bits );
             const auto large = f.allocate( f.memory.layout().max() - 1,
-                StorageDuration::Heap, InitialContents::Uninitialized );
+                mem::StorageDuration::Heap, mem::InitialContents::Uninitialized );
             f.store( large, f.ctx.bv_val( 0x5a, 8 ) );
             const auto empty = f.allocate( 0 );
 
@@ -257,7 +257,7 @@ SYMSALA_TEST( deallocate )
 
             f.deallocate( large );
             const auto allocated = f.memory.allocate( std::move( f.state ),
-                AllocRequest{ .size = f.pointer( 1 ) } );
+                mem::AllocRequest{ .size = f.pointer( 1 ) } );
             const auto *error = std::get_if< mem::Incomplete >( &allocated.first.result );
 
             SYMSALA_CHECK( error );
@@ -269,7 +269,7 @@ SYMSALA_TEST( deallocate )
         {
             MemoryFixture f( bits );
             const auto base = f.allocate( f.memory.layout().max(),
-                StorageDuration::Heap, InitialContents::Uninitialized );
+                mem::StorageDuration::Heap, mem::InitialContents::Uninitialized );
             const auto last = f.pointer( f.memory.layout().max() );
             f.store( last, f.ctx.bv_val( 0x7b, 8 ) );
 
@@ -357,7 +357,7 @@ SYMSALA_TEST( deallocate )
                 mem::FaultKind::UseAfterLifetime );
 
             const auto fresh = MemoryFixture::accept( child, f.memory.allocate( std::move( child ),
-                AllocRequest{ .size = f.pointer( 4 ) } ) ).base;
+                mem::AllocRequest{ .size = f.pointer( 4 ) } ) ).base;
 
             SYMSALA_CHECK( *fresh.numeral_u64() > *address.numeral_u64() );
             f.fault( f.memory.deallocate( std::move( f.state ), fresh ), mem::FaultKind::InvalidFree );
@@ -371,7 +371,7 @@ SYMSALA_TEST( deallocate )
             const auto common = f.allocate( 4 );
             auto child = f.memory.fork( f.state );
             const auto child_only = MemoryFixture::accept( child, f.memory.allocate( std::move( child ),
-                AllocRequest{ .size = f.pointer( 4 ) } ) ).base;
+                mem::AllocRequest{ .size = f.pointer( 4 ) } ) ).base;
 
             f.fault( f.memory.deallocate( std::move( f.state ), child_only ), mem::FaultKind::InvalidFree );
             SYMSALA_CHECK_EQUAL( f.load( common, 4 ).numeral_u64(), 0u );
@@ -429,7 +429,7 @@ SYMSALA_TEST( deallocate )
         {
             EvaluatorFixture f( { bits / 8 }, {}, bits );
             const auto address = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ) } );
+                mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.memory->store( *f.state, address, 4, f.value( 42, 32 ) );
             f.set_local( 0, address );
             f.add( Opcode::FREE, { { 0, Descriptor::LOCAL } } );
@@ -473,7 +473,7 @@ SYMSALA_TEST( deallocate )
                 EvaluatorFixture f( { bits / 8 }, {}, bits );
                 f.add_storage( descriptor, { bits / 8 } );
                 const auto target = f.memory->allocate( *f.state,
-                    AllocRequest{ .size = f.value( 4, bits ) } );
+                    mem::AllocRequest{ .size = f.value( 4, bits ) } );
                 f.set_storage( descriptor, 0, *target.numeral_u64() );
                 f.add( Opcode::FREE, { { 0, descriptor } } );
 
@@ -506,10 +506,10 @@ SYMSALA_TEST( deallocate )
             EvaluatorFixture f( { bits / 8 }, {}, bits );
             f.add( Opcode::FREE, { { 0, Descriptor::LOCAL } } );
 
-            for ( const auto duration : { StorageDuration::Global, StorageDuration::Stack } )
+            for ( const auto duration : { mem::StorageDuration::Global, mem::StorageDuration::Stack } )
             {
                 const auto target = f.memory->allocate( *f.state,
-                    AllocRequest{ .size = f.value( 4, bits ), .duration = duration, .scope = 1 } );
+                    mem::AllocRequest{ .size = f.value( 4, bits ), .duration = duration, .scope = 1 } );
                 f.memory->store( *f.state, target, 4, f.value( 67, 32 ) );
                 f.set_local( 0, target );
 
@@ -523,7 +523,7 @@ SYMSALA_TEST( deallocate )
         {
             EvaluatorFixture f( { bits / 8 }, {}, bits );
             const auto target = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ) } );
+                mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.memory->store( *f.state, target, 4, f.value( 38, 32 ) );
             f.add( Opcode::FREE, { { 0, Descriptor::LOCAL } } );
 
@@ -542,7 +542,7 @@ SYMSALA_TEST( deallocate )
         {
             EvaluatorFixture f( { bits / 8 }, {}, bits );
             const auto target = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ) } );
+                mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.memory->store( *f.state, target, 4, f.value( 73, 32 ) );
             const auto condition = f.ctx.fresh( "free_or_null", f.ctx.bool_sort() );
             const auto pointer = f.ctx.make( Expr::Op::Ite, condition, target, f.value( 0, bits ) );
@@ -559,7 +559,7 @@ SYMSALA_TEST( deallocate )
         {
             EvaluatorFixture f( { bits / 8 }, {}, bits );
             const auto address = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ) } );
+                mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.memory->store( *f.state, address, 4, f.value( 91, 32 ) );
             const auto interior = f.ctx.make( Expr::Op::Add, address, f.value( 1, bits ) );
 

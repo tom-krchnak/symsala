@@ -10,7 +10,7 @@ namespace sala::sym::mem::ops
 {
 
 inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
-    Memory::State &&state, const Expr &pointer, const Expr &extent )
+    State &&state, const Expr &pointer, const Expr &extent )
 {
     using Step = Memory::Step< Expr >;
 

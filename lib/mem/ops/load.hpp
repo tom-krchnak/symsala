@@ -8,7 +8,7 @@ namespace sala::sym::mem::ops
 {
 
 inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
-    Memory::State &&state, const Expr &pointer, const Memory::LoadSpec &spec )
+    State &&state, const Expr &pointer, const LoadSpec &spec )
 {
     using Step = Memory::Step< Expr >;
     check_expr( ctx, pointer );

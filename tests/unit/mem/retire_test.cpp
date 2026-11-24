@@ -81,10 +81,10 @@ SYMSALA_TEST( stack_scopes )
             MemoryFixture f( bits );
             const auto stack = f.allocate_stack( 4, 5 );
 
-            for ( const auto duration : { StorageDuration::Heap, StorageDuration::Global } )
+            for ( const auto duration : { mem::StorageDuration::Heap, mem::StorageDuration::Global } )
             {
-                AllocRequest request{ .size = f.pointer( 4 ), .duration = duration,
-                    .scope = 5, .contents = InitialContents::Zero };
+                mem::AllocRequest request{ .size = f.pointer( 4 ), .duration = duration,
+                    .scope = 5, .contents = mem::InitialContents::Zero };
                 const auto address = MemoryFixture::accept( f.state,
                     f.memory.allocate( std::move( f.state ), request ) ).base;
                 f.retire_scope( 5 );
@@ -136,8 +136,8 @@ SYMSALA_TEST( stack_scopes )
         subtest( prefix + "retirement_precedes_uninitialized_and_permission_faults", [ = ]
         {
             MemoryFixture f( bits );
-            AllocRequest request{ .size = f.pointer( 4 ),
-                .duration = StorageDuration::Stack,
+            mem::AllocRequest request{ .size = f.pointer( 4 ),
+                .duration = mem::StorageDuration::Stack,
                 .scope = 9, .permissions = { .read = false, .write = false } };
             const auto address = MemoryFixture::accept( f.state,
                 f.memory.allocate( std::move( f.state ), request ) ).base;
@@ -155,7 +155,7 @@ SYMSALA_TEST( stack_scopes )
         {
             MemoryFixture f( bits );
             const auto address = f.allocate_stack( f.memory.layout().max(), 11,
-                InitialContents::Uninitialized );
+                mem::InitialContents::Uninitialized );
             const auto last = f.pointer( f.memory.layout().max() );
             f.store( last, f.ctx.bv_val( 0x73, 8 ) );
 
@@ -207,7 +207,7 @@ SYMSALA_TEST( stack_scopes )
                 const auto *allocation = allocator.find( *address.numeral_u64() );
 
                 SYMSALA_CHECK( allocation );
-                SYMSALA_CHECK_EQUAL( allocation->duration, StorageDuration::Stack );
+                SYMSALA_CHECK_EQUAL( allocation->duration, mem::StorageDuration::Stack );
                 SYMSALA_CHECK_EQUAL( allocation->scope, opt< mem::ScopeId >( scope ) );
                 SYMSALA_CHECK_THROWS_AS( f.memory->deallocate( *f.state, address ), exc::Error );
             }
@@ -278,15 +278,15 @@ SYMSALA_TEST( stack_scopes )
             const auto local = f.local( 0 );
             const auto scope = f.state->new_scope();
             const auto dynamic = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ),
-                    .duration = StorageDuration::Stack,
-                    .scope = scope, .contents = InitialContents::Zero } );
+                mem::AllocRequest{ .size = f.value( 4, bits ),
+                    .duration = mem::StorageDuration::Stack,
+                    .scope = scope, .contents = mem::InitialContents::Zero } );
 
             f.state->frame().dynamic_scopes.push_back( scope );
             f.state->frame().dynamic_scopes.push_back( scope );
             const auto heap = f.memory->allocate( *f.state,
-                AllocRequest{ .size = f.value( 4, bits ),
-                    .contents = InitialContents::Zero } );
+                mem::AllocRequest{ .size = f.value( 4, bits ),
+                    .contents = mem::InitialContents::Zero } );
 
             f.memory->retire_frame( *f.state );
             f.memory->retire_frame( *f.state );

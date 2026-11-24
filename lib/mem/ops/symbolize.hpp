@@ -8,7 +8,7 @@ namespace sala::sym::mem::ops
 {
 
 inline Memory::Step< Unit > symbolize( Expr::Context &ctx, TargetLayout layout,
-    Memory::State &&state, const Expr &dst, const Expr &extent )
+    State &&state, const Expr &dst, const Expr &extent )
 {
     using Step = Memory::Step< Unit >;
 

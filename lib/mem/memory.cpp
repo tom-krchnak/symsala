@@ -1,6 +1,6 @@
 #include "mem/memory.hpp"
 #include "mem/ops/ops.hpp"
-#include "mem/storage.hpp"
+#include "mem/data.hpp"
 
 namespace sala::sym::mem
 {

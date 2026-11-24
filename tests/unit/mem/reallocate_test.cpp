@@ -1,7 +1,7 @@
 #include "framework.hpp"
 #include "fixture/memory.hpp"
 #include "eval/fixture/evaluator.hpp"
-#include "mem/storage.hpp"
+#include "mem/data.hpp"
 
 
 namespace sala::sym::test

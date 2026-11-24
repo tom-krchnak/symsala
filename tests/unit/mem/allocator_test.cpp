@@ -1,7 +1,7 @@
 #include "framework.hpp"
 #include "fixture/allocator.hpp"
 #include "mem/memory.hpp"
-#include "mem/storage.hpp"
+#include "mem/data.hpp"
 #include "expr/context.hpp"
 
 #include <limits>

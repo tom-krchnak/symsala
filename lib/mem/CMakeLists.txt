@@ -8,7 +8,7 @@ target_sources(symsala-lib
         outcome.hpp
         state.hpp
         step.hpp
-        storage.hpp
+        data.hpp
         types.hpp
 
         storage/pages.hpp

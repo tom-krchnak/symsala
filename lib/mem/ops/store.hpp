@@ -10,8 +10,6 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
     Memory::State &&state, const Expr &pointer, const Expr &value, const StoreSpec &spec )
 {
     using Step = Memory::Step< Unit >;
-    using ERR = ErrorResult;
-
     check_expr( ctx, pointer );
     check_expr( ctx, value );
     check_expr( ctx, spec.enable );
@@ -26,7 +24,7 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
         || value.width() == spec.access.value_bits );
     if ( !widths_match )
     {
-        auto error = ERR::Incomplete( "stored value width does not match the access" );
+        auto error = mem::Unsupported( "stored value width does not match the access" );
         return disabled_or_failure< Unit >( std::move( state ), enable, error, Unit{} );
     }
 

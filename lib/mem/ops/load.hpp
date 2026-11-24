@@ -11,8 +11,6 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     Memory::State &&state, const Expr &pointer, const Memory::LoadSpec &spec )
 {
     using Step = Memory::Step< Expr >;
-    using ERR = ErrorResult;
-
     check_expr( ctx, pointer );
     check_expr( ctx, spec.enable );
 
@@ -52,7 +50,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
         const auto &cell = data.storage.read( address + i - 1 );
         if ( std::holds_alternative< std::monostate >( cell ) )
         {
-            auto error = ERR::Uninitialized( "read of an uninitialized byte" );
+            auto error = mem::Uninitialized( "read of an uninitialized byte" );
             return disabled_or_failure< Expr >( std::move( state ),
                 enable, error, spec.fallback );
         }

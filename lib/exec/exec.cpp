@@ -60,8 +60,6 @@ void Executor::fail( State &state, Terminal::Error error, Expr guard )
 template< typename Action >
 void Executor::attempt( State &state, Action &&action )
 {
-    using ERR = mem::ErrorResult;
-
     try
     {
         action();
@@ -73,15 +71,15 @@ void Executor::attempt( State &state, Action &&action )
     }
     catch ( const exc::Unsupported &error )
     {
-        fail( state, ERR::Incomplete( error.what() ), _ctx.bool_val( true ) );
+        fail( state, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
     }
     catch ( const smt::Unsupported &error )
     {
-        fail( state, ERR::Incomplete( error.what() ), _ctx.bool_val( true ) );
+        fail( state, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
     }
     catch ( const smt::BackendFailure &error )
     {
-        fail( state, ERR::SolverFailure( error.what() ), _ctx.bool_val( true ) );
+        fail( state, mem::SolverFailure( error.what() ), _ctx.bool_val( true ) );
     }
 }
 

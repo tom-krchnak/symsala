@@ -46,54 +46,52 @@ using Access = std::variant< u64, mem::Fault, mem::Incomplete >;
 inline Access check_access( const Data &data, TargetLayout layout,
     const Expr &pointer, const AccessSpec &spec, AccessKind kind )
 {
-    using ERR = ErrorResult;
-
     if ( !pointer.is_bv() )
-        return ERR::Incomplete( "pointer must be a bitvector" );
+        return mem::Unsupported( "pointer must be a bitvector" );
 
     if ( pointer.width() != layout.ptr_bits )
-        return ERR::Incomplete( "invalid pointer width" );
+        return mem::Unsupported( "invalid pointer width" );
 
     if ( spec.kind != kind )
-        return ERR::Incomplete( "access kind does not match the operation" );
+        return mem::Unsupported( "access kind does not match the operation" );
 
     if ( spec.value_bits == 0 || spec.byte_extent == 0 )
-        return ERR::InvalidAccess( "empty scalar memory access" );
+        return mem::InvalidAccess( "empty scalar memory access" );
 
     if ( spec.value_bits > std::numeric_limits< u32 >::max() )
-        return ERR::Incomplete( "memory access width exceeds the expression limit" );
+        return mem::Unsupported( "memory access width exceeds the expression limit" );
 
     if ( spec.sub_byte == SubBytePolicy::LowBit )
     {
         if ( spec.value_bits != 1 || spec.byte_extent != 1 )
-            return ERR::Incomplete( "low-bit accesses require one bit in one byte" );
+            return mem::Unsupported( "low-bit accesses require one bit in one byte" );
     }
     else if ( spec.sub_byte == SubBytePolicy::ByteMultiple )
     {
         if ( spec.value_bits % 8 )
-            return ERR::Incomplete( "access width must be a multiple of eight" );
+            return mem::Unsupported( "access width must be a multiple of eight" );
 
         if ( spec.byte_extent != spec.value_bits / 8 )
-            return ERR::Incomplete( "byte extent does not match the access width" );
+            return mem::Unsupported( "byte extent does not match the access width" );
     }
     else
-        return ERR::Incomplete( "unsupported sub-byte policy" );
+        return mem::Unsupported( "unsupported sub-byte policy" );
 
     if ( spec.byte_order != ByteOrder::TargetDefault && spec.byte_order != ByteOrder::Little )
-        return ERR::Incomplete( "only little-endian accesses are supported" );
+        return mem::Unsupported( "only little-endian accesses are supported" );
 
     if ( layout.byte_order != ByteOrder::Little )
-        return ERR::Incomplete( "only little-endian layouts are supported" );
+        return mem::Unsupported( "only little-endian layouts are supported" );
 
     if ( !power_of_two( spec.alignment ) )
-        return ERR::Incomplete( "access alignment must be a power of two" );
+        return mem::Unsupported( "access alignment must be a power of two" );
 
     const auto address = concrete( pointer );
     if ( !address )
-        return ERR::Incomplete( "symbolic memory address" );
+        return mem::Unsupported( "symbolic memory address" );
 
     if ( *address % spec.alignment )
-        return ERR::Misaligned( "misaligned memory access" );
+        return mem::Misaligned( "misaligned memory access" );
 
     if ( const auto fault = data.allocator.check_access( *address, spec.byte_extent, kind ) )
         return *fault;
@@ -112,27 +110,25 @@ using RangeAccess = std::variant< WriteRange, mem::Fault, mem::Incomplete >;
 inline RangeAccess check_write_range( Expr::Context &ctx, TargetLayout layout,
     const Data &data, const Expr &dst, const Expr &extent )
 {
-    using ERR = ErrorResult;
-
     check_expr( ctx, dst );
     check_expr( ctx, extent );
     if ( !dst.is_bv() )
-        return ERR::Incomplete( "range pointer must be a bitvector" );
+        return mem::Unsupported( "range pointer must be a bitvector" );
 
     if ( dst.width() != layout.ptr_bits )
-        return ERR::Incomplete( "invalid range pointer width" );
+        return mem::Unsupported( "invalid range pointer width" );
 
     if ( !extent.is_bv() )
-        return ERR::Incomplete( "range extent must be a bitvector" );
+        return mem::Unsupported( "range extent must be a bitvector" );
 
     const auto length = extent.simplify();
     const auto bytes = length.numeral_u64();
     if ( !bytes )
     {
         if ( length.is_numeral() )
-            return ERR::OutOfBounds( "range extent exceeds address space" );
+            return mem::OutOfBounds( "range extent exceeds address space" );
 
-        return ERR::Incomplete( "symbolic range extent" );
+        return mem::Unsupported( "symbolic range extent" );
     }
 
     if ( *bytes == 0 )
@@ -140,7 +136,7 @@ inline RangeAccess check_write_range( Expr::Context &ctx, TargetLayout layout,
 
     const auto address = concrete( dst );
     if ( !address )
-        return ERR::Incomplete( "symbolic range address" );
+        return mem::Unsupported( "symbolic range address" );
 
     if ( const auto fault = data.allocator.check_access(
             *address, *bytes, AccessKind::Write ) )

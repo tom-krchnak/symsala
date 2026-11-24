@@ -11,21 +11,20 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
     Memory::State &&state, const Expr &dst, const Expr &value, const Expr &extent )
 {
     using Step = Memory::Step< Unit >;
-    using ERR = ErrorResultStep< Step >;
 
     check_expr( ctx, value );
     auto guard = ctx.bool_val( true );
     if ( !value.is_bv() || value.width() != 8 )
-        return ERR::Incomplete( guard, "fill value must be an 8-bit bitvector" );
+        return Step::incomplete( guard, "fill value must be an 8-bit bitvector" );
 
     auto &data = memory_data( state );
     const auto checked = check_write_range( ctx, layout, data, dst, extent );
 
     if ( const auto *fault = std::get_if< mem::Fault >( &checked ) )
-        return ERR::Failure( guard, *fault );
+        return Step::failure( guard, *fault );
 
     if ( const auto *error = std::get_if< mem::Incomplete >( &checked ) )
-        return ERR::Failure( guard, *error );
+        return Step::failure( guard, *error );
 
     const auto range = std::get< WriteRange >( checked );
     if ( range.bytes == 0 )

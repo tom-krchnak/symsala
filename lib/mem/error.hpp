@@ -41,77 +41,74 @@ struct Incomplete
     std::string reason;
 };
 
-struct ErrorResult
+inline Fault InvalidAccess( std::string reason )
 {
-    static mem::Fault InvalidAccess( std::string reason )
-    {
-        return mem::Fault{ FaultKind::InvalidAccess, std::move( reason ) };
-    }
+    return { FaultKind::InvalidAccess, std::move( reason ) };
+}
 
-    static mem::Fault OutOfBounds( std::string reason )
-    {
-        return mem::Fault{ FaultKind::OutOfBounds, std::move( reason ) };
-    }
+inline Fault OutOfBounds( std::string reason )
+{
+    return { FaultKind::OutOfBounds, std::move( reason ) };
+}
 
-    static mem::Fault Uninitialized( std::string reason )
-    {
-        return mem::Fault{ FaultKind::Uninitialized, std::move( reason ) };
-    }
+inline Fault Uninitialized( std::string reason )
+{
+    return { FaultKind::Uninitialized, std::move( reason ) };
+}
 
-    static mem::Fault InvalidFree( std::string reason )
-    {
-        return mem::Fault{ FaultKind::InvalidFree, std::move( reason ) };
-    }
+inline Fault InvalidFree( std::string reason )
+{
+    return { FaultKind::InvalidFree, std::move( reason ) };
+}
 
-    static mem::Fault UseAfterLifetime( std::string reason )
-    {
-        return mem::Fault{ FaultKind::UseAfterLifetime, std::move( reason ) };
-    }
+inline Fault UseAfterLifetime( std::string reason )
+{
+    return { FaultKind::UseAfterLifetime, std::move( reason ) };
+}
 
-    static mem::Fault PermissionDenied( std::string reason )
-    {
-        return mem::Fault{ FaultKind::PermissionDenied, std::move( reason ) };
-    }
+inline Fault PermissionDenied( std::string reason )
+{
+    return { FaultKind::PermissionDenied, std::move( reason ) };
+}
 
-    static mem::Fault Misaligned( std::string reason )
-    {
-        return mem::Fault{ FaultKind::Misaligned, std::move( reason ) };
-    }
+inline Fault Misaligned( std::string reason )
+{
+    return { FaultKind::Misaligned, std::move( reason ) };
+}
 
-    static mem::Fault OverlappingCopy( std::string reason )
-    {
-        return mem::Fault{ FaultKind::OverlappingCopy, std::move( reason ) };
-    }
+inline Fault OverlappingCopy( std::string reason )
+{
+    return { FaultKind::OverlappingCopy, std::move( reason ) };
+}
 
-    static mem::Incomplete Incomplete( std::string reason )
-    {
-        return mem::Incomplete{ IncompleteReason::Unsupported, std::move( reason ) };
-    }
+inline Incomplete Unsupported( std::string reason )
+{
+    return { IncompleteReason::Unsupported, std::move( reason ) };
+}
 
-    static mem::Incomplete EnumerationLimit( std::string reason )
-    {
-        return mem::Incomplete{ IncompleteReason::EnumerationLimit, std::move( reason ) };
-    }
+inline Incomplete EnumerationLimit( std::string reason )
+{
+    return { IncompleteReason::EnumerationLimit, std::move( reason ) };
+}
 
-    static mem::Incomplete SolverUnknown( std::string reason )
-    {
-        return mem::Incomplete{ IncompleteReason::SolverUnknown, std::move( reason ) };
-    }
+inline Incomplete SolverUnknown( std::string reason )
+{
+    return { IncompleteReason::SolverUnknown, std::move( reason ) };
+}
 
-    static mem::Incomplete SolverTimeout( std::string reason )
-    {
-        return mem::Incomplete{ IncompleteReason::SolverTimeout, std::move( reason ) };
-    }
+inline Incomplete SolverTimeout( std::string reason )
+{
+    return { IncompleteReason::SolverTimeout, std::move( reason ) };
+}
 
-    static mem::Incomplete SolverFailure( std::string reason )
-    {
-        return mem::Incomplete{ IncompleteReason::SolverFailure, std::move( reason ) };
-    }
+inline Incomplete SolverFailure( std::string reason )
+{
+    return { IncompleteReason::SolverFailure, std::move( reason ) };
+}
 
-    static mem::Incomplete ResourceLimit( std::string reason )
-    {
-        return mem::Incomplete{ IncompleteReason::ResourceLimit, std::move( reason ) };
-    }
-};
+inline Incomplete ResourceLimit( std::string reason )
+{
+    return { IncompleteReason::ResourceLimit, std::move( reason ) };
+}
 
 } // namespace sala::sym::mem

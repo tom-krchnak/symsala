@@ -45,7 +45,7 @@ static T apply( State &state, Memory::Step< T > step )
     if ( !selected )
     {
         throw MemoryFailure( step.first.guard.ctx().bool_val( true ),
-            mem::ErrorResult::SolverFailure( "memory outcomes did not cover the current path" ) );
+            mem::SolverFailure( "memory outcomes did not cover the current path" ) );
     }
 
     if ( const auto *fault = std::get_if< mem::Fault >( &selected->result ) )

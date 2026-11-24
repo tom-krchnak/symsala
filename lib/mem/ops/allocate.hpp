@@ -13,21 +13,20 @@ inline Memory::Step< Memory::AllocResult > allocate( Expr::Context &ctx,
     using AllocResult = Memory::AllocResult;
     using Step = Memory::Step< AllocResult >;
 
-    using ERR = ErrorResultStep< Step >;
 
     check_expr( ctx, request.size );
     auto guard = ctx.bool_val( true );
     if ( !request.size.is_bv() || request.size.width() != layout.ptr_bits )
-        return ERR::Incomplete( guard, "allocation extent must have pointer width" );
+        return Step::incomplete( guard, "allocation extent must have pointer width" );
 
     const auto size = concrete( request.size );
     if ( !size )
-        return ERR::Incomplete( guard, "allocation requires a concrete size" );
+        return Step::incomplete( guard, "allocation requires a concrete size" );
 
     auto &data = memory_data( state );
     const auto allocated = data.allocator.allocate( layout, request, *size );
     if ( const auto *incomplete = std::get_if< mem::Incomplete >( &allocated ) )
-        return ERR::Failure( guard, *incomplete );
+        return Step::failure( guard, *incomplete );
 
     const auto &allocation = std::get< Allocator::Allocation >( allocated );
     const u64 base = allocation.base;

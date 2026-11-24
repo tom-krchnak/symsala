@@ -13,23 +13,22 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
     Memory::State &&state, const Expr &pointer, const Expr &extent )
 {
     using Step = Memory::Step< Expr >;
-    using ERR = ErrorResultStep< Step >;
 
     check_expr( ctx, pointer );
     check_expr( ctx, extent );
     auto guard = ctx.bool_val( true );
     if ( !pointer.is_bv() )
-        return ERR::Incomplete( guard, "realloc pointer must be a bitvector" );
+        return Step::incomplete( guard, "realloc pointer must be a bitvector" );
 
     if ( pointer.width() != layout.ptr_bits )
-        return ERR::Incomplete( guard, "invalid realloc pointer width" );
+        return Step::incomplete( guard, "invalid realloc pointer width" );
 
     if ( !extent.is_bv() )
-        return ERR::Incomplete( guard, "realloc extent must be a bitvector" );
+        return Step::incomplete( guard, "realloc extent must be a bitvector" );
 
     const auto address = concrete( pointer );
     if ( !address )
-        return ERR::Incomplete( guard, "symbolic realloc address" );
+        return Step::incomplete( guard, "symbolic realloc address" );
 
     auto &data = memory_data( state );
     u64 old_size = 0;
@@ -37,16 +36,16 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
     {
         const auto *old = data.allocator.find( *address );
         if ( !old )
-            return ERR::InvalidFree( guard, "realloc requires an allocation base" );
+            return Step::invalid_free( guard, "realloc requires an allocation base" );
 
         if ( old->base != *address )
-            return ERR::InvalidFree( guard, "cannot realloc an interior pointer" );
+            return Step::invalid_free( guard, "cannot realloc an interior pointer" );
 
         if ( old->duration != StorageDuration::Heap )
-            return ERR::InvalidFree( guard, "only heap allocations can be reallocated" );
+            return Step::invalid_free( guard, "only heap allocations can be reallocated" );
 
         if ( !old->live )
-            return ERR::InvalidFree( guard, "cannot realloc a retired allocation" );
+            return Step::invalid_free( guard, "cannot realloc a retired allocation" );
 
         old_size = old->size;
     }
@@ -56,9 +55,9 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
     if ( !size )
     {
         if ( length.is_numeral() )
-            return ERR::ResourceLimit( guard, "reallocation extent exceeds 64 bits" );
+            return Step::resource_limit( guard, "reallocation extent exceeds 64 bits" );
 
-        return ERR::Incomplete( guard, "symbolic realloc extent" );
+        return Step::incomplete( guard, "symbolic realloc extent" );
     }
 
     if ( *size == 0 )
@@ -71,7 +70,7 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
 
     const auto allocated = data.allocator.allocate( layout, AllocRequest{}, *size );
     if ( const auto *error = std::get_if< mem::Incomplete >( &allocated ) )
-        return ERR::Failure( guard, *error );
+        return Step::failure( guard, *error );
 
     const auto &allocation = std::get< Allocator::Allocation >( allocated );
     data.storage.copy( allocation.base, *address, std::min( old_size, *size ) );

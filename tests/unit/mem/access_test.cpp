@@ -15,11 +15,10 @@ SYMSALA_TEST( memory_access )
         {
             MemoryFixture f( bits );
             using Step = Memory::Step< Unit >;
-            using ERR = mem::ErrorResultStep< Step >;
-
-            const auto incomplete = ERR::Incomplete( f.ctx.bool_val( true ), "not implemented" );
-            const auto fault = ERR::InvalidAccess( f.ctx.bool_val( true ), "invalid address" );
-            const auto disabled = ERR::Incomplete( f.ctx.bool_val( false ), "disabled outcome" );
+    
+            const auto incomplete = Step::incomplete( f.ctx.bool_val( true ), "not implemented" );
+            const auto fault = Step::invalid_access( f.ctx.bool_val( true ), "invalid address" );
+            const auto disabled = Step::incomplete( f.ctx.bool_val( false ), "disabled outcome" );
 
             f.incomplete( incomplete );
             f.fault( fault, mem::FaultKind::InvalidAccess );

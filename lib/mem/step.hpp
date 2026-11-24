@@ -54,6 +54,90 @@ struct Step
         return Step{ Outcome{ std::move( guard ), std::move( incomplete ) } };
     }
 
+    static Step invalid_access( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::InvalidAccess( std::move( reason ) ) );
+    }
+
+    static Step out_of_bounds( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::OutOfBounds( std::move( reason ) ) );
+    }
+
+    static Step uninitialized( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::Uninitialized( std::move( reason ) ) );
+    }
+
+    static Step invalid_free( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::InvalidFree( std::move( reason ) ) );
+    }
+
+    static Step use_after_lifetime( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::UseAfterLifetime( std::move( reason ) ) );
+    }
+
+    static Step permission_denied( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::PermissionDenied( std::move( reason ) ) );
+    }
+
+    static Step misaligned( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::Misaligned( std::move( reason ) ) );
+    }
+
+    static Step overlapping_copy( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::OverlappingCopy( std::move( reason ) ) );
+    }
+
+    static Step incomplete( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::Unsupported( std::move( reason ) ) );
+    }
+
+    static Step enumeration_limit( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::EnumerationLimit( std::move( reason ) ) );
+    }
+
+    static Step solver_unknown( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::SolverUnknown( std::move( reason ) ) );
+    }
+
+    static Step solver_timeout( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::SolverTimeout( std::move( reason ) ) );
+    }
+
+    static Step solver_failure( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::SolverFailure( std::move( reason ) ) );
+    }
+
+    static Step resource_limit( Expr guard, std::string reason )
+    {
+        return failure( std::move( guard ),
+            mem::ResourceLimit( std::move( reason ) ) );
+    }
+
     void add_success( Expr guard, State state, T value )
     {
         add( Outcome{ std::move( guard ), Success< State, T >{
@@ -86,90 +170,6 @@ struct Step
     std::vector< Outcome > alternatives;
 
     PrecisionEffect precision;
-};
-
-template< typename Step >
-struct ErrorResultStep
-{
-    static Step Failure( Expr guard, mem::Fault fault )
-    {
-        return Step::failure( std::move( guard ), std::move( fault ) );
-    }
-
-    static Step Failure( Expr guard, mem::Incomplete incomplete )
-    {
-        return Step::failure( std::move( guard ), std::move( incomplete ) );
-    }
-
-    static Step InvalidAccess( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::InvalidAccess( std::move( reason ) ) );
-    }
-
-    static Step OutOfBounds( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::OutOfBounds( std::move( reason ) ) );
-    }
-
-    static Step Uninitialized( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::Uninitialized( std::move( reason ) ) );
-    }
-
-    static Step InvalidFree( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::InvalidFree( std::move( reason ) ) );
-    }
-
-    static Step UseAfterLifetime( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::UseAfterLifetime( std::move( reason ) ) );
-    }
-
-    static Step PermissionDenied( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::PermissionDenied( std::move( reason ) ) );
-    }
-
-    static Step Misaligned( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::Misaligned( std::move( reason ) ) );
-    }
-
-    static Step OverlappingCopy( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::OverlappingCopy( std::move( reason ) ) );
-    }
-
-    static Step Incomplete( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::Incomplete( std::move( reason ) ) );
-    }
-
-    static Step EnumerationLimit( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::EnumerationLimit( std::move( reason ) ) );
-    }
-
-    static Step SolverUnknown( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::SolverUnknown( std::move( reason ) ) );
-    }
-
-    static Step SolverTimeout( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::SolverTimeout( std::move( reason ) ) );
-    }
-
-    static Step SolverFailure( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::SolverFailure( std::move( reason ) ) );
-    }
-
-    static Step ResourceLimit( Expr guard, std::string reason )
-    {
-        return Failure( std::move( guard ), ErrorResult::ResourceLimit( std::move( reason ) ) );
-    }
 };
 
 } // namespace sala::sym::mem

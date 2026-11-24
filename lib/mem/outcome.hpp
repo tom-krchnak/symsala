@@ -2,8 +2,9 @@
 
 #include "expr/expr.hpp"
 #include "mem/error.hpp"
+#include "utils/expected.hpp"
 
-#include <variant>
+#include <utility>
 
 
 namespace sala::sym::mem
@@ -19,10 +20,76 @@ struct Success
 template< typename State, typename T >
 struct Outcome
 {
-    using Result = std::variant< Success< State, T >, Fault, Incomplete >;
+    Outcome( Expr guard, Success< State, T > success )
+        : guard( std::move( guard ) )
+        , _result( std::move( success ) )
+    {}
+
+    Outcome( Expr guard, Error error )
+        : guard( std::move( guard ) )
+        , _result( util::unexpected{ std::move( error ) } )
+    {}
+
+    [[nodiscard]] bool is_success() const
+    {
+        return _result.has_value();
+    }
+
+    [[nodiscard]] bool is_error() const
+    {
+        return !is_success();
+    }
+
+    [[nodiscard]] bool is_fault() const
+    {
+        return is_error() && error().is_fault();
+    }
+
+    [[nodiscard]] bool is_incomplete() const
+    {
+        return is_error() && error().is_incomplete();
+    }
+
+    T &value()
+    {
+        return _result.value().value;
+    }
+
+    const T &value() const
+    {
+        return _result.value().value;
+    }
+
+    State &state()
+    {
+        return _result.value().state;
+    }
+
+    const State &state() const
+    {
+        return _result.value().state;
+    }
+
+    const Error &error() const
+    {
+        return _result.error();
+    }
+
+    const Fault &fault() const
+    {
+        return error().fault();
+    }
+
+    const Incomplete &incomplete() const
+    {
+        return error().incomplete();
+    }
 
     Expr guard;
-    Result result;
+
+private:
+
+    util::expected< Success< State, T >, Error > _result;
 };
 
 } // namespace sala::sym::mem

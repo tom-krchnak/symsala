@@ -22,8 +22,8 @@ struct AllocatorFixture
         mem::AllocRequest request{ .alignment = alignment, .duration = duration,
             .scope = scope, .permissions = permissions };
         auto result = ledger.allocate( layout, request, size );
-        SYMSALA_CHECK( std::holds_alternative< Allocation >( result ) );
-        return std::get< Allocation >( result );
+        SYMSALA_CHECK( result.has_value() );
+        return result.value();
     }
 
     void fault( u64 address, u64 extent, mem::AccessKind kind, mem::FaultKind expected ) const

@@ -3,13 +3,13 @@ target_sources(symsala-lib
         allocator.cpp
         allocator.hpp
         error.hpp
-        outcome.hpp
-        types.hpp
         memory.cpp
         memory.hpp
+        outcome.hpp
         state.hpp
         step.hpp
         storage.hpp
+        types.hpp
 
         storage/pages.hpp
 

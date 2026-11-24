@@ -22,7 +22,6 @@ static mem::AccessSpec access_spec( u64 bytes, mem::AccessKind kind )
 template< typename T >
 static T apply( State &state, mem::Memory::Step< T > step )
 {
-    using Success = mem::Success< mem::State, T >;
     using Outcome = mem::Memory::Step< T >::Outcome;
 
     Outcome *selected = nullptr;
@@ -45,17 +44,14 @@ static T apply( State &state, mem::Memory::Step< T > step )
             mem::SolverFailure( "memory outcomes did not cover the current path" ) );
     }
 
-    if ( const auto *fault = std::get_if< mem::Fault >( &selected->result ) )
-        throw MemoryFailure( selected->guard, *fault );
+    if ( selected->is_fault() )
+        throw MemoryFailure( selected->guard, selected->fault() );
 
-    if ( const auto *incomplete = std::get_if< mem::Incomplete >( &selected->result ) )
-        throw MemoryFailure( selected->guard, *incomplete );
+    if ( selected->is_incomplete() )
+        throw MemoryFailure( selected->guard, selected->incomplete() );
 
-    auto *success = std::get_if< Success >( &selected->result );
-    ASSERT( success, "invalid memory outcome" );
-
-    state.mem = std::move( success->state );
-    return std::move( success->value );
+    state.mem = std::move( selected->state() );
+    return std::move( selected->value() );
 }
 
 Expr MemoryAccess::allocate( State &state, const mem::AllocRequest &request )

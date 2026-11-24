@@ -288,7 +288,7 @@ SYMSALA_TEST( reallocate )
             for ( const auto size : { 2u, 4u, 8u } )
             {
                 f.incomplete( f.memory.reallocate( std::move( f.state ), old,
-                    f.pointer( size ) ), mem::IncompleteReason::ResourceLimit );
+                    f.pointer( size ) ), mem::IncompleteKind::ResourceLimit );
 
                 SYMSALA_CHECK_EQUAL( f.load( old, 4 ).numeral_u64(), 55u );
                 SYMSALA_CHECK_EQUAL( mem::memory_data( f.state ).allocator.size(), 2u );
@@ -306,7 +306,7 @@ SYMSALA_TEST( reallocate )
                 f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( bits, 128 ) );
 
             f.incomplete( f.memory.reallocate( std::move( f.state ), old, too_large ),
-                mem::IncompleteReason::ResourceLimit );
+                mem::IncompleteKind::ResourceLimit );
 
             SYMSALA_CHECK_EQUAL( f.load( old, 4 ).numeral_u64(), 0u );
 
@@ -327,7 +327,7 @@ SYMSALA_TEST( reallocate )
             f.store( old, f.ctx.bv_val( 0xab, 8 ) );
 
             f.incomplete( f.memory.reallocate( std::move( f.state ), old,
-                f.pointer( f.memory.layout().max() ) ), mem::IncompleteReason::ResourceLimit );
+                f.pointer( f.memory.layout().max() ) ), mem::IncompleteKind::ResourceLimit );
             const auto fresh = f.reallocate( old, 2 );
             const auto *allocation = mem::memory_data( f.state ).allocator.find(
                 *fresh.numeral_u64() );
@@ -352,7 +352,7 @@ SYMSALA_TEST( reallocate )
             SYMSALA_CHECK_EQUAL( last.numeral_u64(), f.memory.layout().max() );
 
             f.incomplete( f.memory.reallocate( std::move( f.state ), last,
-                f.pointer( 1 ) ), mem::IncompleteReason::ResourceLimit );
+                f.pointer( 1 ) ), mem::IncompleteKind::ResourceLimit );
 
             SYMSALA_CHECK_EQUAL( f.load( last, 1 ).numeral_u64(), 0xabu );
             SYMSALA_CHECK_EQUAL( f.reallocate( last, 0 ).numeral_u64(), 0u );

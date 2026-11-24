@@ -11,7 +11,6 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
     State &&state, const Expr &dst, const Expr &value, const Expr &extent )
 {
     using Step = Memory::Step< Unit >;
-
     check_expr( ctx, value );
     auto guard = ctx.bool_val( true );
     if ( !value.is_bv() || value.width() != 8 )
@@ -20,13 +19,10 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
     auto &data = memory_data( state );
     const auto checked = check_write_range( ctx, layout, data, dst, extent );
 
-    if ( const auto *fault = std::get_if< mem::Fault >( &checked ) )
-        return Step::failure( guard, *fault );
+    if ( !checked.has_value() )
+        return Step::failure( guard, checked.error() );
 
-    if ( const auto *error = std::get_if< mem::Incomplete >( &checked ) )
-        return Step::failure( guard, *error );
-
-    const auto range = std::get< WriteRange >( checked );
+    const auto range = checked.value();
     if ( range.bytes == 0 )
         return Step::success( guard, std::move( state ), Unit{} );
 

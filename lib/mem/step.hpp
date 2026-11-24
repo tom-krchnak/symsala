@@ -1,6 +1,5 @@
 #pragma once
 
-#include "core/error.hpp"
 #include "core/types.hpp"
 #include "mem/outcome.hpp"
 
@@ -27,14 +26,9 @@ struct Step
             Success< State, T >{ std::move( state ), std::move( value ) } } };
     }
 
-    static Step failure( Expr guard, Fault fault )
+    static Step failure( Expr guard, Error error )
     {
-        return Step{ Outcome{ std::move( guard ), std::move( fault ) } };
-    }
-
-    static Step failure( Expr guard, Incomplete incomplete )
-    {
-        return Step{ Outcome{ std::move( guard ), std::move( incomplete ) } };
+        return Step{ Outcome{ std::move( guard ), std::move( error ) } };
     }
 
     static Step invalid_access( Expr guard, std::string reason )
@@ -151,7 +145,6 @@ struct Step
 
     Outcome first;
     std::vector< Outcome > alternatives;
-
 };
 
 } // namespace sala::sym::mem

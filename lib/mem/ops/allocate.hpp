@@ -13,7 +13,6 @@ inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
     using AllocResult = Allocation;
     using Step = Memory::Step< AllocResult >;
 
-
     check_expr( ctx, request.size );
     auto guard = ctx.bool_val( true );
     if ( !request.size.is_bv() || request.size.width() != layout.ptr_bits )
@@ -25,10 +24,10 @@ inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
 
     auto &data = memory_data( state );
     const auto allocated = data.allocator.allocate( layout, request, *size );
-    if ( const auto *incomplete = std::get_if< mem::Incomplete >( &allocated ) )
-        return Step::failure( guard, *incomplete );
+    if ( !allocated.has_value() )
+        return Step::failure( guard, allocated.error() );
 
-    const auto &allocation = std::get< Allocator::Allocation >( allocated );
+    const auto &allocation = allocated.value();
     const u64 base = allocation.base;
 
     if ( request.contents != InitialContents::Uninitialized )

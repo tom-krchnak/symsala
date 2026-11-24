@@ -15,15 +15,12 @@ struct MemoryFixture
     {}
 
     template< typename T >
-    static mem::Success< mem::State, T > &success( mem::Memory::Step< T > &step, u64 index = 0 )
+    static typename mem::Memory::Step< T >::Outcome &success( mem::Memory::Step< T > &step, u64 index = 0 )
     {
         SYMSALA_CHECK( step[ index ].guard.is_bool() );
+        SYMSALA_CHECK( step[ index ].is_success() );
 
-        auto *result = std::get_if< mem::Success< mem::State, T > >( &step[ index ].result );
-
-        SYMSALA_CHECK( result );
-
-        return *result;
+        return step[ index ];
     }
 
     template< typename T >
@@ -31,11 +28,9 @@ struct MemoryFixture
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );
         SYMSALA_CHECK( step.first.guard.is_true() );
-
-        auto *success = std::get_if< mem::Success< mem::State, T > >( &step.first.result );
-        SYMSALA_CHECK( success );
-        state = std::move( success->state );
-        return std::move( success->value );
+        SYMSALA_CHECK( step.first.is_success() );
+        state = std::move( step.first.state() );
+        return std::move( step.first.value() );
     }
 
     template< typename T >
@@ -43,20 +38,18 @@ struct MemoryFixture
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );
         SYMSALA_CHECK( step.first.guard.is_true() );
-        const auto *fault = std::get_if< mem::Fault >( &step.first.result );
-        SYMSALA_CHECK( fault );
-        SYMSALA_CHECK_EQUAL( fault->kind, expected );
+        SYMSALA_CHECK( step.first.is_fault() );
+        SYMSALA_CHECK_EQUAL( step.first.fault().kind, expected );
     }
 
     template< typename T >
     void incomplete( const mem::Memory::Step< T > &step,
-        mem::IncompleteReason expected = mem::IncompleteReason::Unsupported ) const
+        mem::IncompleteKind expected = mem::IncompleteKind::Unsupported ) const
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );
         SYMSALA_CHECK( step.first.guard.is_true() );
-        const auto *error = std::get_if< mem::Incomplete >( &step.first.result );
-        SYMSALA_CHECK( error );
-        SYMSALA_CHECK_EQUAL( error->kind, expected );
+        SYMSALA_CHECK( step.first.is_incomplete() );
+        SYMSALA_CHECK_EQUAL( step.first.incomplete().kind, expected );
     }
 
     Expr pointer( u64 address )

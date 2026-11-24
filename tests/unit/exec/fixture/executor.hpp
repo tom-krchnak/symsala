@@ -136,7 +136,7 @@ struct ExecutorFixture
         SYMSALA_CHECK_EQUAL( failure< mem::Fault >().kind, kind );
     }
 
-    void incomplete( mem::IncompleteReason kind = mem::IncompleteReason::Unsupported ) const
+    void incomplete( mem::IncompleteKind kind = mem::IncompleteKind::Unsupported ) const
     {
         SYMSALA_CHECK_EQUAL( state().status, exec::State::Status::Incomplete );
         SYMSALA_CHECK_EQUAL( failure< mem::Incomplete >().kind, kind );

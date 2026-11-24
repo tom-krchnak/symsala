@@ -10,6 +10,7 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
     State &&state, const Expr &pointer, const Expr &value, const StoreSpec &spec )
 {
     using Step = Memory::Step< Unit >;
+
     check_expr( ctx, pointer );
     check_expr( ctx, value );
     check_expr( ctx, spec.enable );
@@ -24,20 +25,17 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
         || value.width() == spec.access.value_bits );
     if ( !widths_match )
     {
-        auto error = mem::Unsupported( "stored value width does not match the access" );
+        auto error = Unsupported( "stored value width does not match the access" );
         return disabled_or_failure< Unit >( std::move( state ), enable, error, Unit{} );
     }
 
     const auto checked = check_access( memory_data( std::as_const( state ) ),
         layout, pointer, spec.access, AccessKind::Write );
 
-    if ( const auto *fault = std::get_if< Fault >( &checked ) )
-        return disabled_or_failure< Unit >( std::move( state ), enable, *fault, Unit{} );
+    if ( !checked.has_value() )
+        return disabled_or_failure< Unit >( std::move( state ), enable, checked.error(), Unit{} );
 
-    if ( const auto *incomplete = std::get_if< mem::Incomplete >( &checked ) )
-        return disabled_or_failure< Unit >( std::move( state ), enable, *incomplete, Unit{} );
-
-    const auto address = std::get< u64 >( checked );
+    const auto address = checked.value();
 
     State disabled;
     if ( !enable.is_true() )

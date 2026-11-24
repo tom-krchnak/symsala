@@ -1,7 +1,7 @@
 #pragma once
 
 #include "smt/solver.hpp"
-#include "mem/step.hpp"
+#include "mem/error.hpp"
 
 #include <string>
 #include <variant>

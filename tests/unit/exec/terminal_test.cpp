@@ -224,7 +224,7 @@ SYMSALA_TEST( terminal_results )
             f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
-            f.incomplete( mem::IncompleteReason::ResourceLimit );
+            f.incomplete( mem::IncompleteKind::ResourceLimit );
             SYMSALA_CHECK( !f.state().terminal->location );
             SYMSALA_CHECK( f.state().terminal->guard.is_true() );
             SYMSALA_CHECK( f.state().frames.empty() );

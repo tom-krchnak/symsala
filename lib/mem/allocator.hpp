@@ -3,8 +3,8 @@
 #include "core/layout.hpp"
 #include "mem/error.hpp"
 #include "mem/types.hpp"
+#include "utils/expected.hpp"
 
-#include <variant>
 #include <vector>
 
 
@@ -27,7 +27,7 @@ struct Allocator
         bool live = true;
     };
 
-    using AllocResult = std::variant< Allocation, Incomplete >;
+    using AllocResult = util::expected< Allocation, Error >;
 
     AllocResult allocate( TargetLayout layout, const AllocRequest &request, u64 size );
 

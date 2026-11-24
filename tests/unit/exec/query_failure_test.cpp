@@ -12,7 +12,7 @@ SYMSALA_TEST( execution_query_failures )
     subtest( "failure_conversion_preserves_kind_and_reason", []
     {
         using Kind = exec::QueryFailureKind;
-        using Reason = mem::IncompleteReason;
+        using Reason = mem::IncompleteKind;
 
         constexpr std::array cases =
         {

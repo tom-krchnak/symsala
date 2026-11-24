@@ -228,7 +228,7 @@ SYMSALA_TEST( symbolic_branches )
             const auto &feasible = arms[ 2 - unknown_at ];
 
             SYMSALA_CHECK( failed.failure.has_value() );
-            SYMSALA_CHECK_EQUAL( failed.failure->kind, mem::IncompleteReason::SolverTimeout );
+            SYMSALA_CHECK_EQUAL( failed.failure->kind, mem::IncompleteKind::SolverTimeout );
             SYMSALA_CHECK_EQUAL( failed.failure->reason, "timeout" );
             SYMSALA_CHECK( !feasible.failure );
             SYMSALA_CHECK( feasible.state == f.state );
@@ -253,7 +253,7 @@ SYMSALA_TEST( symbolic_branches )
             SYMSALA_CHECK( arms[ 0 ].state == f.state );
             SYMSALA_CHECK_EQUAL( arms[ 0 ].block, value ? 2u : 1u );
             SYMSALA_CHECK( arms[ 0 ].failure.has_value() );
-            SYMSALA_CHECK_EQUAL( arms[ 0 ].failure->kind, mem::IncompleteReason::SolverUnknown );
+            SYMSALA_CHECK_EQUAL( arms[ 0 ].failure->kind, mem::IncompleteKind::SolverUnknown );
             SYMSALA_CHECK_EQUAL( f.states.states().size(), 1u );
         } );
     }
@@ -271,7 +271,7 @@ SYMSALA_TEST( symbolic_branches )
         for ( const auto &arm : arms )
         {
             SYMSALA_CHECK( arm.failure.has_value() );
-            SYMSALA_CHECK_EQUAL( arm.failure->kind, mem::IncompleteReason::SolverUnknown );
+            SYMSALA_CHECK_EQUAL( arm.failure->kind, mem::IncompleteKind::SolverUnknown );
             SYMSALA_CHECK( arm.state->path_cond.constraints().empty() );
         }
     } );
@@ -301,7 +301,7 @@ SYMSALA_TEST( symbolic_branches )
                 SYMSALA_CHECK( failed.failure.has_value() );
 
                 const auto expected = kind == exec::QueryFailureKind::Unsupported
-                    ? mem::IncompleteReason::Unsupported : mem::IncompleteReason::SolverFailure;
+                    ? mem::IncompleteKind::Unsupported : mem::IncompleteKind::SolverFailure;
 
                 SYMSALA_CHECK_EQUAL( failed.failure->kind, expected );
                 SYMSALA_CHECK( failed.failure->reason.find( f.faults.reason )

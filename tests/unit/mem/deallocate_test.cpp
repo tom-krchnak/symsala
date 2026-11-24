@@ -258,11 +258,11 @@ SYMSALA_TEST( deallocate )
             f.deallocate( large );
             const auto allocated = f.memory.allocate( std::move( f.state ),
                 mem::AllocRequest{ .size = f.pointer( 1 ) } );
-            const auto *error = std::get_if< mem::Incomplete >( &allocated.first.result );
 
-            SYMSALA_CHECK( error );
+            SYMSALA_CHECK( !allocated.first.is_success() );
             SYMSALA_CHECK( allocated.first.guard.is_true() );
-            SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::ResourceLimit );
+            SYMSALA_CHECK_EQUAL( allocated.first.incomplete().kind,
+                mem::IncompleteKind::ResourceLimit );
         } );
 
         subtest( prefix + "maximum_pointer_is_still_an_interior_pointer", [ = ]

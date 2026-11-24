@@ -11,18 +11,14 @@ inline Memory::Step< Unit > symbolize( Expr::Context &ctx, TargetLayout layout,
     State &&state, const Expr &dst, const Expr &extent )
 {
     using Step = Memory::Step< Unit >;
-
     auto guard = ctx.bool_val( true );
     auto &data = memory_data( state );
     const auto checked = check_write_range( ctx, layout, data, dst, extent );
 
-    if ( const auto *fault = std::get_if< mem::Fault >( &checked ) )
-        return Step::failure( guard, *fault );
+    if ( !checked.has_value() )
+        return Step::failure( guard, checked.error() );
 
-    if ( const auto *error = std::get_if< mem::Incomplete >( &checked ) )
-        return Step::failure( guard, *error );
-
-    const auto range = std::get< WriteRange >( checked );
+    const auto range = checked.value();
     for ( u64 i = 0; i < range.bytes; ++i )
     {
         auto fresh = ctx.fresh( "memory_byte", ctx.bv_sort( 8 ) );

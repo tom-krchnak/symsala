@@ -1,12 +1,82 @@
 #include "framework.hpp"
 #include "fixture/memory.hpp"
 
+#include <memory>
+#include <type_traits>
+
 
 namespace sala::sym::test
 {
 
 SYMSALA_TEST( memory_access )
 {
+    subtest( "outcome_accessors_hide_success_and_error_storage", []
+    {
+        MemoryFixture f( 64 );
+        using Outcome = mem::Outcome< u64, Expr >;
+
+        Outcome success{ f.ctx.bool_val( true ),
+            mem::Success< u64, Expr >{ 7, f.ctx.bv_val( 42, 32 ) } };
+        SYMSALA_CHECK( success.is_success() );
+        SYMSALA_CHECK( !success.is_error() );
+        SYMSALA_CHECK( !success.is_fault() );
+        SYMSALA_CHECK( !success.is_incomplete() );
+        success.state() = 8;
+        success.value() = f.ctx.bv_val( 43, 32 );
+        const auto &read_success = success;
+        SYMSALA_CHECK_EQUAL( read_success.state(), 8u );
+        SYMSALA_CHECK_EQUAL( read_success.value().numeral_u64(), 43u );
+        static_assert( std::is_same_v< decltype( read_success.value() ), const Expr & > );
+        static_assert( std::is_same_v< decltype( read_success.state() ), const u64 & > );
+
+        Outcome fault{ f.ctx.bool_val( true ), mem::OutOfBounds( "invalid range" ) };
+        SYMSALA_CHECK( !fault.is_success() );
+        SYMSALA_CHECK( fault.is_error() );
+        SYMSALA_CHECK( fault.is_fault() );
+        SYMSALA_CHECK( !fault.is_incomplete() );
+        static_assert( std::is_same_v< decltype( fault.fault() ), const mem::Fault & > );
+        static_assert( std::is_same_v< decltype( fault.error() ), const mem::Error & > );
+        static_assert( std::is_same_v< decltype( fault.error().fault() ), const mem::Fault & > );
+        const auto &read_fault = fault;
+        SYMSALA_CHECK_EQUAL( read_fault.fault().kind, mem::FaultKind::OutOfBounds );
+        SYMSALA_CHECK_EQUAL( read_fault.error().reason(), "invalid range" );
+        static_assert( std::is_same_v< decltype( read_fault.fault() ), const mem::Fault & > );
+        SYMSALA_CHECK_THROWS_AS( read_fault.incomplete(), exc::Error );
+
+        Outcome incomplete{ f.ctx.bool_val( false ), mem::ResourceLimit( "budget" ) };
+        SYMSALA_CHECK( !incomplete.is_success() );
+        SYMSALA_CHECK( incomplete.is_error() );
+        SYMSALA_CHECK( !incomplete.is_fault() );
+        SYMSALA_CHECK( incomplete.is_incomplete() );
+        static_assert( std::is_same_v< decltype( incomplete.incomplete() ),
+            const mem::Incomplete & > );
+        static_assert( std::is_same_v< decltype( incomplete.error().incomplete() ),
+            const mem::Incomplete & > );
+        const auto &read_incomplete = incomplete;
+        SYMSALA_CHECK_EQUAL( read_incomplete.incomplete().kind,
+            mem::IncompleteKind::ResourceLimit );
+        SYMSALA_CHECK_EQUAL( read_incomplete.error().reason(), "budget" );
+        SYMSALA_CHECK( read_incomplete.guard.is_false() );
+        static_assert( std::is_same_v< decltype( read_incomplete.incomplete() ),
+            const mem::Incomplete & > );
+        SYMSALA_CHECK_THROWS_AS( read_incomplete.fault(), exc::Error );
+    } );
+
+    subtest( "outcome_accessors_support_move_only_state_and_values", []
+    {
+        MemoryFixture f( 64 );
+        using Pointer = std::unique_ptr< u64 >;
+        using Outcome = mem::Outcome< Pointer, Pointer >;
+        Outcome outcome{ f.ctx.bool_val( true ), mem::Success< Pointer, Pointer >{
+            std::make_unique< u64 >( 7 ), std::make_unique< u64 >( 42 ) } };
+
+        auto moved = std::move( outcome );
+        auto state = std::move( moved.state() );
+        auto value = std::move( moved.value() );
+        SYMSALA_CHECK_EQUAL( *state, 7u );
+        SYMSALA_CHECK_EQUAL( *value, 42u );
+    } );
+
     for ( const auto bits : { 32u, 64u } )
     {
         const auto prefix = std::to_string( bits ) + '_';
@@ -15,7 +85,7 @@ SYMSALA_TEST( memory_access )
         {
             MemoryFixture f( bits );
             using Step = mem::Memory::Step< Unit >;
-    
+
             const auto incomplete = Step::incomplete( f.ctx.bool_val( true ), "not implemented" );
             const auto fault = Step::invalid_access( f.ctx.bool_val( true ), "invalid address" );
             const auto disabled = Step::incomplete( f.ctx.bool_val( false ), "disabled outcome" );
@@ -24,8 +94,42 @@ SYMSALA_TEST( memory_access )
             f.fault( fault, mem::FaultKind::InvalidAccess );
             SYMSALA_CHECK( disabled.first.guard.is_false() );
             SYMSALA_CHECK_EQUAL(
-                std::get< mem::Incomplete >( disabled.first.result ).reason,
+                disabled.first.incomplete().reason,
                 "disabled outcome" );
+        } );
+
+        subtest( prefix + "step_error_factories_preserve_category_and_reason", [ = ]
+        {
+            MemoryFixture f( bits );
+            using Step = mem::Memory::Step< Unit >;
+
+            for ( const auto &[factory, kind] : {
+                std::pair{ &Step::invalid_access, mem::FaultKind::InvalidAccess },
+                std::pair{ &Step::out_of_bounds, mem::FaultKind::OutOfBounds },
+                std::pair{ &Step::uninitialized, mem::FaultKind::Uninitialized },
+                std::pair{ &Step::invalid_free, mem::FaultKind::InvalidFree },
+                std::pair{ &Step::use_after_lifetime, mem::FaultKind::UseAfterLifetime },
+                std::pair{ &Step::permission_denied, mem::FaultKind::PermissionDenied },
+                std::pair{ &Step::misaligned, mem::FaultKind::Misaligned },
+                std::pair{ &Step::overlapping_copy, mem::FaultKind::OverlappingCopy } } )
+            {
+                const auto step = factory( f.ctx.bool_val( true ), "fault reason" );
+                f.fault( step, kind );
+                SYMSALA_CHECK_EQUAL( step.first.fault().reason, "fault reason" );
+            }
+
+            for ( const auto &[factory, kind] : {
+                std::pair{ &Step::incomplete, mem::IncompleteKind::Unsupported },
+                std::pair{ &Step::enumeration_limit, mem::IncompleteKind::EnumerationLimit },
+                std::pair{ &Step::solver_unknown, mem::IncompleteKind::SolverUnknown },
+                std::pair{ &Step::solver_timeout, mem::IncompleteKind::SolverTimeout },
+                std::pair{ &Step::solver_failure, mem::IncompleteKind::SolverFailure },
+                std::pair{ &Step::resource_limit, mem::IncompleteKind::ResourceLimit } } )
+            {
+                const auto step = factory( f.ctx.bool_val( true ), "incomplete reason" );
+                f.incomplete( step, kind );
+                SYMSALA_CHECK_EQUAL( step.first.incomplete().reason, "incomplete reason" );
+            }
         } );
 
         subtest( prefix + "little_endian_scalar_access_crosses_a_page", [ = ]
@@ -160,10 +264,10 @@ SYMSALA_TEST( memory_access )
 
             auto &enabled = MemoryFixture::success( step, 0 );
             auto &disabled = MemoryFixture::success( step, 1 );
-            const auto written = MemoryFixture::accept( enabled.state,
-                f.memory.load( std::move( enabled.state ), address, f.load_spec( 4 ) ) );
-            const auto unchanged = MemoryFixture::accept( disabled.state,
-                f.memory.load( std::move( disabled.state ), address, f.load_spec( 4 ) ) );
+            const auto written = MemoryFixture::accept( enabled.state(),
+                f.memory.load( std::move( enabled.state() ), address, f.load_spec( 4 ) ) );
+            const auto unchanged = MemoryFixture::accept( disabled.state(),
+                f.memory.load( std::move( disabled.state() ), address, f.load_spec( 4 ) ) );
 
             SYMSALA_CHECK_EQUAL( written.numeral_u64(), 7u );
             SYMSALA_CHECK_EQUAL( unchanged.numeral_u64(), 0u );
@@ -236,11 +340,11 @@ SYMSALA_TEST( memory_access )
             auto step = f.memory.store( f.memory.fork( f.state ), address, bit, store_spec );
             auto &enabled = MemoryFixture::success( step, 0 );
             auto &disabled = MemoryFixture::success( step, 1 );
-            const auto byte = MemoryFixture::accept( enabled.state,
-                f.memory.load( std::move( enabled.state ), address, f.load_spec( 1 ) ) );
+            const auto byte = MemoryFixture::accept( enabled.state(),
+                f.memory.load( std::move( enabled.state() ), address, f.load_spec( 1 ) ) );
 
             SYMSALA_CHECK_EXPR( f.solvers, byte, f.ctx.make( Expr::Op::ZExt, bit, 7 ) );
-            f.fault( f.memory.load( std::move( disabled.state ), address, f.load_spec( 1 ) ),
+            f.fault( f.memory.load( std::move( disabled.state() ), address, f.load_spec( 1 ) ),
                 mem::FaultKind::Uninitialized );
             f.fault( f.memory.load( std::move( f.state ), address, f.load_spec( 1 ) ),
                 mem::FaultKind::Uninitialized );
@@ -250,8 +354,8 @@ SYMSALA_TEST( memory_access )
             load_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
             load_spec.enable = enable;
             load_spec.fallback = f.ctx.bv_val( 0, 1 );
-            const auto value = MemoryFixture::accept( enabled.state,
-                f.memory.load( std::move( enabled.state ), address, load_spec ) );
+            const auto value = MemoryFixture::accept( enabled.state(),
+                f.memory.load( std::move( enabled.state() ), address, load_spec ) );
 
             SYMSALA_CHECK_EXPR( f.solvers, value,
                 f.ctx.make( Expr::Op::Ite, enable, bit, *load_spec.fallback ) );
@@ -328,17 +432,17 @@ SYMSALA_TEST( memory_access )
                 f.ctx.bv_val( 0x12345678, 32 ), spec );
             auto &enabled = MemoryFixture::success( step, 0 );
             auto &disabled = MemoryFixture::success( step, 1 );
-            const auto value = MemoryFixture::accept( enabled.state,
-                f.memory.load( std::move( enabled.state ), target, f.load_spec( 4 ) ) );
+            const auto value = MemoryFixture::accept( enabled.state(),
+                f.memory.load( std::move( enabled.state() ), target, f.load_spec( 4 ) ) );
 
             SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0x12345678u );
 
-            f.fault( f.memory.load( std::move( disabled.state ), target, f.load_spec( 4 ) ),
+            f.fault( f.memory.load( std::move( disabled.state() ), target, f.load_spec( 4 ) ),
                 mem::FaultKind::Uninitialized );
-            MemoryFixture::accept( enabled.state, f.memory.store( std::move( enabled.state ),
+            MemoryFixture::accept( enabled.state(), f.memory.store( std::move( enabled.state() ),
                 marker, f.ctx.bv_val( 0xcc, 8 ), f.store_spec( 1 ) ) );
-            const auto unchanged = MemoryFixture::accept( disabled.state,
-                f.memory.load( std::move( disabled.state ), marker, f.load_spec( 1 ) ) );
+            const auto unchanged = MemoryFixture::accept( disabled.state(),
+                f.memory.load( std::move( disabled.state() ), marker, f.load_spec( 1 ) ) );
 
             SYMSALA_CHECK_EQUAL( unchanged.numeral_u64(), 0x5au );
             SYMSALA_CHECK_EQUAL( f.load( marker, 1 ).numeral_u64(), 0x5au );
@@ -374,17 +478,16 @@ SYMSALA_TEST( memory_access )
                 SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
                     f.ctx.make( Expr::Op::Not, spec.enable ) );
 
-                const auto *fault = std::get_if< mem::Fault >( &step[ 0 ].result );
+                SYMSALA_CHECK( !step[ 0 ].is_success() );
 
-                SYMSALA_CHECK( fault );
-                SYMSALA_CHECK_EQUAL( fault->kind, kind );
+                SYMSALA_CHECK_EQUAL( step[ 0 ].fault().kind, kind );
 
                 auto &disabled = MemoryFixture::success( step, 1 );
 
-                SYMSALA_CHECK_EXPR( f.solvers, disabled.value, *spec.fallback );
+                SYMSALA_CHECK_EXPR( f.solvers, disabled.value(), *spec.fallback );
 
-                const auto value = MemoryFixture::accept( disabled.state,
-                    f.memory.load( std::move( disabled.state ), address, f.load_spec( 4 ) ) );
+                const auto value = MemoryFixture::accept( disabled.state(),
+                    f.memory.load( std::move( disabled.state() ), address, f.load_spec( 4 ) ) );
 
                 SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0u );
             };
@@ -429,14 +532,13 @@ SYMSALA_TEST( memory_access )
                 SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
                     f.ctx.make( Expr::Op::Not, spec.enable ) );
 
-                const auto *fault = std::get_if< mem::Fault >( &step[ 0 ].result );
+                SYMSALA_CHECK( !step[ 0 ].is_success() );
 
-                SYMSALA_CHECK( fault );
-                SYMSALA_CHECK_EQUAL( fault->kind, kind );
+                SYMSALA_CHECK_EQUAL( step[ 0 ].fault().kind, kind );
 
                 auto &disabled = MemoryFixture::success( step, 1 );
-                const auto value = MemoryFixture::accept( disabled.state,
-                    f.memory.load( std::move( disabled.state ), address, f.load_spec( 8 ) ) );
+                const auto value = MemoryFixture::accept( disabled.state(),
+                    f.memory.load( std::move( disabled.state() ), address, f.load_spec( 8 ) ) );
 
                 SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0u );
             };
@@ -474,14 +576,14 @@ SYMSALA_TEST( memory_access )
                 SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
                     f.ctx.make( Expr::Op::Not, load_spec.enable ) );
 
-                const auto *error = std::get_if< mem::Incomplete >( &step[ 0 ].result );
+                SYMSALA_CHECK( !step[ 0 ].is_success() );
 
-                SYMSALA_CHECK( error );
-                SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::Unsupported );
+                SYMSALA_CHECK_EQUAL( step[ 0 ].incomplete().kind,
+                    mem::IncompleteKind::Unsupported );
 
                 auto &disabled = MemoryFixture::success( step, 1 );
-                const auto value = MemoryFixture::accept( disabled.state,
-                    f.memory.load( std::move( disabled.state ), address, f.load_spec( 4 ) ) );
+                const auto value = MemoryFixture::accept( disabled.state(),
+                    f.memory.load( std::move( disabled.state() ), address, f.load_spec( 4 ) ) );
 
                 SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0u );
             };
@@ -499,7 +601,7 @@ SYMSALA_TEST( memory_access )
                 check( stored );
 
                 SYMSALA_CHECK_EXPR( f.solvers,
-                    MemoryFixture::success( loaded, 1 ).value, *load_spec.fallback );
+                    MemoryFixture::success( loaded, 1 ).value(), *load_spec.fallback );
             }
             auto wrong_value = f.memory.store( f.memory.fork( f.state ), address,
                 f.ctx.bv_val( 7, 8 ), store_spec );
@@ -630,11 +732,11 @@ SYMSALA_TEST( memory_access )
                 mem::InitialContents::Uninitialized );
             const auto result = f.memory.allocate( std::move( f.state ),
                 mem::AllocRequest{ .size = f.pointer( 1 ) } );
-            const auto *error = std::get_if< mem::Incomplete >( &result.first.result );
+            SYMSALA_CHECK( !result.first.is_success() );
 
-            SYMSALA_CHECK( error );
             SYMSALA_CHECK( result.first.guard.is_true() );
-            SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::ResourceLimit );
+            SYMSALA_CHECK_EQUAL( result.first.incomplete().kind,
+                mem::IncompleteKind::ResourceLimit );
         } );
     }
 }

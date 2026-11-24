@@ -11,6 +11,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     State &&state, const Expr &pointer, const LoadSpec &spec )
 {
     using Step = Memory::Step< Expr >;
+
     check_expr( ctx, pointer );
     check_expr( ctx, spec.enable );
 
@@ -34,15 +35,11 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     const auto &data = memory_data( state );
     const auto checked = check_access( data, layout, pointer, spec.access, AccessKind::Read );
 
-    if ( const auto *fault = std::get_if< Fault >( &checked ) )
+    if ( !checked.has_value() )
         return disabled_or_failure< Expr >( std::move( state ), enable,
-            *fault, spec.fallback );
+            checked.error(), spec.fallback );
 
-    if ( const auto *incomplete = std::get_if< mem::Incomplete >( &checked ) )
-        return disabled_or_failure< Expr >( std::move( state ), enable,
-            *incomplete, spec.fallback );
-
-    const auto address = std::get< u64 >( checked );
+    const auto address = checked.value();
 
     Expr value;
     for ( u64 i = spec.access.byte_extent; i > 0; --i )
@@ -50,7 +47,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
         const auto &cell = data.storage.read( address + i - 1 );
         if ( std::holds_alternative< std::monostate >( cell ) )
         {
-            auto error = mem::Uninitialized( "read of an uninitialized byte" );
+            auto error = Uninitialized( "read of an uninitialized byte" );
             return disabled_or_failure< Expr >( std::move( state ),
                 enable, error, spec.fallback );
         }

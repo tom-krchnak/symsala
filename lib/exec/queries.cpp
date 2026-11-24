@@ -10,7 +10,7 @@ namespace sala::sym::exec
 
 mem::Incomplete to_incomplete( const QueryFailure &failure )
 {
-    using Reason = mem::IncompleteReason;
+    using Reason = mem::IncompleteKind;
 
     switch ( failure.kind )
     {
@@ -52,7 +52,8 @@ Queries::Queries( smt::SolverFactory &solvers )
 void Queries::check_expr( const Expr &expr ) const
 {
     ASSERT( expr.valid(), "invalid query expression" );
-    ASSERT( &expr.ctx() == &expr_ctx(), "query expression belongs to a different context" );
+    ASSERT( &expr.ctx() == &expr_ctx(),
+        "query expression belongs to a different context" );
 }
 
 void Queries::reset( view< Expr > assumptions )
@@ -77,7 +78,8 @@ QueryFailure Queries::unknown() const
     return { kind, std::move( reason ) };
 }
 
-QueryResult< bool > Queries::may_be_true( const Expr &condition, view< Expr > assumptions )
+QueryResult< bool > Queries::may_be_true(
+    const Expr &condition, view< Expr > assumptions )
 {
     check_expr( condition );
     ASSERT( condition.is_bool(), "query condition must be boolean" );
@@ -114,7 +116,8 @@ QueryResult< bool > Queries::must_be_true(
     } );
 }
 
-QueryResult< Expr > Queries::get_value( const Expr &value, view< Expr > assumptions )
+QueryResult< Expr > Queries::get_value(
+    const Expr &value, view< Expr > assumptions )
 {
     check_expr( value );
 

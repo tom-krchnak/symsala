@@ -91,15 +91,14 @@ SYMSALA_TEST( allocator )
             {
                 const auto result = f.ledger.allocate( f.layout,
                     mem::AllocRequest{ .alignment = alignment }, 4 );
-                const auto *error = std::get_if< mem::Incomplete >( &result );
-                SYMSALA_CHECK( error );
-                SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::Unsupported );
+                SYMSALA_CHECK( !result.has_value() );
+                SYMSALA_CHECK_EQUAL( result.error().incomplete().kind, mem::IncompleteKind::Unsupported );
             }
 
             const auto result = f.ledger.allocate( f.layout,
                 mem::AllocRequest{ .duration = mem::StorageDuration::Stack }, 4 );
 
-            SYMSALA_CHECK( std::holds_alternative< mem::Incomplete >( result ) );
+            SYMSALA_CHECK( !result.has_value() );
             SYMSALA_CHECK_EQUAL( f.ledger.size(), 0u );
 
             const auto allocation = f.allocate( 4 );
@@ -117,10 +116,9 @@ SYMSALA_TEST( allocator )
             SYMSALA_CHECK( !f.ledger.check_access( f.layout.max(), 1, mem::AccessKind::Write ) );
 
             const auto result = f.ledger.allocate( f.layout, mem::AllocRequest{}, 1 );
-            const auto *error = std::get_if< mem::Incomplete >( &result );
 
-            SYMSALA_CHECK( error );
-            SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::ResourceLimit );
+            SYMSALA_CHECK( !result.has_value() );
+            SYMSALA_CHECK_EQUAL( result.error().incomplete().kind, mem::IncompleteKind::ResourceLimit );
             SYMSALA_CHECK_EQUAL( f.ledger.size(), 1u );
         } );
 
@@ -131,7 +129,7 @@ SYMSALA_TEST( allocator )
             const auto result = f.ledger.allocate(
                 f.layout, mem::AllocRequest{ .alignment = 16 }, 1 );
 
-            SYMSALA_CHECK( std::holds_alternative< mem::Incomplete >( result ) );
+            SYMSALA_CHECK( !result.has_value() );
 
             const auto allocation = f.allocate( 1 );
 
@@ -206,7 +204,7 @@ SYMSALA_TEST( allocator )
 
             const auto result = child.allocate( f.layout, mem::AllocRequest{}, 4 );
 
-            SYMSALA_CHECK( std::holds_alternative< mem::Allocator::Allocation >( result ) );
+            SYMSALA_CHECK( result.has_value() );
             SYMSALA_CHECK_EQUAL( child.size(), 3u );
             SYMSALA_CHECK_EQUAL( f.ledger.size(), 2u );
         } );
@@ -267,10 +265,9 @@ SYMSALA_TEST( allocator )
             f.allocate( f.layout.max() - 31 );
 
             const auto rejected = f.ledger.allocate( f.layout, mem::AllocRequest{ .alignment = 16 }, 17 );
-            const auto *error = std::get_if< mem::Incomplete >( &rejected );
 
-            SYMSALA_CHECK( error );
-            SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::ResourceLimit );
+            SYMSALA_CHECK( !rejected.has_value() );
+            SYMSALA_CHECK_EQUAL( rejected.error().incomplete().kind, mem::IncompleteKind::ResourceLimit );
             SYMSALA_CHECK_EQUAL( f.ledger.size(), 1u );
 
             const auto last = f.allocate( 16, mem::StorageDuration::Heap, {}, 16 );
@@ -283,7 +280,7 @@ SYMSALA_TEST( allocator )
             f.fault( f.layout.max(), 2, mem::AccessKind::Read, mem::FaultKind::OutOfBounds );
             const auto exhausted = f.ledger.allocate( f.layout, mem::AllocRequest{}, 1 );
 
-            SYMSALA_CHECK( std::holds_alternative< mem::Incomplete >( exhausted ) );
+            SYMSALA_CHECK( !exhausted.has_value() );
         } );
 
         subtest( prefix + "zero_size_at_last_address_does_not_wrap", [ = ]
@@ -303,10 +300,9 @@ SYMSALA_TEST( allocator )
             for ( const auto size : { u64( 0 ), u64( 1 ) } )
             {
                 const auto result = f.ledger.allocate( f.layout, mem::AllocRequest{}, size );
-                const auto *error = std::get_if< mem::Incomplete >( &result );
 
-                SYMSALA_CHECK( error );
-                SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::ResourceLimit );
+                SYMSALA_CHECK( !result.has_value() );
+                SYMSALA_CHECK_EQUAL( result.error().incomplete().kind, mem::IncompleteKind::ResourceLimit );
                 SYMSALA_CHECK_EQUAL( f.ledger.size(), 2u );
             }
         } );
@@ -316,10 +312,9 @@ SYMSALA_TEST( allocator )
             AllocatorFixture f( bits );
             const auto first = f.allocate( 1 );
             const auto result = f.ledger.allocate( f.layout, mem::AllocRequest{}, f.layout.max() );
-            const auto *error = std::get_if< mem::Incomplete >( &result );
 
-            SYMSALA_CHECK( error );
-            SYMSALA_CHECK_EQUAL( error->kind, mem::IncompleteReason::ResourceLimit );
+            SYMSALA_CHECK( !result.has_value() );
+            SYMSALA_CHECK_EQUAL( result.error().incomplete().kind, mem::IncompleteKind::ResourceLimit );
             SYMSALA_CHECK_EQUAL( f.ledger.size(), 1u );
             SYMSALA_CHECK( f.ledger.find( first.base )->live );
 
@@ -433,11 +428,10 @@ SYMSALA_TEST( allocator )
             SYMSALA_CHECK( child.find( stack.base )->live );
 
             const auto result = child.allocate( f.layout, mem::AllocRequest{}, 1 );
-            const auto *allocation = std::get_if< mem::Allocator::Allocation >( &result );
 
-            SYMSALA_CHECK( allocation );
-            SYMSALA_CHECK_EQUAL( allocation->id, 3u );
-            SYMSALA_CHECK_EQUAL( allocation->base, stack.base + stack.size );
+            SYMSALA_CHECK( result.has_value() );
+            SYMSALA_CHECK_EQUAL( result.value().id, 3u );
+            SYMSALA_CHECK_EQUAL( result.value().base, stack.base + stack.size );
             SYMSALA_CHECK_EQUAL( f.ledger.size(), 2u );
         } );
 
@@ -500,12 +494,10 @@ SYMSALA_TEST( allocator )
                 .contents = mem::InitialContents::Zero };
 
             auto allocated = memory.allocate( std::move( state ), request );
-            using SuccessAlloc = mem::Success< mem::State, mem::Allocation >;
-            auto *success = std::get_if< SuccessAlloc >( &allocated.first.result );
 
-            SYMSALA_CHECK( success );
-            const auto pointer = success->value.base;
-            state = std::move( success->state );
+            SYMSALA_CHECK( allocated.first.is_success() );
+            const auto pointer = allocated.first.value().base;
+            state = std::move( allocated.first.state() );
 
             auto child = memory.fork( state );
             mem::memory_data( child ).allocator.retire_scope( 3 );
@@ -513,15 +505,14 @@ SYMSALA_TEST( allocator )
                 .value_bits = 32, .byte_extent = 4 },
                 .enable = ctx.bool_val( true ) };
             const auto retired = memory.load( std::move( child ), pointer, spec );
-            const auto *fault = std::get_if< mem::Fault >( &retired.first.result );
 
-            SYMSALA_CHECK( fault );
-            SYMSALA_CHECK_EQUAL( fault->kind, mem::FaultKind::UseAfterLifetime );
+            SYMSALA_CHECK( !retired.first.is_success() );
+            SYMSALA_CHECK_EQUAL( retired.first.fault().kind,
+                mem::FaultKind::UseAfterLifetime );
 
             const auto live = memory.load( std::move( state ), pointer, spec );
 
-            using SuccessLoad = mem::Success< mem::State, Expr >;
-            SYMSALA_CHECK( ( std::holds_alternative< SuccessLoad >( live.first.result ) ) );
+            SYMSALA_CHECK( live.first.is_success() );
         } );
     }
 }

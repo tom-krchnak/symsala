@@ -69,10 +69,10 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
     }
 
     const auto allocated = data.allocator.allocate( layout, AllocRequest{}, *size );
-    if ( const auto *error = std::get_if< mem::Incomplete >( &allocated ) )
-        return Step::failure( guard, *error );
+    if ( !allocated.has_value() )
+        return Step::failure( guard, allocated.error() );
 
-    const auto &allocation = std::get< Allocator::Allocation >( allocated );
+    const auto &allocation = allocated.value();
     data.storage.copy( allocation.base, *address, std::min( old_size, *size ) );
     if ( *address != 0 )
     {

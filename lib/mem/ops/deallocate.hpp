@@ -11,7 +11,6 @@ inline Memory::Step< Unit > deallocate( Expr::Context &ctx, TargetLayout layout,
     State &&state, const Expr &pointer )
 {
     using Step = Memory::Step< Unit >;
-
     check_expr( ctx, pointer );
     auto guard = ctx.bool_val( true );
     if ( !pointer.is_bv() )

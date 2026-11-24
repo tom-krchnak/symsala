@@ -86,10 +86,41 @@ Sort Context::array_sort( Sort index, Sort element )
     ASSERT( &element.ctx() == this );
 
     ASSERT( index.kind() == Kind::BV );
-    ASSERT( element.kind() == Kind::Bool && element.kind() == Kind::BV );
+    ASSERT( element.kind() == Kind::Bool || element.kind() == Kind::BV );
 
-    return Sort( this, Kind::Array, element.width(),
+    const auto width = element.kind() == Kind::BV ? element.width() : 0;
+    return Sort( this, Kind::Array, width,
         0, index.width(), element.kind() );
+}
+
+Expr Context::const_array( Sort index, const Expr &value )
+{
+    ASSERT( &index.ctx() == this && index.kind() == Kind::BV );
+    ASSERT( value.valid() && &value.ctx() == this );
+    ASSERT( value.is_bool() || value.is_bv() );
+
+    return Expr( this, backend().const_array( index, value._handle ) );
+}
+
+Expr Context::array_select( const Expr &array, const Expr &index )
+{
+    ASSERT( array.valid() && &array.ctx() == this && array.is_array() );
+    ASSERT( index.valid() && &index.ctx() == this && index.is_bv() );
+    ASSERT( index.width() == array.sort().index_width() );
+
+    return make( Op::Select, array, index );
+}
+
+Expr Context::array_store( const Expr &array, const Expr &index, const Expr &value )
+{
+    ASSERT( array.valid() && &array.ctx() == this && array.is_array() );
+    ASSERT( index.valid() && &index.ctx() == this && index.is_bv() );
+    ASSERT( index.width() == array.sort().index_width() );
+    ASSERT( value.valid() && &value.ctx() == this );
+    ASSERT( value.sort().kind() == array.sort().elem_kind() );
+    ASSERT( !value.is_bv() || value.width() == array.sort().elem_width() );
+
+    return make( Op::Store, array, index, value );
 }
 
 } // namespace sala::sym::expr

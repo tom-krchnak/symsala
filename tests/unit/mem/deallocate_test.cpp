@@ -120,7 +120,15 @@ SYMSALA_TEST( deallocate )
             const auto address = f.allocate( 4 );
             const auto symbolic = f.ctx.fresh( "free_address", f.ctx.bv_sort( bits ) );
 
-            f.incomplete( f.memory.deallocate( std::move( f.state ), symbolic ) );
+            auto freed = f.memory.deallocate( f.memory.fork( f.state ), symbolic );
+            SYMSALA_CHECK_EQUAL( freed.size(), 2u );
+            SYMSALA_CHECK( freed[ 0 ].is_success() );
+
+            const auto valid = ( symbolic == f.memory.null_ptr() ) || ( symbolic == address );
+            SYMSALA_CHECK_EXPR( f.solvers, freed[ 0 ].guard, valid );
+            SYMSALA_CHECK_EQUAL( freed[ 1 ].fault().kind, mem::FaultKind::InvalidFree );
+            SYMSALA_CHECK_EXPR( f.solvers, freed[ 1 ].guard, !valid );
+
             f.incomplete( f.memory.deallocate( std::move( f.state ), f.ctx.bool_val( false ) ) );
             f.incomplete( f.memory.deallocate( std::move( f.state ), f.ctx.bv_val( 0, bits == 32 ? 64 : 32 ) ) );
 
@@ -318,7 +326,7 @@ SYMSALA_TEST( deallocate )
                 mem::FaultKind::UseAfterLifetime );
         } );
 
-        subtest( prefix + "conditional_pointer_must_resolve_before_free", [ = ]
+        subtest( prefix + "conditional_free_preserves_both_lifetime_possibilities", [ = ]
         {
             MemoryFixture f( bits );
             const auto address = f.allocate( 4 );
@@ -326,11 +334,24 @@ SYMSALA_TEST( deallocate )
             const auto ambiguous = ite( condition, address, f.memory.null_ptr() );
             const auto same_base = ite( condition, address, address );
 
-            f.incomplete( f.memory.deallocate( std::move( f.state ), ambiguous ) );
-            SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
-            f.deallocate( same_base );
+            auto freed = f.memory.deallocate( f.memory.fork( f.state ), ambiguous );
+            SYMSALA_CHECK( freed[ 0 ].is_success() );
+            SYMSALA_CHECK_EXPR( f.solvers, freed[ 0 ].guard, f.ctx.bool_val( true ) );
 
-            f.fault( f.memory.deallocate( std::move( f.state ), address ), mem::FaultKind::InvalidFree );
+            auto loaded = f.memory.load( f.memory.fork(
+                freed[ 0 ].state() ), address, f.load_spec( 4 ) );
+
+            SYMSALA_CHECK_EQUAL( loaded.size(), 2u );
+            SYMSALA_CHECK( loaded[ 0 ].is_success() );
+            SYMSALA_CHECK_EXPR( f.solvers, loaded[ 0 ].guard, !condition );
+            SYMSALA_CHECK_EQUAL( loaded[ 1 ].fault().kind,
+                mem::FaultKind::UseAfterLifetime );
+            SYMSALA_CHECK_EXPR( f.solvers, loaded[ 1 ].guard, condition );
+            SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
+
+            f.deallocate( same_base );
+            f.fault( f.memory.deallocate( std::move( f.state ),
+                address ), mem::FaultKind::InvalidFree );
         } );
 
         subtest( prefix + "free_does_not_truncate_wrong_width_addresses", [ = ]
@@ -572,8 +593,13 @@ SYMSALA_TEST( deallocate )
             f.set_local( 0, pointer );
             f.add( Opcode::FREE, { { 0, Descriptor::LOCAL } } );
 
-            SYMSALA_CHECK_THROWS_AS( f.evaluator->step( *f.state ), exc::Error );
-            SYMSALA_CHECK_EQUAL( f.memory->load( *f.state, target, 4 ).numeral_u64(), 73u );
+            const auto result = f.evaluator->step( *f.state );
+            SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+
+            const auto access = mem::memory_data( f.state->mem ).allocator
+                .symbolic().check_access( target, 4, mem::AccessKind::Read );
+
+            SYMSALA_CHECK_EXPR( f.solvers, access.valid, !condition );
             SYMSALA_CHECK_EXPR( f.solvers, f.memory->load( *f.state, f.local( 0 ), bits / 8 ), pointer );
             SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
         } );

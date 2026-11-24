@@ -20,10 +20,27 @@ inline Memory::Step< Unit > deallocate( Expr::Context &ctx, TargetLayout layout,
         return Step::incomplete( guard, "invalid free pointer width" );
 
     const auto address = concrete( pointer );
-    if ( !address )
-        return Step::incomplete( guard, "symbolic free address" );
-
     auto &data = memory_data( state );
+    if ( !address || data.allocator.is_symbolic() )
+    {
+        data.allocator.promote( ctx, layout );
+        const auto valid = data.allocator.symbolic().deallocate( pointer );
+        if ( valid.is_false() )
+        {
+            return Step::invalid_free( guard,
+                "free requires a live heap allocation base" );
+        }
+
+        auto step = Step::success( valid, std::move( state ), Unit{} );
+        if ( !valid.is_true() )
+        {
+            step.add( Step::invalid_free( ( !valid ).simplify(),
+                "free requires a live heap allocation base" ) );
+        }
+
+        return step;
+    }
+
     if ( const auto fault = data.allocator.deallocate( *address ) )
         return Step::failure( guard, *fault );
 

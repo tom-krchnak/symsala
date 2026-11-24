@@ -59,6 +59,20 @@ struct SparsePageStorage
         }
     }
 
+    template< typename Function >
+    void for_each_populated( Function &&function ) const
+    {
+        for ( const auto &[ number, page ] : _pages )
+        {
+            for ( u64 i = 0; i < page_size; ++i )
+            {
+                const auto &byte = ( *page )[ i ];
+                if ( !byte.is_empty() )
+                    function( number * page_size + i, byte );
+            }
+        }
+    }
+
 private:
 
     using Page = std::array< Byte, page_size >;

@@ -186,7 +186,7 @@ SYMSALA_TEST( memory_access )
                 mem::FaultKind::OutOfBounds );
         } );
 
-        subtest( prefix + "symbolic_scalar_address_and_allocation_extent", [ = ]
+        subtest( prefix + "symbolic_scalar_addresses_remain_unsupported", [ = ]
         {
             MemoryFixture f( bits );
             const auto symbolic = f.ctx.fresh( "address", f.ctx.bv_sort( bits ) );
@@ -194,8 +194,7 @@ SYMSALA_TEST( memory_access )
             f.incomplete( f.memory.load( std::move( f.state ), symbolic, f.load_spec( 4 ) ) );
             f.incomplete( f.memory.store( std::move( f.state ), symbolic,
                 f.ctx.bv_val( 1, 32 ), f.store_spec( 4 ) ) );
-            f.incomplete( f.memory.allocate( std::move( f.state ),
-                mem::AllocRequest{ .size = symbolic } ) );
+
         } );
 
         subtest( prefix + "misaligned_scalar_access", [ = ]

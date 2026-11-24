@@ -34,11 +34,15 @@ inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
     {
         for ( u64 i = 0; i < *size; ++i )
         {
-            auto &byte = data.storage.write( base + i );
             if ( request.contents == InitialContents::Zero )
-                byte = u8( 0 );
+            {
+                data.storage.write( base + i, u8( 0 ) );
+            }
             else
-                byte = ctx.fresh( "memory_byte", ctx.bv_sort( 8 ) );
+            {
+                auto byte = ctx.fresh( "memory_byte", ctx.bv_sort( 8 ) );
+                data.storage.write( base + i, std::move( byte ) );
+            }
         }
     }
 

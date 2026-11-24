@@ -42,23 +42,23 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     const auto address = checked.value();
 
     Expr value;
+    auto initialized = ctx.bool_val( true );
+
     for ( u64 i = spec.access.byte_extent; i > 0; --i )
     {
-        const auto &cell = data.storage.read( address + i - 1 );
-        if ( cell.is_empty() )
+        auto cell = data.storage.read( address + i - 1 );
+        initialized = ctx.make( Expr::Op::And, initialized, cell.initialized ).simplify();
+
+        if ( initialized.is_false() )
         {
             auto error = Uninitialized( "read of an uninitialized byte" );
             return disabled_or_failure< Expr >( std::move( state ),
                 enable, error, spec.fallback );
         }
 
-        Expr byte = cell.is_concrete()
-            ? ctx.bv_val( cell.concrete(), 8 )
-            : cell.symbolic();
-
         value = value.valid()
-            ? ctx.make( Expr::Op::Concat, value, byte )
-            : std::move( byte );
+            ? ctx.make( Expr::Op::Concat, value, cell.value )
+            : std::move( cell.value );
     }
 
     if ( spec.access.sub_byte == SubBytePolicy::LowBit )
@@ -66,6 +66,18 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
 
     if ( !enable.is_true() )
         value = ctx.make( Expr::Op::Ite, enable, value, *spec.fallback );
+
+    if ( !initialized.is_true() )
+    {
+        const auto failure = ctx.make( Expr::Op::And, enable,
+            ctx.make( Expr::Op::Not, initialized ) ).simplify();
+
+        auto step = Step::uninitialized( failure, "read of an uninitialized byte" );
+        step.add_success( ctx.make( Expr::Op::Not, failure ).simplify(),
+            std::move( state ), value.simplify() );
+
+        return step;
+    }
 
     return Step::success( guard, std::move( state ), value.simplify() );
 }

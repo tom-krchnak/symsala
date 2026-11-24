@@ -31,9 +31,9 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
     for ( u64 i = 0; i < range.bytes; ++i )
     {
         if ( native )
-            data.storage.write( range.address + i ) = static_cast< u8 >( *native );
+            data.storage.write( range.address + i, static_cast< u8 >( *native ) );
         else
-            data.storage.write( range.address + i ) = byte;
+            data.storage.write( range.address + i, byte );
     }
 
     return Step::success( guard, std::move( state ), Unit{} );

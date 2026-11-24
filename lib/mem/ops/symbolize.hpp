@@ -22,7 +22,7 @@ inline Memory::Step< Unit > symbolize( Expr::Context &ctx, TargetLayout layout,
     for ( u64 i = 0; i < range.bytes; ++i )
     {
         auto fresh = ctx.fresh( "memory_byte", ctx.bv_sort( 8 ) );
-        data.storage.write( range.address + i ) = fresh;
+        data.storage.write( range.address + i, std::move( fresh ) );
     }
 
     return Step::success( guard, std::move( state ), Unit{} );

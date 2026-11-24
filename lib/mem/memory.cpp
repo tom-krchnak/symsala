@@ -12,7 +12,7 @@ Memory::Memory( Expr::Context &context, TargetLayout layout )
 
 State Memory::initial() const
 {
-    return State( make_ptr< mem::Data >() );
+    return State( make_ptr< mem::Data >( _context, _layout ) );
 }
 
 Memory::Step< Allocation > Memory::allocate(

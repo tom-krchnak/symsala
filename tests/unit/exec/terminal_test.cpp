@@ -128,7 +128,7 @@ SYMSALA_TEST( terminal_results )
 
             const auto destination = *f.state().frame().locals[ 0 ].numeral_u64();
             const auto &storage = mem::memory_data( f.state().mem ).storage;
-            SYMSALA_CHECK( storage.read( destination ).is_empty() );
+            SYMSALA_CHECK( storage.read( destination ).initialized.is_false() );
             SYMSALA_CHECK( f.state().path_cond.constraints().empty() );
         } );
 

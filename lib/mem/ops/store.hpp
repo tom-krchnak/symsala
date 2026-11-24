@@ -50,9 +50,9 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
         auto byte = ctx.make( Expr::Op::Extract, stored, i * 8 + 7, i * 8 ).simplify();
         const auto native = byte.numeral_u64();
         if ( native )
-            data.storage.write( address + i ) = static_cast< u8 >( *native );
+            data.storage.write( address + i, static_cast< u8 >( *native ) );
         else
-            data.storage.write( address + i ) = std::move( byte );
+            data.storage.write( address + i, std::move( byte ) );
     }
 
     auto step = Step::success( enable, std::move( state ), Unit{} );

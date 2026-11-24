@@ -1,7 +1,7 @@
 #pragma once
 
 #include "mem/allocator.hpp"
-#include "mem/storage/pages.hpp"
+#include "mem/storage/bytes.hpp"
 
 
 namespace sala::sym::mem
@@ -9,7 +9,11 @@ namespace sala::sym::mem
 
 struct Data
 {
-    SparsePageStorage storage;
+    Data( Expr::Context &ctx, TargetLayout layout )
+        : storage( ctx, layout )
+    {}
+
+    ByteStorage storage;
     Allocator allocator;
 };
 

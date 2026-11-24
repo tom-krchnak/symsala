@@ -47,6 +47,8 @@ inline Memory::Step< Unit > copy( Expr::Context &ctx, TargetLayout layout,
 
     auto &data = memory_data( state );
     const auto &alloc = data.allocator;
+    if ( alloc.is_symbolic() )
+        return Step::incomplete( guard, "copy with symbolic allocations" );
 
     if ( const auto fault = alloc.check_access( *dest, *bytes, AccessKind::Write ) )
         return Step::failure( guard, *fault );

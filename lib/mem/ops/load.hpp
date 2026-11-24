@@ -39,7 +39,16 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
         return disabled_or_failure< Expr >( std::move( state ), enable,
             checked.error(), spec.fallback );
 
-    const auto address = checked.value();
+    const auto &access = checked.value();
+    const auto address = access.address;
+    if ( access.allocation.valid.is_false() )
+    {
+        const auto disabled_value = spec.fallback.value_or(
+            ctx.bv_zero( spec.access.value_bits ) );
+
+        return guard_access( Step::success( guard, std::move( state ),
+            disabled_value ), access.allocation, enable );
+    }
 
     Expr value;
     auto initialized = ctx.bool_val( true );
@@ -52,8 +61,8 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
         if ( initialized.is_false() )
         {
             auto error = Uninitialized( "read of an uninitialized byte" );
-            return disabled_or_failure< Expr >( std::move( state ),
-                enable, error, spec.fallback );
+            return guard_access( disabled_or_failure< Expr >( std::move( state ),
+                enable, error, spec.fallback ), access.allocation, enable );
         }
 
         value = value.valid()
@@ -75,10 +84,11 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
         step.add_success( ( !failure ).simplify(),
             std::move( state ), value.simplify() );
 
-        return step;
+        return guard_access( std::move( step ), access.allocation, enable );
     }
 
-    return Step::success( guard, std::move( state ), value.simplify() );
+    return guard_access( Step::success( guard, std::move( state ),
+        value.simplify() ), access.allocation, enable );
 }
 
 } // namespace sala::sym::mem::ops

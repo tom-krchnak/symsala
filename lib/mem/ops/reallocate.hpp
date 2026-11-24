@@ -31,6 +31,9 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
         return Step::incomplete( guard, "symbolic realloc address" );
 
     auto &data = memory_data( state );
+    if ( data.allocator.is_symbolic() )
+        return Step::incomplete( guard, "reallocation with symbolic allocations" );
+
     u64 old_size = 0;
     if ( *address != 0 )
     {

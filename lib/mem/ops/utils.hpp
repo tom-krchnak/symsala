@@ -41,7 +41,50 @@ inline Memory::Step< T > disabled_or_failure( State &&state,
     return step;
 }
 
-using Access = util::expected< u64, mem::Error >;
+struct ScalarAccess
+{
+    u64 address;
+    AllocationAccess allocation;
+};
+
+using Access = util::expected< ScalarAccess, mem::Error >;
+
+template< typename T >
+inline Memory::Step< T > guard_access( Memory::Step< T > step,
+    const AllocationAccess &access, const Expr &enable )
+{
+    if ( access.valid.is_true() )
+        return step;
+
+    using Step = Memory::Step< T >;
+    using Outcome = Step::Outcome;
+
+    const auto permitted = !enable || access.valid;
+    opt< Step > result;
+
+    auto add = [ & ]( Outcome outcome )
+    {
+        outcome.guard = outcome.guard.simplify();
+        if ( outcome.guard.is_false() )
+            return;
+        if ( result )
+            result->add( std::move( outcome ) );
+        else
+            result.emplace( std::move( outcome ) );
+    };
+
+    for ( u64 i = 0; i < step.size(); ++i )
+    {
+        step[ i ].guard = step[ i ].guard && permitted;
+        add( std::move( step[ i ] ) );
+    }
+
+    for ( const auto &fault : access.faults )
+        add( Outcome{ enable && fault.guard, fault.error } );
+
+    ASSERT( result.has_value(), "allocation guards must cover the access" );
+    return std::move( *result );
+}
 
 inline Access check_access( const Data &data, TargetLayout layout,
     const Expr &pointer, const AccessSpec &spec, AccessKind kind )
@@ -97,10 +140,14 @@ inline Access check_access( const Data &data, TargetLayout layout,
     if ( *address % spec.alignment )
         return util::unexpected{ Misaligned( "misaligned memory access" ) };
 
+    if ( data.allocator.is_symbolic() )
+        return ScalarAccess{ *address,
+            data.allocator.symbolic().check_access( pointer, spec.byte_extent, kind ) };
+
     if ( const auto fault = data.allocator.check_access( *address, spec.byte_extent, kind ) )
         return util::unexpected{ *fault };
 
-    return *address;
+    return ScalarAccess{ *address, { pointer.ctx().bool_val( true ), {} } };
 }
 
 struct WriteRange
@@ -141,6 +188,9 @@ inline RangeAccess check_write_range( Expr::Context &ctx, TargetLayout layout,
     const auto address = concrete( dst );
     if ( !address )
         return util::unexpected{ Unsupported( "symbolic range address" ) };
+
+    if ( data.allocator.is_symbolic() )
+        return util::unexpected{ Unsupported( "range access with symbolic allocations" ) };
 
     if ( const auto fault = data.allocator.check_access(
             *address, *bytes, AccessKind::Write ) )

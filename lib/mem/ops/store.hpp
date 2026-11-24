@@ -35,7 +35,13 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
     if ( !checked.has_value() )
         return disabled_or_failure< Unit >( std::move( state ), enable, checked.error(), Unit{} );
 
-    const auto address = checked.value();
+    const auto &access = checked.value();
+    const auto address = access.address;
+    if ( access.allocation.valid.is_false() )
+    {
+        return guard_access( Step::success( ctx.bool_val( true ),
+            std::move( state ), Unit{} ), access.allocation, enable );
+    }
 
     State disabled;
     if ( !enable.is_true() )
@@ -62,7 +68,7 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
             std::move( disabled ), Unit{} );
     }
 
-    return step;
+    return guard_access( std::move( step ), access.allocation, enable );
 }
 
 } // namespace sala::sym::mem::ops

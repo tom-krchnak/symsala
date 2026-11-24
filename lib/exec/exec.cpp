@@ -167,7 +167,7 @@ void Executor::init_program( State &initial )
         for ( u64 i = 0; i < constant.num_bytes(); ++i )
         {
             const auto offset = _ctx.bv_val( i, _memory.layout().ptr_bits );
-            store( initial, _ctx.make( Expr::Op::Add, address, offset ), 1,
+            store( initial, address + offset, 1,
                 _ctx.bv_val( constant.bytes()[ i ], 8 ) );
         }
     }
@@ -235,9 +235,9 @@ std::vector< Expr > Executor::init_entry( State &state, mem::ScopeId scope )
     {
         const auto argv = allocate_stack( state, ptr_bytes, scope );
         store( state, argv, ptr_bytes,
-            _ctx.bv_val( 0, _memory.layout().ptr_bits ) );
+            _memory.null_ptr() );
 
-        args.push_back( _ctx.bv_val( 0, 32 ) );
+        args.push_back( _ctx.bv_zero( 32 ) );
         args.push_back( argv );
     }
 

@@ -29,9 +29,9 @@ void MemoryTransitions::add_uncovered( Cases &cases, Expr::Context &ctx )
 {
     auto covered = ctx.bool_val( false );
     for ( const auto &arm : cases )
-        covered = ctx.make( Expr::Op::Or, covered, arm.guard ).simplify();
+        covered = ( covered || arm.guard ).simplify();
 
-    auto uncovered = ctx.make( Expr::Op::Not, covered ).simplify();
+    auto uncovered = ( !covered ).simplify();
     if ( uncovered.is_false() )
         return;
 

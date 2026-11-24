@@ -258,26 +258,30 @@ void Evaluator::load( State &state, const Instr &instr,
 Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
 {
     check_widths( lhs, rhs );
-    const auto zero = _ctx.bv_val( 0, rhs.width() );
-    if ( !_ctx.make( Expr::Op::Eq, rhs, zero ).simplify().is_false() )
+    const auto zero = _ctx.bv_zero( rhs.width() );
+    if ( !( rhs == zero ).simplify().is_false() )
         throw UNSUPPORTED( "division with a possibly zero divisor" );
 
     if ( op == Expr::Op::SDiv || op == Expr::Op::SRem )
     {
-        const auto one   = _ctx.bv_val( 1, lhs.width() );
-        const auto ones  = _ctx.make( Expr::Op::BVNot, zero );
+        const auto one   = _ctx.bv_one( lhs.width() );
+        const auto ones  = _ctx.bv_ones( lhs.width() );
         const auto shift = _ctx.bv_val( lhs.width() - 1, lhs.width() );
 
-        const auto minimum = _ctx.make( Expr::Op::Shl, one, shift );
-        const auto overflow = _ctx.make( Expr::Op::And,
-            _ctx.make( Expr::Op::Eq, lhs, minimum ),
-            _ctx.make( Expr::Op::Eq, rhs, ones ) ).simplify();
+        const auto overflow = ( ( lhs == shl( one, shift ) ) && ( rhs == ones ) );
 
-        if ( !overflow.is_false() )
+        if ( !overflow.simplify().is_false() )
             throw UNSUPPORTED( "signed division with possible overflow" );
     }
 
-    return _ctx.make( op, lhs, rhs ).simplify();
+    switch ( op )
+    {
+        case Expr::Op::UDiv: return udiv( lhs, rhs ).simplify();
+        case Expr::Op::SDiv: return sdiv( lhs, rhs ).simplify();
+        case Expr::Op::URem: return urem( lhs, rhs ).simplify();
+        case Expr::Op::SRem: return srem( lhs, rhs ).simplify();
+        default: UNREACHABLE();
+    }
 }
 
 Expr Evaluator::conversion( const State &state,
@@ -298,15 +302,16 @@ Expr Evaluator::conversion( const State &state,
     Expr converted = value;
     if ( target < source )
     {
-        converted = _ctx.make( Expr::Op::Extract, value, target - 1, 0 );
+        converted = extract( value, target - 1, 0 );
     }
     else if ( target > source )
     {
         const bool sign_extend = opcode == Opcode::EXTEND
             && instr.modifier() == Modifier::SIGNED;
 
-        const auto op = sign_extend ? Expr::Op::SExt : Expr::Op::ZExt;
-        converted = _ctx.make( op, value, target - source );
+        converted = sign_extend
+            ? sext( value, target - source )
+            : zext( value, target - source );
     }
 
     return converted.simplify();
@@ -329,20 +334,21 @@ void Evaluator::evaluate( State &state,
         write( state, instr, value, out );
     };
 
-    auto binary = [ & ]( Op op )
+    using Binary = Expr ( * )( const Expr &, const Expr & );
+    auto binary = [ & ]( Binary operation )
     {
         check_widths( v[ 0 ], v[ 1 ] );
-        save( _ctx.make( op, v[ 0 ], v[ 1 ] ).simplify() );
+        save( operation( v[ 0 ], v[ 1 ] ).simplify() );
     };
 
-    auto compare = [ & ]( Op op )
+    auto compare = [ & ]( Binary operation )
     {
         check_widths( v[ 0 ], v[ 1 ] );
         ASSERT( operand_size( state, instr, 0 ) == 1,
             "comparison result must be one byte" );
 
-        save( _ctx.make( Expr::Op::Ite, _ctx.make( op, v[ 0 ], v[ 1 ] ),
-            _ctx.bv_val( 1, 8 ), _ctx.bv_val( 0, 8 ) ).simplify() );
+        save( ite( operation( v[ 0 ], v[ 1 ] ),
+            _ctx.bv_one( 8 ), _ctx.bv_zero( 8 ) ).simplify() );
     };
 
     switch ( opcode )
@@ -358,9 +364,9 @@ void Evaluator::evaluate( State &state,
         case Opcode::BRANCH:
         {
             const auto &block = _program.block( state.frame().loc );
-            const auto zero   = _ctx.bv_val( 0, v[ 0 ].width() );
+            const auto zero   = _ctx.bv_zero( v[ 0 ].width() );
 
-            auto condition = _ctx.make( Op::Distinct, v[ 0 ], zero ).simplify();
+            auto condition = ( v[ 0 ] != zero ).simplify();
             const auto first  = block.successors().at( 0 );
             const auto second = block.successors().at( 1 );
 
@@ -406,18 +412,18 @@ void Evaluator::evaluate( State &state,
             ASSERT( v[ 1 ].width() == width && v[ 2 ].width() == width,
                 "pointer arithmetic operands must have pointer width" );
 
-            const auto offset = _ctx.make( Op::Mul, v[ 1 ], v[ 2 ] );
-            return save( _ctx.make( Op::Add, v[ 0 ], offset ).simplify() );
+            const auto offset = v[ 1 ] * v[ 2 ];
+            return save( ( v[ 0 ] + offset ).simplify() );
         }
 
-        case Opcode::ADD: return binary( Op::Add );
-        case Opcode::SUB: return binary( Op::Sub );
-        case Opcode::MUL: return binary( Op::Mul );
-        case Opcode::AND: return binary( Op::BVAnd );
-        case Opcode::OR:  return binary( Op::BVOr );
-        case Opcode::XOR: return binary( Op::BVXor );
-        case Opcode::SHL: return binary( Op::Shl );
-        case Opcode::SHR: return binary( sign ? Op::AShr : Op::LShr );
+        case Opcode::ADD: return binary( operator+ );
+        case Opcode::SUB: return binary( operator- );
+        case Opcode::MUL: return binary( operator* );
+        case Opcode::AND: return binary( operator& );
+        case Opcode::OR:  return binary( operator| );
+        case Opcode::XOR: return binary( operator^ );
+        case Opcode::SHL: return binary( shl );
+        case Opcode::SHR: return binary( sign ? ashr : lshr );
 
         case Opcode::DIV:
         {
@@ -430,12 +436,12 @@ void Evaluator::evaluate( State &state,
             return save( quotient( v[ 0 ], v[ 1 ], op ) );
         }
 
-        case Opcode::EQUAL:         return compare( Op::Eq );
-        case Opcode::UNEQUAL:       return compare( Op::Distinct );
-        case Opcode::LESS:          return compare( sign ? Op::Slt : Op::Ult );
-        case Opcode::LESS_EQUAL:    return compare( sign ? Op::Sle : Op::Ule );
-        case Opcode::GREATER:       return compare( sign ? Op::Sgt : Op::Ugt );
-        case Opcode::GREATER_EQUAL: return compare( sign ? Op::Sge : Op::Uge );
+        case Opcode::EQUAL:         return compare( eq );
+        case Opcode::UNEQUAL:       return compare( distinct );
+        case Opcode::LESS:          return compare( sign ? slt : ult );
+        case Opcode::LESS_EQUAL:    return compare( sign ? sle : ule );
+        case Opcode::GREATER:       return compare( sign ? sgt : ugt );
+        case Opcode::GREATER_EQUAL: return compare( sign ? sge : uge );
 
         case Opcode::EXTEND:
         case Opcode::TRUNCATE:

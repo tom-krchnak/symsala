@@ -107,7 +107,7 @@ QueryResult< bool > Queries::must_be_true(
 
     return run_query< bool >( [ & ]() -> QueryResult< bool >
     {
-        auto negation = expr_ctx().make( Expr::Op::Not, condition );
+        auto negation = !condition;
         auto result = may_be_true( negation, assumptions );
         if ( auto *answer = std::get_if< bool >( &result ) )
             *answer = !*answer;

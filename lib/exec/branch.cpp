@@ -100,7 +100,7 @@ BranchOutcomes BranchTransitions::apply(
     if ( condition.is_true() || condition.is_false() )
         return literal_branch( state, branch, condition );
 
-    const auto negation = ctx.make( Expr::Op::Not, condition ).simplify();
+    const auto negation = ( !condition ).simplify();
     Cases cases
     {
         Case{ negation, branch.false_block },

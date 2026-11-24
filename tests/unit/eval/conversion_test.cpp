@@ -57,9 +57,9 @@ void symbolic_conversion_case( Opcode opcode, unsigned source_bits,
 
         const auto actual = f.evaluate( 1 );
         const auto expected = target_bits > source_bits
-            ? f.ctx.make( Expr::Op::ZExt, input, target_bits - source_bits )
+            ? zext( input, target_bits - source_bits )
             : target_bits < source_bits
-                ? f.ctx.make( Expr::Op::Extract, input, target_bits - 1, 0 )
+                ? extract( input, target_bits - 1, 0 )
                 : input;
 
         SYMSALA_CHECK_EQUAL( actual.width(), target_bits );
@@ -67,8 +67,7 @@ void symbolic_conversion_case( Opcode opcode, unsigned source_bits,
 
         if ( target_bits > source_bits )
         {
-            const auto extracted = f.ctx.make( Expr::Op::Extract,
-                actual, target_bits - 1, source_bits );
+            const auto extracted = extract( actual, target_bits - 1, source_bits );
             const auto expected = f.value( 0, target_bits - source_bits );
 
             SYMSALA_CHECK_EXPR( f.solvers, extracted, expected );
@@ -76,16 +75,14 @@ void symbolic_conversion_case( Opcode opcode, unsigned source_bits,
         else if ( target_bits < source_bits )
         {
             SYMSALA_CHECK_EXPR( f.solvers, actual,
-                f.ctx.make( Expr::Op::Extract, input, target_bits - 1, 0 ) );
+                extract( input, target_bits - 1, 0 ) );
         }
 
         const auto probe = ( u64( 1 ) << ( source_bits - 1 ) ) | 0x25;
         const auto raw_value = probe & mask( target_bits );
 
-        f.solver.add( f.ctx.make( Expr::Op::Eq,
-            input, f.value( probe, source_bits ) ) );
-        f.solver.add( f.ctx.make( Expr::Op::Distinct,
-            actual, f.value( raw_value, target_bits ) ) );
+        f.solver.add( input == f.value( probe, source_bits ) );
+        f.solver.add( actual != f.value( raw_value, target_bits ) );
 
         SYMSALA_CHECK_EQUAL( f.solver.check(), smt::SolverStatus::UNSAT );
     } );
@@ -125,17 +122,16 @@ SYMSALA_TEST( extend )
         const auto actual = f.evaluate( 1 );
 
         {
-            const auto expected = f.ctx.make( Expr::Op::SExt, input, 56 );
+            const auto expected = sext( input, 56 );
             SYMSALA_CHECK_EXPR( f.solvers, actual, expected );
         }
         {
-            const auto sign = f.ctx.make( Expr::Op::Extract, input, 7, 7 );
-            const auto condition = f.ctx.make( Expr::Op::Eq, sign, f.value( 1, 1 ) );
-            const auto expected = f.ctx.make( Expr::Op::Ite, condition,
-                f.value( mask( 56 ), 56 ), f.value( 0, 56 ) );
+            const auto sign = extract( input, 7, 7 );
+            const auto condition = sign == f.ctx.bv_one( 1 );
+            const auto expected = ite( condition, f.ctx.bv_ones( 56 ), f.ctx.bv_zero( 56 ) );
 
             SYMSALA_CHECK_EXPR( f.solvers,
-                f.ctx.make( Expr::Op::Extract, actual, 63, 8 ), expected );
+                extract( actual, 63, 8 ), expected );
         }
     } );
 
@@ -172,7 +168,7 @@ SYMSALA_TEST( truncate )
         f.add_unary( Opcode::TRUNCATE, 1, 0, u_mod );
 
         const auto actual = f.evaluate( 1 );
-        const auto expected = f.ctx.make( Expr::Op::Extract, input, 15, 0 );
+        const auto expected = extract( input, 15, 0 );
 
         SYMSALA_CHECK_EXPR( f.solvers, actual, expected );
     } );

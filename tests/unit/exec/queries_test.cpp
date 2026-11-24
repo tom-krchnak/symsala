@@ -26,20 +26,19 @@ SYMSALA_TEST( execution_queries )
     {
         QueriesFixture f;
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
-        const auto not_a = f.ctx.make( Expr::Op::Not, a );
 
         SYMSALA_CHECK( f.answer( f.queries.may_be_true( a ) ) );
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( not_a ) ) );
+        SYMSALA_CHECK( f.answer( f.queries.may_be_true( !a ) ) );
         SYMSALA_CHECK( !f.answer( f.queries.must_be_true( a ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( not_a ) ) );
+        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( !a ) ) );
     } );
 
     subtest( "queries_respect_the_path_without_adding_facts_to_it", []
     {
         QueriesFixture f;
         const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
-        const auto seven = f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 7, 8 ) );
-        const auto nine = f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 9, 8 ) );
+        const auto seven = x == f.ctx.bv_val( 7, 8 );
+        const auto nine = x == f.ctx.bv_val( 9, 8 );
         f.path.add( seven );
 
         SYMSALA_CHECK( f.answer( f.queries.may_be_true( seven, f.path.constraints() ) ) );
@@ -54,8 +53,8 @@ SYMSALA_TEST( execution_queries )
     {
         QueriesFixture f;
         const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
-        const auto seven = f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 7, 8 ) );
-        const auto nine = f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 9, 8 ) );
+        const auto seven = x == f.ctx.bv_val( 7, 8 );
+        const auto nine = x == f.ctx.bv_val( 9, 8 );
         const std::array first{ seven };
         const std::array second{ nine };
 
@@ -87,8 +86,7 @@ SYMSALA_TEST( execution_queries )
     {
         QueriesFixture f;
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
-        const auto not_a = f.ctx.make( Expr::Op::Not, a );
-        const std::array impossible{ a, not_a };
+        const std::array impossible{ a, !a };
         const auto yes = f.ctx.bool_val( true );
         const auto no = f.ctx.bool_val( false );
 
@@ -119,10 +117,8 @@ SYMSALA_TEST( execution_queries )
         QueriesFixture f;
         const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
         const auto y = f.ctx.fresh( "y", f.ctx.bv_sort( 8 ) );
-        const auto sum = f.ctx.make( Expr::Op::Add, x, f.ctx.bv_val( 1, 8 ) );
-        const std::array assumptions{
-            f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 7, 8 ) ),
-            f.ctx.make( Expr::Op::Eq, y, sum ) };
+        const auto sum = x + f.ctx.bv_val( 1, 8 );
+        const std::array assumptions{ x == f.ctx.bv_val( 7, 8 ), y == sum };
         const auto value = f.value( f.queries.get_value( y, assumptions ) );
 
         SYMSALA_CHECK_EXPR( f.solvers, value, f.ctx.bv_val( 8, 8 ) );
@@ -135,8 +131,8 @@ SYMSALA_TEST( execution_queries )
         Expr first;
         {
             exec::Queries queries( f.solvers );
-            const std::array seven{ f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 7, 8 ) ) };
-            const std::array nine{ f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 9, 8 ) ) };
+            const std::array seven{ x == f.ctx.bv_val( 7, 8 ) };
+            const std::array nine{ x == f.ctx.bv_val( 9, 8 ) };
             first = f.value( queries.get_value( x, seven ) );
             const auto second = f.value( queries.get_value( x, nine ) );
             SYMSALA_CHECK_EXPR( f.solvers, second, f.ctx.bv_val( 9, 8 ) );
@@ -154,9 +150,8 @@ SYMSALA_TEST( execution_queries )
         SYMSALA_CHECK( f.value( f.queries.get_value( a, assumptions ) ).is_true() );
 
         const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 128 ) );
-        const auto expected = f.ctx.make( Expr::Op::Shl,
-            f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( 100, 128 ) );
-        const std::array wide{ f.ctx.make( Expr::Op::Eq, x, expected ) };
+        const auto expected = shl( f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( 100, 128 ) );
+        const std::array wide{ x == expected };
         const auto value = f.value( f.queries.get_value( x, wide ) );
 
         SYMSALA_CHECK_EQUAL( value.width(), 128u );
@@ -169,17 +164,17 @@ SYMSALA_TEST( execution_queries )
         QueriesFixture f;
         const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
         const auto sampled = f.value( f.queries.get_value( x ) );
-        const auto equals_sample = f.ctx.make( Expr::Op::Eq, x, sampled );
+        const auto equals_sample = x == sampled;
 
         SYMSALA_CHECK( sampled.is_numeral() );
         SYMSALA_CHECK( f.answer( f.queries.may_be_true( equals_sample ) ) );
         SYMSALA_CHECK( !f.answer( f.queries.must_be_true( equals_sample ) ) );
 
-        const std::array fixed{ f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( 7, 8 ) ) };
+        const std::array fixed{ x == f.ctx.bv_val( 7, 8 ) };
         const auto unique = f.value( f.queries.get_value( x, fixed ) );
 
         SYMSALA_CHECK( f.answer( f.queries.must_be_true(
-            f.ctx.make( Expr::Op::Eq, x, unique ), fixed ) ) );
+            x == unique, fixed ) ) );
     } );
 
     subtest( "independent_services_and_native_sessions_do_not_share_assertions", []
@@ -188,13 +183,12 @@ SYMSALA_TEST( execution_queries )
         exec::Queries other( f.solvers );
         auto solver = f.solvers.create();
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
-        const auto not_a = f.ctx.make( Expr::Op::Not, a );
         const std::array first{ a };
-        const std::array second{ not_a };
-        solver.add( not_a );
+        const std::array second{ !a };
+        solver.add( !a );
 
         SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, first ) ) );
-        SYMSALA_CHECK( f.answer( other.must_be_true( not_a, second ) ) );
+        SYMSALA_CHECK( f.answer( other.must_be_true( !a, second ) ) );
         SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
         SYMSALA_CHECK( !solver.model().eval_bool( a ) );
         SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, first ) ) );
@@ -207,7 +201,7 @@ SYMSALA_TEST( execution_queries )
         const auto make_model = [ & ]( u64 value )
         {
             auto solver = f.solvers.create();
-            solver.add( f.ctx.make( Expr::Op::Eq, x, f.ctx.bv_val( value, 8 ) ) );
+            solver.add( x == f.ctx.bv_val( value, 8 ) );
             const std::array terms{ x };
             solver.prepare_model_terms( terms );
 

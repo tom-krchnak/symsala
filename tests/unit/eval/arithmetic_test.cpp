@@ -67,7 +67,7 @@ void check_constrained( EvaluatorFixture &f, const Expr &result,
     const Expr &constraint, const Expr &expected )
 {
     f.solver.add( constraint );
-    f.solver.add( f.ctx.make( Expr::Op::Distinct, result, expected ) );
+    f.solver.add( result != expected );
 
     SYMSALA_CHECK_EQUAL( f.solver.check(), smt::SolverStatus::UNSAT );
 }
@@ -186,7 +186,7 @@ SYMSALA_TEST( arithmetic_wide_concrete_fallback )
     f.add_binary( Opcode::MUL, 2, 0, 1, u_mod );
 
     const auto actual = f.evaluate( 2 );
-    const auto expected = f.ctx.make( Expr::Op::Mul, lhs, rhs );
+    const auto expected = lhs * rhs;
 
     SYMSALA_CHECK_EQUAL( actual.width(), 128u );
     SYMSALA_CHECK_EXPR( f.solvers, actual, expected );
@@ -205,13 +205,11 @@ SYMSALA_TEST( arithmetic_symbolic )
         f.add_binary( Opcode::ADD, 2, 0, 1, u_mod );
 
         const auto value = f.evaluate( 2 );
-        const auto expected = f.ctx.make( Expr::Op::Add, lhs, rhs );
+        const auto expected = lhs + rhs;
 
         SYMSALA_CHECK_EXPR( f.solvers, value, expected );
 
-        const auto constraint = f.ctx.make( Expr::Op::And,
-            f.ctx.make( Expr::Op::Eq, lhs, f.value( 255, 8 ) ),
-            f.ctx.make( Expr::Op::Eq, rhs, f.value( 1, 8 ) ) );
+        const auto constraint = ( lhs == f.ctx.bv_ones( 8 ) ) && ( rhs == f.ctx.bv_one( 8 ) );
 
         check_constrained( f, value, constraint, f.value( 0, 8 ) );
     } );
@@ -228,12 +226,11 @@ SYMSALA_TEST( arithmetic_symbolic )
             f.add_binary( Opcode::DIV, 2, 0, 1, modifier );
 
             const auto value = f.evaluate( 2 );
-            const auto op = modifier == s_mod ? Expr::Op::SDiv : Expr::Op::UDiv;
+            const auto divide = modifier == s_mod ? sdiv : udiv;
             SYMSALA_CHECK_EXPR( f.solvers, value,
-                f.ctx.make( op, lhs, f.value( 3, 16 ) ) );
+                divide( lhs, f.value( 3, 16 ) ) );
 
-            const auto constraint = f.ctx.make(
-                Expr::Op::Eq, lhs, f.value( 0xfff9, 16 ) );
+            const auto constraint = lhs == f.value( 0xfff9, 16 );
 
             check_constrained( f, value, constraint,
                 f.value( modifier == s_mod ? 0xfffe : 21843, 16 ) );
@@ -251,10 +248,9 @@ SYMSALA_TEST( arithmetic_symbolic )
 
         const auto value = f.evaluate( 2 );
         SYMSALA_CHECK_EXPR( f.solvers, value,
-            f.ctx.make( Expr::Op::SRem, lhs, f.value( 3, 16 ) ) );
+            srem( lhs, f.value( 3, 16 ) ) );
 
-        const auto constraint = f.ctx.make(
-            Expr::Op::Eq, lhs, f.value( 0xfff9, 16 ) );
+        const auto constraint = lhs == f.value( 0xfff9, 16 );
 
         check_constrained( f, value, constraint, f.value( 0xffff, 16 ) );
     } );
@@ -271,12 +267,11 @@ SYMSALA_TEST( arithmetic_symbolic )
             f.add_binary( Opcode::SHR, 2, 0, 1, modifier );
 
             const auto value = f.evaluate( 2 );
-            const auto op = modifier == s_mod ? Expr::Op::AShr : Expr::Op::LShr;
+            const auto shift = modifier == s_mod ? ashr : lshr;
             SYMSALA_CHECK_EXPR( f.solvers, value,
-                f.ctx.make( op, lhs, f.value( 1, 32 ) ) );
+                shift( lhs, f.ctx.bv_one( 32 ) ) );
 
-            const auto constraint = f.ctx.make( Expr::Op::Eq,
-                lhs, f.value( 0x80000000, 32 ) );
+            const auto constraint = lhs == f.value( 0x80000000, 32 );
 
             check_constrained( f, value, constraint,
                 f.value( modifier == s_mod ? 0xc0000000 : 0x40000000, 32 ) );
@@ -333,15 +328,11 @@ SYMSALA_TEST( comparison )
         f.add_binary( Opcode::LESS, 2, 0, 1, s_mod );
 
         const auto value = f.evaluate( 2 );
-        const auto expected = f.ctx.make( Expr::Op::Ite,
-            f.ctx.make( Expr::Op::Slt, lhs, rhs ),
-            f.value( 1, 8 ), f.value( 0, 8 ) );
+        const auto expected = ite( slt( lhs, rhs ), f.ctx.bv_one( 8 ), f.ctx.bv_zero( 8 ) );
 
         SYMSALA_CHECK_EXPR( f.solvers, value, expected );
 
-        const auto constraint = f.ctx.make( Expr::Op::And,
-            f.ctx.make( Expr::Op::Eq, lhs, f.value( 0x80, 8 ) ),
-            f.ctx.make( Expr::Op::Eq, rhs, f.value( 0x7f, 8 ) ) );
+        const auto constraint = ( lhs == f.value( 0x80, 8 ) ) && ( rhs == f.value( 0x7f, 8 ) );
 
         check_constrained( f, value, constraint, f.value( 1, 8 ) );
     } );

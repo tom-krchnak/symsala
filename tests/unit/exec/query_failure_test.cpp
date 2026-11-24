@@ -154,14 +154,13 @@ SYMSALA_TEST( execution_query_failures )
         QueryFailureFixture f;
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
         const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );
-        const auto not_a = f.ctx.make( Expr::Op::Not, a );
-        const std::array assumptions{ a, b, not_a };
+        const std::array assumptions{ a, b, !a };
         f.faults.stage = QueryStage::Add;
         f.faults.skip = 1;
 
         f.failure( f.queries.may_be_true( f.ctx.bool_val( true ), assumptions ),
             exec::QueryFailureKind::Failure );
-        const auto result = f.queries.may_be_true( not_a );
+        const auto result = f.queries.may_be_true( !a );
         const auto *answer = std::get_if< bool >( &result );
 
         SYMSALA_CHECK( answer && *answer );

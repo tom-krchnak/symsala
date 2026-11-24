@@ -12,8 +12,7 @@ SYMSALA_TEST( symbolic_branches )
     subtest( "evaluator_branch_forks_both_feasible_arms", []
     {
         BranchFixture f;
-        f.set_local( 0, f.ctx.make( Expr::Op::Ite, f.condition,
-            f.value( 1, 8 ), f.value( 0, 8 ) ) );
+        f.set_local( 0, ite( f.condition, f.value( 1, 8 ), f.value( 0, 8 ) ) );
         f.add( Opcode::BRANCH, { { 0, Descriptor::LOCAL } } );
         f.successors( 0, { f.false_block, f.true_block } );
         const auto result = f.evaluator->step( *f.state );
@@ -29,7 +28,7 @@ SYMSALA_TEST( symbolic_branches )
         SYMSALA_CHECK( arms[ 0 ].state != arms[ 1 ].state );
         SYMSALA_CHECK( !arms[ 0 ].failure && !arms[ 1 ].failure );
         SYMSALA_CHECK_EXPR( f.solvers, arms[ 0 ].guard,
-            f.ctx.make( Expr::Op::Not, f.condition ) );
+            !f.condition );
         SYMSALA_CHECK_EXPR( f.solvers, arms[ 1 ].guard, f.condition );
         SYMSALA_CHECK( f.feasible( *arms[ 0 ].state ) );
         SYMSALA_CHECK( f.feasible( *arms[ 1 ].state ) );
@@ -71,7 +70,7 @@ SYMSALA_TEST( symbolic_branches )
             SYMSALA_CHECK( repeated[ 0 ].state == arm.state );
             SYMSALA_CHECK_EQUAL( repeated[ 0 ].block, arm.block );
             const auto complement = transitions.apply( *arm.state,
-                exec::eval::Branch{ f.ctx.make( Expr::Op::Not, f.condition ),
+                exec::eval::Branch{ !f.condition,
                     f.false_block, f.true_block } );
             SYMSALA_CHECK_EQUAL( complement.size(), 1u );
             SYMSALA_CHECK( complement[ 0 ].block != arm.block );
@@ -142,7 +141,7 @@ SYMSALA_TEST( symbolic_branches )
     {
         BranchFixture f;
         f.state->path_cond.add( f.condition );
-        f.state->path_cond.add( f.ctx.make( Expr::Op::Not, f.condition ) );
+        f.state->path_cond.add( !f.condition );
         const auto arms = f.fork( f.condition );
 
         SYMSALA_CHECK( arms.empty() );
@@ -180,7 +179,7 @@ SYMSALA_TEST( symbolic_branches )
             SYMSALA_CHECK( f.state->path_cond.constraints().empty() );
 
             const auto predicate = f.ctx.fresh( "predicate", f.ctx.bool_sort() );
-            const auto simplified = f.fork( f.ctx.make( Expr::Op::Eq, predicate, predicate ) );
+            const auto simplified = f.fork( ( predicate == predicate ) );
 
             SYMSALA_CHECK_EQUAL( simplified[ 0 ].block, 2u );
             SYMSALA_CHECK_EQUAL( f.faults.checks, 0u );
@@ -247,7 +246,7 @@ SYMSALA_TEST( symbolic_branches )
         {
             FaultBranchFixture f;
             const auto condition = f.ctx.fresh( "condition", f.ctx.bool_sort() );
-            f.state->path_cond.add( value ? condition : f.ctx.make( Expr::Op::Not, condition ) );
+            f.state->path_cond.add( value ? condition : !condition );
             f.faults.unknown_at = value ? 2 : 1;
             const auto arms = f.fork( condition );
 

@@ -73,7 +73,7 @@ inline void check_expr( smt::SolverFactory &solvers, const Expr &actual,
     check( &actual.ctx() == &ctx && &expected.ctx() == &ctx,
         "expressions belong to the same context", file, line );
 
-    const auto different = ctx.make( Expr::Op::Distinct, actual, expected );
+    const auto different = actual != expected;
     if ( different.simplify().is_false() )
         return;
 

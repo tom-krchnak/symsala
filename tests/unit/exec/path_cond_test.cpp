@@ -33,21 +33,20 @@ SYMSALA_TEST( path_condition )
         PathCondFixture f;
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
         const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );
-        const auto not_b = f.ctx.make( Expr::Op::Not, b );
         f.path.add( a );
         f.path.add( f.ctx.bool_val( true ) );
-        f.path.add( not_b );
+        f.path.add( !b );
 
         const auto constraints = f.path.constraints();
         SYMSALA_CHECK_EQUAL( constraints.size(), 2u );
         SYMSALA_CHECK_EXPR( f.solvers, constraints[ 0 ], a );
-        SYMSALA_CHECK_EXPR( f.solvers, constraints[ 1 ], not_b );
+        SYMSALA_CHECK_EXPR( f.solvers, constraints[ 1 ], !b );
 
         auto entry = f.path.begin();
         SYMSALA_CHECK_EXPR( f.solvers, *entry, a );
         ++entry;
 
-        SYMSALA_CHECK_EXPR( f.solvers, *entry, not_b );
+        SYMSALA_CHECK_EXPR( f.solvers, *entry, !b );
         SYMSALA_CHECK( ++entry == f.path.end() );
         SYMSALA_CHECK_EQUAL( f.check( f.path ), smt::SolverStatus::SAT );
     } );
@@ -67,13 +66,12 @@ SYMSALA_TEST( path_condition )
     {
         PathCondFixture f;
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
-        const auto not_a = f.ctx.make( Expr::Op::Not, a );
         f.path.add( a );
-        f.path.add( not_a );
+        f.path.add( !a );
 
         SYMSALA_CHECK_EQUAL( f.path.constraints().size(), 2u );
         SYMSALA_CHECK_EXPR( f.solvers, f.path.constraints()[ 0 ], a );
-        SYMSALA_CHECK_EXPR( f.solvers, f.path.constraints()[ 1 ], not_a );
+        SYMSALA_CHECK_EXPR( f.solvers, f.path.constraints()[ 1 ], !a );
         SYMSALA_CHECK_EQUAL( f.check( f.path ), smt::SolverStatus::UNSAT );
     } );
 
@@ -82,16 +80,15 @@ SYMSALA_TEST( path_condition )
         PathCondFixture f;
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
         const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );
-        const auto not_b = f.ctx.make( Expr::Op::Not, b );
         f.path.add( a );
         auto child = f.path;
         f.path.add( b );
-        child.add( not_b );
+        child.add( !b );
 
         SYMSALA_CHECK_EQUAL( f.path.constraints().size(), 2u );
         SYMSALA_CHECK_EQUAL( child.constraints().size(), 2u );
         SYMSALA_CHECK_EXPR( f.solvers, child.constraints()[ 0 ], a );
-        SYMSALA_CHECK_EXPR( f.solvers, child.constraints()[ 1 ], not_b );
+        SYMSALA_CHECK_EXPR( f.solvers, child.constraints()[ 1 ], !b );
         SYMSALA_CHECK_EXPR( f.solvers, f.path.constraints()[ 1 ], b );
         SYMSALA_CHECK_EQUAL( f.check( f.path ), smt::SolverStatus::SAT );
         SYMSALA_CHECK_EQUAL( f.check( child ), smt::SolverStatus::SAT );
@@ -172,7 +169,7 @@ SYMSALA_TEST( path_condition )
         parent.path_cond.add( a );
         auto &child = states.fork( parent );
         parent.path_cond.add( b );
-        child.path_cond.add( f.ctx.make( Expr::Op::Not, b ) );
+        child.path_cond.add( !b );
         auto &unrelated = states.create( mem::State{} );
 
         SYMSALA_CHECK( parent.id != child.id );

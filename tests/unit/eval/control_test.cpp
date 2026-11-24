@@ -74,8 +74,7 @@ SYMSALA_TEST( control )
         EvaluatorFixture f{ { 1 } };
         const auto condition = f.ctx.fresh(
             "condition", f.ctx.bool_sort() );
-        f.set_local( 0, f.ctx.make( Expr::Op::Ite, condition,
-            f.value( 1, 8 ), f.value( 0, 8 ) ) );
+        f.set_local( 0, ite( condition, f.value( 1, 8 ), f.value( 0, 8 ) ) );
 
         const auto false_block = f.add_block();
         const auto true_block = f.add_block();

@@ -57,7 +57,7 @@ SYMSALA_TEST( guarded_memory_steps )
             SYMSALA_CHECK_EQUAL( f.successes.size(), 1u );
             SYMSALA_CHECK( f.failures.empty() );
             SYMSALA_CHECK_EXPR( f.solvers, f.values[ 0 ],
-                f.ctx.make( Expr::Op::Ite, spec.enable, f.value( 17, 32 ), *spec.fallback ) );
+                ite( spec.enable, f.value( 17, 32 ), *spec.fallback ) );
             SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 1u );
         } );
 
@@ -73,7 +73,7 @@ SYMSALA_TEST( guarded_memory_steps )
                 if ( kind == mem::FaultKind::InvalidAccess )
                     address = f.value( 0, bits );
                 else if ( kind == mem::FaultKind::OutOfBounds )
-                    address = f.ctx.make( Expr::Op::Add, address, f.value( 1, bits ) );
+                    address = address + f.value( 1, bits );
                 else if ( kind == mem::FaultKind::UseAfterLifetime )
                     f.memory->deallocate( *f.state, address );
                 else if ( kind == mem::FaultKind::PermissionDenied )
@@ -122,7 +122,7 @@ SYMSALA_TEST( guarded_memory_steps )
             MemoryStepFixture f( bits );
             const auto address = f.allocate();
             f.memory->store( *f.state, address, 4, f.value( 17, 32 ) );
-            const auto interior = f.ctx.make( Expr::Op::Add, address, f.value( 1, bits ) );
+            const auto interior = address + f.value( 1, bits );
             auto spec = f.store_spec();
             spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
             f.store( interior, f.value( 99, 32 ), spec );
@@ -145,7 +145,7 @@ SYMSALA_TEST( guarded_memory_steps )
                 auto spec = f.store_spec();
                 spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
                 f.state->path_cond.add( enabled ? spec.enable
-                    : f.ctx.make( Expr::Op::Not, spec.enable ) );
+                    : !spec.enable );
                 f.store( address, f.value( 7, 32 ), spec );
 
                 SYMSALA_CHECK_EQUAL( f.successes.size(), 1u );
@@ -162,7 +162,7 @@ SYMSALA_TEST( guarded_memory_steps )
             auto spec = f.load_spec();
             spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
             spec.fallback = f.value( 42, 32 );
-            f.state->path_cond.add( f.ctx.make( Expr::Op::Not, spec.enable ) );
+            f.state->path_cond.add( !spec.enable );
             f.load( f.value( 0, bits ), spec );
 
             SYMSALA_CHECK_EQUAL( f.successes.size(), 1u );
@@ -195,13 +195,10 @@ SYMSALA_TEST( guarded_memory_steps )
         MemoryStepFixture f;
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
         const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );
-        const auto not_a = f.ctx.make( Expr::Op::Not, a );
         auto step = mem::Memory::Step< Expr >::success( a, f.memory->fork( f.state->mem ),
             f.value( 11, 32 ) );
-        step.add_success( f.ctx.make( Expr::Op::And, not_a, b ),
-            f.memory->fork( f.state->mem ), f.value( 22, 32 ) );
-        step.add_success( f.ctx.make( Expr::Op::And, not_a, f.ctx.make( Expr::Op::Not, b ) ),
-            f.memory->fork( f.state->mem ), f.value( 33, 32 ) );
+        step.add_success( !a && b, f.memory->fork( f.state->mem ), f.value( 22, 32 ) );
+        step.add_success( !a && !b, f.memory->fork( f.state->mem ), f.value( 33, 32 ) );
         f.consume( std::move( step ),
             [ & ]( exec::State &state, Expr value ) { f.loaded( state, std::move( value ) ); } );
 
@@ -227,7 +224,7 @@ SYMSALA_TEST( guarded_memory_steps )
         f.memory->store( disabled, address, 4, f.value( 22, 32 ) );
         const auto guard = f.ctx.fresh( "guard", f.ctx.bool_sort() );
         auto step = mem::Memory::Step< Unit >::success( guard, std::move( enabled.mem ), Unit{} );
-        step.add_success( f.ctx.make( Expr::Op::Not, guard ), std::move( disabled.mem ), Unit{} );
+        step.add_success( !guard, std::move( disabled.mem ), Unit{} );
         f.consume( std::move( step ), [ & ]( exec::State &state, Unit value )
         {
             if ( f.successes.empty() )
@@ -334,8 +331,7 @@ SYMSALA_TEST( guarded_memory_steps )
         const auto guard = f.ctx.fresh( "guard", f.ctx.bool_sort() );
         auto step = mem::Memory::Step< Expr >::failure( guard,
             mem::OutOfBounds( "unproved fault" ) );
-        step.add_success( f.ctx.make( Expr::Op::Not, guard ), mem::State{},
-            f.ctx.bv_val( 22, 32 ) );
+        step.add_success( !guard, mem::State{}, f.ctx.bv_val( 22, 32 ) );
         f.faults.unknown_at = 1;
         f.faults.reason = "timeout";
         exec::MemoryTransitions transitions( states, f.queries );

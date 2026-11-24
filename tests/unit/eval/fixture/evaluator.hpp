@@ -50,8 +50,7 @@ struct EvaluatorFixture
             u64 offset = 0;
             for ( const auto byte : bytes )
             {
-                const auto pointer = ctx.make( Expr::Op::Add, address,
-                    ctx.bv_val( offset++, pointer_bits ) );
+                const auto pointer = address + ctx.bv_val( offset++, pointer_bits );
                 memory->store( *state, pointer, 1, ctx.bv_val( byte, 8 ) );
             }
         }

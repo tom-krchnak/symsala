@@ -65,7 +65,8 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
         const auto fault = data.allocator.deallocate( *address );
         ASSERT( !fault, "validated realloc target cannot be freed" );
 
-        return Step::success( guard, std::move( state ), ctx.bv_val( 0, layout.ptr_bits ) );
+        return Step::success( guard, std::move( state ),
+            ctx.bv_zero( layout.ptr_bits ) );
     }
 
     const auto allocated = data.allocator.allocate( layout, AllocRequest{}, *size );

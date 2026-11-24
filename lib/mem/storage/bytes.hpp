@@ -216,7 +216,7 @@ private:
         switch ( byte.kind() )
         {
             case ByteKind::Empty:
-                return { _ctx->bv_val( 0, 8 ), _ctx->bool_val( false ) };
+                return { _ctx->bv_zero( 8 ), _ctx->bool_val( false ) };
             case ByteKind::Concrete:
                 return { _ctx->bv_val( byte.concrete(), 8 ), _ctx->bool_val( true ) };
             case ByteKind::Symbolic:

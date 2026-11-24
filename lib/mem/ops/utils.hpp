@@ -34,7 +34,7 @@ inline Memory::Step< T > disabled_or_failure( State &&state,
     {
         ASSERT( fallback.has_value(), "conditional failure needs a disabled result" );
 
-        auto disabled = enable.ctx().make( Expr::Op::Not, enable ).simplify();
+        auto disabled = ( !enable ).simplify();
         step.add_success( std::move( disabled ), std::move( state ), *fallback );
     }
 

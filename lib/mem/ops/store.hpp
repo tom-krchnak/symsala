@@ -43,11 +43,11 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
 
     auto &data = memory_data( state );
     const auto stored = spec.access.sub_byte == SubBytePolicy::LowBit
-        ? ctx.make( Expr::Op::ZExt, value, 7 ) : value;
+        ? zext( value, 7 ) : value;
 
     for ( u64 i = 0; i < spec.access.byte_extent; ++i )
     {
-        auto byte = ctx.make( Expr::Op::Extract, stored, i * 8 + 7, i * 8 ).simplify();
+        auto byte = extract( stored, i * 8 + 7, i * 8 ).simplify();
         const auto native = byte.numeral_u64();
         if ( native )
             data.storage.write( address + i, static_cast< u8 >( *native ) );
@@ -58,7 +58,7 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
     auto step = Step::success( enable, std::move( state ), Unit{} );
     if ( !enable.is_true() )
     {
-        step.add_success( ctx.make( Expr::Op::Not, enable ).simplify(),
+        step.add_success( ( !enable ).simplify(),
             std::move( disabled ), Unit{} );
     }
 

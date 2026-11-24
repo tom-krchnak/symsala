@@ -47,7 +47,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     for ( u64 i = spec.access.byte_extent; i > 0; --i )
     {
         auto cell = data.storage.read( address + i - 1 );
-        initialized = ctx.make( Expr::Op::And, initialized, cell.initialized ).simplify();
+        initialized = ( initialized && cell.initialized ).simplify();
 
         if ( initialized.is_false() )
         {
@@ -57,23 +57,22 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
         }
 
         value = value.valid()
-            ? ctx.make( Expr::Op::Concat, value, cell.value )
+            ? concat( value, cell.value )
             : std::move( cell.value );
     }
 
     if ( spec.access.sub_byte == SubBytePolicy::LowBit )
-        value = ctx.make( Expr::Op::Extract, value, 0, 0 );
+        value = extract( value, 0, 0 );
 
     if ( !enable.is_true() )
-        value = ctx.make( Expr::Op::Ite, enable, value, *spec.fallback );
+        value = ite( enable, value, *spec.fallback );
 
     if ( !initialized.is_true() )
     {
-        const auto failure = ctx.make( Expr::Op::And, enable,
-            ctx.make( Expr::Op::Not, initialized ) ).simplify();
+        const auto failure = ( enable && !initialized ).simplify();
 
         auto step = Step::uninitialized( failure, "read of an uninitialized byte" );
-        step.add_success( ctx.make( Expr::Op::Not, failure ).simplify(),
+        step.add_success( ( !failure ).simplify(),
             std::move( state ), value.simplify() );
 
         return step;

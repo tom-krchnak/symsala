@@ -15,30 +15,26 @@ struct StorageByte
 struct ArrayStorage
 {
     ArrayStorage( Expr::Context &ctx, u32 ptr_bits )
-        : _bytes( make_array( ctx, ptr_bits, ctx.bv_val( 0, 8 ) ) )
+        : _bytes( make_array( ctx, ptr_bits, ctx.bv_zero( 8 ) ) )
         , _initialized( make_array( ctx, ptr_bits, ctx.bool_val( false ) ) )
     {}
 
     StorageByte read( const Expr &index ) const
     {
-        auto &ctx = _bytes.ctx();
-
         return
         {
-            ctx.array_select( _bytes, index ).simplify(),
-            ctx.array_select( _initialized, index ).simplify()
+            select( _bytes, index ).simplify(),
+            select( _initialized, index ).simplify()
         };
     }
 
     void write( const Expr &index, const StorageByte &byte )
     {
-        auto &ctx = _bytes.ctx();
-
         ASSERT( byte.value.valid() && byte.value.is_bv() && byte.value.width() == 8 );
         ASSERT( byte.initialized.valid() && byte.initialized.is_bool() );
 
-        auto bytes = ctx.array_store( _bytes, index, byte.value );
-        auto initialized = ctx.array_store( _initialized, index, byte.initialized );
+        auto bytes = store( _bytes, index, byte.value );
+        auto initialized = store( _initialized, index, byte.initialized );
 
         _bytes = std::move( bytes );
         _initialized = std::move( initialized );

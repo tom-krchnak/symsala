@@ -22,6 +22,21 @@ Expr Context::bv_val( u64 value, u32 width )
     return Expr( this, backend().numeral_u64( value, width ) );
 }
 
+Expr Context::bv_zero( u32 width )
+{
+    return bv_val( 0, width );
+}
+
+Expr Context::bv_one( u32 width )
+{
+    return bv_val( 1, width );
+}
+
+Expr Context::bv_ones( u32 width )
+{
+    return make( Op::BVNot, bv_zero( width ) ).simplify();
+}
+
 Expr Context::make( Op op, view< Expr > args, u64 p0, u64 p1 )
 {
     std::vector< smt::ExprHandle > handles;

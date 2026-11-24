@@ -13,8 +13,49 @@ namespace sala::sym::test
 static_assert( std::is_same_v< decltype( Expr{} == Expr{} ), Expr > );
 static_assert( !std::is_convertible_v< Expr, bool > );
 
+// Raw make() calls here deliberately provide reference constructions for the helpers.
 SYMSALA_TEST( expression_helpers )
 {
+    subtest( "context_bitvector_constants_preserve_width_and_owner", []
+    {
+        ExprHelpersFixture f;
+        for ( const auto bits : { 1u, 8u, 16u, 32u, 64u, 65u, 128u } )
+        {
+            const auto zero = f.ctx.bv_zero( bits );
+            const auto one = f.ctx.bv_one( bits );
+            const auto ones = f.ctx.bv_ones( bits );
+
+            for ( const auto &value : { zero, one, ones } )
+            {
+                SYMSALA_CHECK( value.is_bv() );
+                SYMSALA_CHECK_EQUAL( value.width(), bits );
+                SYMSALA_CHECK( &value.ctx() == &f.ctx );
+            }
+
+            SYMSALA_CHECK_EQUAL( zero.numeral_u64(), 0u );
+            SYMSALA_CHECK_EQUAL( one.numeral_u64(), 1u );
+            f.check( ones + one, zero );
+            f.check( ones | zero, ones );
+
+            if ( bits >= 64 )
+            {
+                f.check( extract( ones, 63, 0 ),
+                    f.bv( std::numeric_limits< u64 >::max(), 64 ) );
+            }
+        }
+    } );
+
+    subtest( "bitvector_constants_reject_empty_widths_and_do_not_share_contexts", []
+    {
+        ExprHelpersFixture f;
+        SYMSALA_CHECK_THROWS_AS( f.ctx.bv_zero( 0 ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( f.ctx.bv_one( 0 ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( f.ctx.bv_ones( 0 ), exc::Error );
+        smt::Context other( smt::ProviderKind::Z3 );
+        SYMSALA_CHECK_THROWS_AS( f.ctx.bv_zero( 8 )
+            + other.terms().bv_zero( 8 ), exc::Error );
+    } );
+
     subtest( "bitvector_arithmetic_operators", []
     {
         ExprHelpersFixture f;

@@ -40,6 +40,10 @@ struct Context
 
     Expr bool_val( bool value );
     Expr bv_val( u64 value, u32 width );
+
+    Expr bv_zero( u32 width );
+    Expr bv_one( u32 width );
+    Expr bv_ones( u32 width );
     Expr bv_val( std::string_view decimal, unsigned width );
 
     Expr named( std::string_view name, Sort sort );

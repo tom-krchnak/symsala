@@ -25,15 +25,13 @@ SYMSALA_TEST( array_expressions )
             const auto y = f.symbolic_pointer();
             const auto zero = f.ctx.const_array( index, f.ctx.bv_val( 0, 8 ) );
             const auto stored = f.ctx.array_store( zero, x, f.ctx.bv_val( 42, 8 ) );
-            const auto expected = f.ctx.make( Expr::Op::Ite, f.ctx.make(
-                Expr::Op::Eq, x, y ), f.ctx.bv_val( 42, 8 ), f.ctx.bv_val( 0, 8 ) );
+            const auto expected = ite( x == y, f.ctx.bv_val( 42, 8 ), f.ctx.bv_zero( 8 ) );
 
             SYMSALA_CHECK_EXPR( f.solvers, f.ctx.array_select( stored, y ), expected );
 
             const auto flags = f.ctx.const_array( index, f.ctx.bool_val( false ) );
             const auto set = f.ctx.array_store( flags, x, f.ctx.bool_val( true ) );
-            SYMSALA_CHECK_EXPR( f.solvers, f.ctx.array_select( set, y ),
-                f.ctx.make( Expr::Op::Eq, x, y ) );
+            SYMSALA_CHECK_EXPR( f.solvers, f.ctx.array_select( set, y ), x == y );
 
             const auto fresh = f.ctx.fresh( "bytes", bytes );
             SYMSALA_CHECK( f.ctx.array_select( fresh, x ).is_bv() );
@@ -167,9 +165,10 @@ SYMSALA_TEST( array_storage )
 
             const auto address = f.symbolic_pointer();
             const auto cell = f.storage().read( address );
-            const auto aliases = f.ctx.make( Expr::Op::Eq, address, f.pointer( 4 ) );
-            f.check_byte( cell, f.ctx.make( Expr::Op::Ite, aliases,
-                f.ctx.bv_val( 23, 8 ), f.ctx.bv_val( 0, 8 ) ), aliases );
+            const auto aliases = address == f.pointer( 4 );
+            f.check_byte( cell, ite( aliases, f.ctx.bv_val( 23, 8 ),
+                f.ctx.bv_zero( 8 ) ), aliases );
+
             SYMSALA_CHECK( !f.storage().is_pages() );
         } );
 
@@ -181,10 +180,11 @@ SYMSALA_TEST( array_storage )
             f.storage().write( address, f.byte( 47 ) );
             SYMSALA_CHECK( !f.storage().is_pages() );
 
-            const auto aliases = f.ctx.make( Expr::Op::Eq, address, f.pointer( 8 ) );
-            f.check_byte( f.storage().read( 8 ), f.ctx.make( Expr::Op::Ite, aliases,
-                f.ctx.bv_val( 47, 8 ), f.ctx.bv_val( 31, 8 ) ), f.ctx.bool_val( true ) );
-            const auto elsewhere = f.ctx.make( Expr::Op::Eq, address, f.pointer( 9 ) );
+            const auto aliases = address == f.pointer( 8 );
+            f.check_byte( f.storage().read( 8 ), ite( aliases, f.ctx.bv_val( 47, 8 ),
+                f.ctx.bv_val( 31, 8 ) ), f.ctx.bool_val( true ) );
+
+            const auto elsewhere = address == f.pointer( 9 );
             SYMSALA_CHECK_EXPR( f.solvers, f.storage().read( 9 ).initialized, elsewhere );
 
             auto sibling = f.memory.fork( f.state );
@@ -323,7 +323,7 @@ SYMSALA_TEST( array_backed_memory_operations )
             const auto first = f.load( symbolic, 1 );
             const auto second = f.load( f.offset( symbolic, 1 ), 1 );
             auto solver = f.solvers.create();
-            solver.add( f.ctx.make( Expr::Op::Distinct, first, second ) );
+            solver.add( first != second );
             SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
 
             auto store = f.store_spec( 1 );
@@ -369,7 +369,7 @@ SYMSALA_TEST( array_backed_memory_operations )
             f.storage().write( address, { f.ctx.bv_val( 0x34, 8 ), initialized } );
             f.store( f.offset( address, 1 ), f.ctx.bv_val( 0x12, 8 ) );
             auto step = f.memory.load( f.memory.fork( f.state ), address, f.load_spec( 2 ) );
-            f.check_conditional_load( step, f.ctx.make( Expr::Op::Not, initialized ),
+            f.check_conditional_load( step, !initialized,
                 f.ctx.bv_val( 0x1234, 16 ) );
 
             auto spec = f.load_spec( 2 );
@@ -378,8 +378,8 @@ SYMSALA_TEST( array_backed_memory_operations )
             spec.fallback = f.ctx.bv_val( 0x9876, 16 );
             auto conditional = f.memory.load( f.memory.fork( f.state ), address, spec );
             f.check_conditional_load( conditional,
-                f.ctx.make( Expr::Op::And, enable, f.ctx.make( Expr::Op::Not, initialized ) ),
-                f.ctx.make( Expr::Op::Ite, enable, f.ctx.bv_val( 0x1234, 16 ), *spec.fallback ) );
+                enable && !initialized,
+                ite( enable, f.ctx.bv_val( 0x1234, 16 ), *spec.fallback ) );
 
             spec.enable = f.ctx.bool_val( false );
             auto disabled = f.memory.load( f.memory.fork( f.state ), address, spec );
@@ -389,9 +389,9 @@ SYMSALA_TEST( array_backed_memory_operations )
             const auto second_initialized = f.ctx.fresh( "second_initialized", f.ctx.bool_sort() );
             f.storage().write( f.offset( address, 1 ),
                 { f.ctx.bv_val( 0x12, 8 ), second_initialized } );
-            const auto both = f.ctx.make( Expr::Op::And, initialized, second_initialized );
+            const auto both = initialized && second_initialized;
             auto combined = f.memory.load( f.memory.fork( f.state ), address, f.load_spec( 2 ) );
-            f.check_conditional_load( combined, f.ctx.make( Expr::Op::Not, both ),
+            f.check_conditional_load( combined, !both,
                 f.ctx.bv_val( 0x1234, 16 ) );
 
             f.storage().write( f.offset( address, 1 ), f.byte( 0, false ) );

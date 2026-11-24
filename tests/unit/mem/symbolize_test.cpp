@@ -11,7 +11,7 @@ namespace sala::sym::test
 void check_can_differ( MemoryFixture &f, const Expr &lhs, const Expr &rhs )
 {
     auto solver = f.solvers.create();
-    solver.add( f.ctx.make( Expr::Op::Distinct, lhs, rhs ) );
+    solver.add( lhs != rhs );
     SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
 }
 
@@ -47,7 +47,7 @@ SYMSALA_TEST( symbolize )
             check_can_differ( f, first, second );
 
             auto solver = f.solvers.create();
-            solver.add( f.ctx.make( Expr::Op::Eq, first, second ) );
+            solver.add( first == second );
 
             SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
         } );
@@ -91,7 +91,7 @@ SYMSALA_TEST( symbolize )
 
                 SYMSALA_CHECK( !byte.is_numeral() );
 
-                solver.add( f.ctx.make( Expr::Op::Eq, byte, f.ctx.bv_val( offset % 251, 8 ) ) );
+                solver.add( byte == f.ctx.bv_val( offset % 251, 8 ) );
             }
 
             SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
@@ -186,8 +186,7 @@ SYMSALA_TEST( symbolize )
             MemoryFixture::accept( f.state, f.memory.symbolize( std::move( f.state ),
                 address, f.ctx.bv_val( 4, 128 ) ) );
             const auto old = f.load( address, 4 );
-            const auto huge = f.ctx.make( Expr::Op::Shl,
-                f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( 64, 128 ) );
+            const auto huge = shl( f.ctx.bv_one( 128 ), f.ctx.bv_val( 64, 128 ) );
 
             f.fault( f.memory.symbolize( std::move( f.state ), address, huge ),
                 mem::FaultKind::OutOfBounds );

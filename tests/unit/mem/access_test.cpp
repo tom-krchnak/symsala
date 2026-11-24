@@ -243,7 +243,7 @@ SYMSALA_TEST( memory_access )
                 f.memory.load( std::move( f.state ), address, spec ) );
 
             SYMSALA_CHECK_EXPR( f.solvers, value,
-                f.ctx.make( Expr::Op::Ite, enable, f.ctx.bv_val( 0, 32 ), *spec.fallback ) );
+                ite( enable, f.ctx.bv_zero( 32 ), *spec.fallback ) );
             SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
         } );
 
@@ -259,8 +259,7 @@ SYMSALA_TEST( memory_access )
 
             SYMSALA_CHECK_EQUAL( step.size(), 2u );
             SYMSALA_CHECK_EXPR( f.solvers, step[ 0 ].guard, enable );
-            SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
-                f.ctx.make( Expr::Op::Not, enable ) );
+            SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard, !enable );
 
             auto &enabled = MemoryFixture::success( step, 0 );
             auto &disabled = MemoryFixture::success( step, 1 );
@@ -343,7 +342,7 @@ SYMSALA_TEST( memory_access )
             const auto byte = MemoryFixture::accept( enabled.state(),
                 f.memory.load( std::move( enabled.state() ), address, f.load_spec( 1 ) ) );
 
-            SYMSALA_CHECK_EXPR( f.solvers, byte, f.ctx.make( Expr::Op::ZExt, bit, 7 ) );
+            SYMSALA_CHECK_EXPR( f.solvers, byte, zext( bit, 7 ) );
             f.fault( f.memory.load( std::move( disabled.state() ), address, f.load_spec( 1 ) ),
                 mem::FaultKind::Uninitialized );
             f.fault( f.memory.load( std::move( f.state ), address, f.load_spec( 1 ) ),
@@ -358,7 +357,7 @@ SYMSALA_TEST( memory_access )
                 f.memory.load( std::move( enabled.state() ), address, load_spec ) );
 
             SYMSALA_CHECK_EXPR( f.solvers, value,
-                f.ctx.make( Expr::Op::Ite, enable, bit, *load_spec.fallback ) );
+                ite( enable, bit, *load_spec.fallback ) );
         } );
 
         subtest( prefix + "unsupported_sub_byte_layouts_do_not_mutate_memory", [ = ]
@@ -475,8 +474,7 @@ SYMSALA_TEST( memory_access )
 
                 SYMSALA_CHECK_EQUAL( step.size(), 2u );
                 SYMSALA_CHECK_EXPR( f.solvers, step[ 0 ].guard, spec.enable );
-                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
-                    f.ctx.make( Expr::Op::Not, spec.enable ) );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard, !spec.enable );
 
                 SYMSALA_CHECK( !step[ 0 ].is_success() );
 
@@ -529,8 +527,7 @@ SYMSALA_TEST( memory_access )
 
                 SYMSALA_CHECK_EQUAL( step.size(), 2u );
                 SYMSALA_CHECK_EXPR( f.solvers, step[ 0 ].guard, spec.enable );
-                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
-                    f.ctx.make( Expr::Op::Not, spec.enable ) );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard, !spec.enable );
 
                 SYMSALA_CHECK( !step[ 0 ].is_success() );
 
@@ -573,8 +570,7 @@ SYMSALA_TEST( memory_access )
             {
                 SYMSALA_CHECK_EQUAL( step.size(), 2u );
                 SYMSALA_CHECK_EXPR( f.solvers, step[ 0 ].guard, load_spec.enable );
-                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard,
-                    f.ctx.make( Expr::Op::Not, load_spec.enable ) );
+                SYMSALA_CHECK_EXPR( f.solvers, step[ 1 ].guard, !load_spec.enable );
 
                 SYMSALA_CHECK( !step[ 0 ].is_success() );
 
@@ -662,13 +658,13 @@ SYMSALA_TEST( memory_access )
             const auto predicate = f.ctx.fresh( "predicate", f.ctx.bool_sort() );
             auto load_spec = f.load_spec( 4 );
             auto store_spec = f.store_spec( 4 );
-            load_spec.enable = f.ctx.make( Expr::Op::Eq, predicate, predicate );
+            load_spec.enable = predicate == predicate;
             const auto value = MemoryFixture::accept( f.state,
                 f.memory.load( std::move( f.state ), address, load_spec ) );
 
             SYMSALA_CHECK_EQUAL( value.numeral_u64(), 0u );
 
-            store_spec.enable = f.ctx.make( Expr::Op::Not, load_spec.enable );
+            store_spec.enable = !load_spec.enable;
             store_spec.access.byte_extent = 0;
             store_spec.access.alignment = 3;
             store_spec.access.byte_order = ByteOrder::Big;

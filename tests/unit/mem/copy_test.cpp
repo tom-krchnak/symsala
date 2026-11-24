@@ -288,8 +288,7 @@ SYMSALA_TEST( copy )
 
             SYMSALA_CHECK_EQUAL( f.load( dst, 4 ).numeral_u64(), 123u );
 
-            const auto too_large = f.ctx.make( Expr::Op::Shl,
-                f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( 64, 128 ) );
+            const auto too_large = shl( f.ctx.bv_one( 128 ), f.ctx.bv_val( 64, 128 ) );
 
             f.fault( f.memory.copy( std::move( f.state ), dst, src,
                 too_large, mem::OverlapPolicy::Allow ), mem::FaultKind::OutOfBounds );
@@ -428,7 +427,7 @@ SYMSALA_TEST( copy )
                 mem::AllocRequest{ .size = f.value( 8, bits ) } );
 
             f.memory->store( *f.state, address, 8, f.value( 0x0807060504030201ULL, 64 ) );
-            f.set_local( 0, f.ctx.make( Expr::Op::Add, address, f.value( 1, bits ) ) );
+            f.set_local( 0, address + f.value( 1, bits ) );
             f.set_local( 1, address );
             f.set_local( 2, 7 );
             f.add( Opcode::MEMCPY, {

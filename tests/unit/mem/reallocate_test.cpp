@@ -302,8 +302,7 @@ SYMSALA_TEST( reallocate )
         {
             MemoryFixture f( bits );
             const auto old = f.allocate( 4 );
-            const auto too_large = f.ctx.make( Expr::Op::Shl,
-                f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( bits, 128 ) );
+            const auto too_large = shl( f.ctx.bv_one( 128 ), f.ctx.bv_val( bits, 128 ) );
 
             f.incomplete( f.memory.reallocate( std::move( f.state ), old, too_large ),
                 mem::IncompleteKind::ResourceLimit );

@@ -56,8 +56,7 @@ struct ArrayStorageFixture : MemoryFixture
             mem::FaultKind::Uninitialized );
         SYMSALA_CHECK_EXPR( solvers, step[ 0 ].guard, failure );
         SYMSALA_CHECK( step[ 1 ].is_success() );
-        SYMSALA_CHECK_EXPR( solvers, step[ 1 ].guard,
-            ctx.make( Expr::Op::Not, failure ) );
+        SYMSALA_CHECK_EXPR( solvers, step[ 1 ].guard, !failure );
         SYMSALA_CHECK_EXPR( solvers, step[ 1 ].value(), value );
     }
 };

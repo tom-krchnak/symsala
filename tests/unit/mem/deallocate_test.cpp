@@ -47,7 +47,7 @@ SYMSALA_TEST( deallocate )
             f.store( address, f.ctx.bv_val( 42, 32 ) );
 
             f.deallocate( f.pointer( 0 ) );
-            f.deallocate( f.ctx.make( Expr::Op::Sub, address, address ) );
+            f.deallocate( address - address );
 
             SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 42u );
         } );
@@ -306,8 +306,8 @@ SYMSALA_TEST( deallocate )
             MemoryFixture f( bits );
             const auto address = f.allocate( 4 );
             const auto max = f.pointer( f.memory.layout().max() );
-            const auto wrapped_null = f.ctx.make( Expr::Op::Add, max, f.pointer( 1 ) );
-            const auto wrapped_base = f.ctx.make( Expr::Op::Add, max, f.pointer( 2 ) );
+            const auto wrapped_null = max + f.pointer( 1 );
+            const auto wrapped_base = max + f.pointer( 2 );
 
             SYMSALA_CHECK_EQUAL( address.numeral_u64(), 1u );
             f.deallocate( wrapped_null );
@@ -323,8 +323,8 @@ SYMSALA_TEST( deallocate )
             MemoryFixture f( bits );
             const auto address = f.allocate( 4 );
             const auto condition = f.ctx.fresh( "choose_free", f.ctx.bool_sort() );
-            const auto ambiguous = f.ctx.make( Expr::Op::Ite, condition, address, f.pointer( 0 ) );
-            const auto same_base = f.ctx.make( Expr::Op::Ite, condition, address, address );
+            const auto ambiguous = ite( condition, address, f.memory.null_ptr() );
+            const auto same_base = ite( condition, address, address );
 
             f.incomplete( f.memory.deallocate( std::move( f.state ), ambiguous ) );
             SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
@@ -568,7 +568,7 @@ SYMSALA_TEST( deallocate )
                 mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.memory->store( *f.state, target, 4, f.value( 73, 32 ) );
             const auto condition = f.ctx.fresh( "free_or_null", f.ctx.bool_sort() );
-            const auto pointer = f.ctx.make( Expr::Op::Ite, condition, target, f.value( 0, bits ) );
+            const auto pointer = ite( condition, target, f.memory->null_ptr() );
             f.set_local( 0, pointer );
             f.add( Opcode::FREE, { { 0, Descriptor::LOCAL } } );
 
@@ -584,7 +584,7 @@ SYMSALA_TEST( deallocate )
             const auto address = f.memory->allocate( *f.state,
                 mem::AllocRequest{ .size = f.value( 4, bits ) } );
             f.memory->store( *f.state, address, 4, f.value( 91, 32 ) );
-            const auto interior = f.ctx.make( Expr::Op::Add, address, f.value( 1, bits ) );
+            const auto interior = address + f.value( 1, bits );
 
             f.set_local( 0, interior );
             f.add( Opcode::FREE, { { 0, Descriptor::LOCAL } } );

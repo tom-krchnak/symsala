@@ -59,7 +59,7 @@ struct MemoryFixture
 
     Expr offset( const Expr &address, u64 bytes )
     {
-        return ctx.make( Expr::Op::Add, address, pointer( bytes ) );
+        return address + pointer( bytes );
     }
 
     Expr allocate( u64 size, mem::StorageDuration duration = mem::StorageDuration::Heap,

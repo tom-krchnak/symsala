@@ -67,8 +67,8 @@ SYMSALA_TEST( fill )
             for ( u64 i = 0; i < 4; ++i )
                 SYMSALA_CHECK_EXPR( f.solvers, f.load( f.offset( address, i ), 1 ), byte );
 
-            const auto pair = f.ctx.make( Expr::Op::Concat, byte, byte );
-            const auto expected = f.ctx.make( Expr::Op::Concat, pair, pair );
+            const auto pair = sala::sym::concat( byte, byte );
+            const auto expected = sala::sym::concat( pair, pair );
 
             SYMSALA_CHECK_EXPR( f.solvers, f.load( address, 4 ), expected );
         } );
@@ -78,8 +78,7 @@ SYMSALA_TEST( fill )
             MemoryFixture f( bits );
             const auto address = f.allocate( 4 );
             f.store( address, f.ctx.bv_val( 0xffffffff, 32 ) );
-            const auto byte = f.ctx.make( Expr::Op::Add,
-                f.ctx.bv_val( 0xff, 8 ), f.ctx.bv_val( 1, 8 ) );
+            const auto byte = f.ctx.bv_ones( 8 ) + f.ctx.bv_one( 8 );
 
             f.fill( address, byte, 4 );
 
@@ -171,8 +170,7 @@ SYMSALA_TEST( fill )
 
             SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0xababababu );
 
-            const auto huge = f.ctx.make( Expr::Op::Shl,
-                f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( 64, 128 ) );
+            const auto huge = shl( f.ctx.bv_one( 128 ), f.ctx.bv_val( 64, 128 ) );
             f.fault( f.memory.fill( std::move( f.state ), address, byte, huge ),
                 mem::FaultKind::OutOfBounds );
         } );

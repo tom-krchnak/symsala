@@ -7,7 +7,6 @@ target_sources(symsala-lib
         types.hpp
         memory.cpp
         memory.hpp
-        state.cpp
         state.hpp
         step.hpp
         storage.hpp

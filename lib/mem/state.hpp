@@ -1,13 +1,10 @@
 #pragma once
 
-#include "core/types.hpp"
+#include "mem/types.hpp"
 
 
 namespace sala::sym::mem
 {
-
-using ScopeId  = u64;
-using ObjectId = u64;
 
 struct Data;
 

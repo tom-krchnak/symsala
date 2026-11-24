@@ -6,53 +6,13 @@
 #include "expr/expr.hpp"
 #include "mem/state.hpp"
 #include "mem/step.hpp"
+#include "mem/types.hpp"
 
 
 namespace sala::sym
 {
 
 struct Unit {};
-
-using Extent = Expr;
-
-enum class StorageDuration
-{
-    Global,
-    Stack,
-    Heap,
-};
-
-enum class InitialContents
-{
-    Uninitialized,
-    Zero,
-    Symbolic,
-};
-
-struct Permissions
-{
-    bool read = true;
-    bool write = true;
-
-    bool operator==( const Permissions & ) const = default;
-};
-
-struct AllocRequest
-{
-    Extent size;
-    u64 alignment = 1;
-
-    StorageDuration duration = StorageDuration::Heap;
-    opt< mem::ScopeId > scope;
-    InitialContents contents = InitialContents::Uninitialized;
-    Permissions permissions;
-};
-
-enum class AccessKind
-{
-    Read,
-    Write,
-};
 
 enum class SubBytePolicy
 {

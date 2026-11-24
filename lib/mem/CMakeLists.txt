@@ -2,6 +2,9 @@ target_sources(symsala-lib
     PRIVATE
         allocator.cpp
         allocator.hpp
+        error.hpp
+        outcome.hpp
+        types.hpp
         memory.cpp
         memory.hpp
         state.cpp

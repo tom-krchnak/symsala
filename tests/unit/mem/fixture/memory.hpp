@@ -18,7 +18,6 @@ struct MemoryFixture
     static mem::Success< mem::State, T > &success( mem::Memory::Step< T > &step, u64 index = 0 )
     {
         SYMSALA_CHECK( step[ index ].guard.is_bool() );
-        SYMSALA_CHECK_EQUAL( step.precision.kind, mem::Precision::Exact );
 
         auto *result = std::get_if< mem::Success< mem::State, T > >( &step[ index ].result );
 
@@ -32,8 +31,6 @@ struct MemoryFixture
     {
         SYMSALA_CHECK_EQUAL( step.size(), 1u );
         SYMSALA_CHECK( step.first.guard.is_true() );
-        const auto precision = step.precision.kind;
-        SYMSALA_CHECK_EQUAL( precision, mem::Precision::Exact );
 
         auto *success = std::get_if< mem::Success< mem::State, T > >( &step.first.result );
         SYMSALA_CHECK( success );

@@ -39,9 +39,6 @@ static T apply( State &state, mem::Memory::Step< T > step )
         selected = &outcome;
     }
 
-    if ( step.precision.kind != mem::Precision::Exact )
-        throw UNSUPPORTED( "non-exact memory outcomes" );
-
     if ( !selected )
     {
         throw MemoryFailure( step.first.guard.ctx().bool_val( true ),

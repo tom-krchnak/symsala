@@ -12,23 +12,6 @@
 namespace sala::sym::mem
 {
 
-enum class Precision
-{
-    Exact,
-    UnderApproximation,
-    OverApproximation,
-    MixedOrUnknown
-};
-
-struct PrecisionEffect
-{
-    Precision kind = Precision::Exact;
-    std::string reason;
-
-    opt< Expr > restriction;
-    opt< Expr > unhandled;
-};
-
 template< typename State, typename T >
 struct Step
 {
@@ -169,7 +152,6 @@ struct Step
     Outcome first;
     std::vector< Outcome > alternatives;
 
-    PrecisionEffect precision;
 };
 
 } // namespace sala::sym::mem

@@ -1,5 +1,6 @@
 #include "expr/context.hpp"
 #include "smt_be/provider.hpp"
+#include "smt/error.hpp"
 
 #include <array>
 #include <vector>
@@ -121,6 +122,18 @@ Expr Context::array_store( const Expr &array, const Expr &index, const Expr &val
     ASSERT( !value.is_bv() || value.width() == array.sort().elem_width() );
 
     return make( Op::Store, array, index, value );
+}
+
+Expr Context::fp_canonical_bits( const Expr &floating )
+{
+    ASSERT( floating.valid() && &floating.ctx() == this && floating.is_fp() );
+    const auto width = floating.width();
+    if ( width != 32 && width != 64 )
+        throw smt::Unsupported( "canonical FP bits support 32/64-bit formats" );
+
+    const auto canonical = bv_val( width == 32 ? 0x7fc00000ULL : 0x7ff8000000000000ULL, width );
+    return make( Op::Ite, make( Op::FpIsNaN, floating ), canonical,
+        make( Op::FpToBits, floating ) );
 }
 
 } // namespace sala::sym::expr

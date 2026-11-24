@@ -60,6 +60,7 @@ Expr::~Expr()
 
 Expr::Context &Expr::ctx() const
 {
+    ASSERT( valid(), "invalid expression has no context" );
     return *_owner;
 }
 
@@ -88,5 +89,28 @@ std::string Expr::numeral_string() const
     return ctx().backend().numeral_string( _handle );
 }
 
+Expr Expr::extract( u32 high, u32 low ) const
+{
+    ASSERT( is_bv(), "extraction requires a bitvector" );
+    ASSERT( low <= high && high < width(), "invalid extraction range" );
+
+    return ctx().make( Op::Extract, *this, high, low );
+}
+
+bool Expr::identical( const Expr &other ) const
+{
+    if ( _owner != other._owner )
+        return false;
+
+    if ( !_owner )
+        return true;
+
+    return ctx().backend().identical( _handle, other._handle );
+}
+
+u64 Expr::identity_hash() const
+{
+    return ctx().backend().hash( _handle );
+}
 
 } // namespace sala::sym

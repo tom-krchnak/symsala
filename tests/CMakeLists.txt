@@ -15,6 +15,7 @@ add_custom_target(symsala-tests
         exec-terminal-test
         exec-branch-test
         exec-memory-step-test
+        expr-helpers-test
         mem-allocator-test
         mem-deallocate-test
         mem-retire-test

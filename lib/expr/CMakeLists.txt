@@ -5,5 +5,6 @@ target_sources(symsala-lib
         expr.cpp
         expr.hpp
         op.hpp
+        ops.cpp
         sort.hpp
 )

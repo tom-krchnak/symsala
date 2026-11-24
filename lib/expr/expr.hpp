@@ -85,4 +85,65 @@ private:
     // friend class MemoryReader;
 };
 
-} // namespace sala::sym::expr
+Expr ite( const Expr &guard, const Expr &yes, const Expr &no );
+Expr select( const Expr &array, const Expr &index );
+Expr store( const Expr &array, const Expr &index, const Expr &value );
+Expr zext( const Expr &value, u32 extra );
+Expr sext( const Expr &value, u32 extra );
+Expr concat( const Expr &a, const Expr &b );
+Expr extract( const Expr &value, u32 high, u32 low );
+
+Expr eq( const Expr &a, const Expr &b );
+Expr distinct( const Expr &a, const Expr &b );
+Expr implies( const Expr &a, const Expr &b );
+Expr udiv( const Expr &a, const Expr &b );
+Expr sdiv( const Expr &a, const Expr &b );
+Expr urem( const Expr &a, const Expr &b );
+Expr srem( const Expr &a, const Expr &b );
+Expr ult( const Expr &a, const Expr &b );
+Expr ule( const Expr &a, const Expr &b );
+Expr ugt( const Expr &a, const Expr &b );
+Expr uge( const Expr &a, const Expr &b );
+Expr slt( const Expr &a, const Expr &b );
+Expr sle( const Expr &a, const Expr &b );
+Expr sgt( const Expr &a, const Expr &b );
+Expr sge( const Expr &a, const Expr &b );
+Expr shl( const Expr &a, const Expr &b );
+Expr lshr( const Expr &a, const Expr &b );
+Expr ashr( const Expr &a, const Expr &b );
+
+Expr fp_eq( const Expr &a, const Expr &b );
+Expr fp_lt( const Expr &a, const Expr &b );
+Expr fp_le( const Expr &a, const Expr &b );
+Expr fp_gt( const Expr &a, const Expr &b );
+Expr fp_ge( const Expr &a, const Expr &b );
+Expr fp_is_nan( const Expr &value );
+Expr fp_from_bits( const Expr &bits, Expr::Sort target );
+Expr fp_to_bits( const Expr &value );
+Expr fp_convert( const Expr &value, Expr::Sort target );
+Expr fp_to_bv( const Expr &value, u32 width, bool signed_result );
+Expr bv_to_fp( const Expr &bits, Expr::Sort target, bool signed_input );
+
+Expr operator==( const Expr &a, const Expr &b );
+Expr operator!=( const Expr &a, const Expr &b );
+Expr operator+( const Expr &a, const Expr &b );
+Expr operator-( const Expr &a, const Expr &b );
+Expr operator*( const Expr &a, const Expr &b );
+Expr operator/( const Expr &a, const Expr &b );
+Expr operator%( const Expr &a, const Expr &b );
+Expr operator<( const Expr &a, const Expr &b );
+Expr operator<=( const Expr &a, const Expr &b );
+Expr operator>( const Expr &a, const Expr &b );
+Expr operator>=( const Expr &a, const Expr &b );
+Expr operator&( const Expr &a, const Expr &b );
+Expr operator|( const Expr &a, const Expr &b );
+Expr operator^( const Expr &a, const Expr &b );
+Expr operator~( const Expr &value );
+Expr operator!( const Expr &value );
+
+// these operators do not short-circuit
+Expr operator&&( const Expr &a, const Expr &b );
+Expr operator||( const Expr &a, const Expr &b );
+Expr operator-( const Expr &value );
+
+} // namespace sala::sym

@@ -4,7 +4,7 @@
 #include "core/program.hpp"
 #include "core/types.hpp"
 #include "exec/eval/eval.hpp"
-#include "exec/memory.hpp"
+#include "exec/mem/memory.hpp"
 #include "exec/queries.hpp"
 #include "exec/state.hpp"
 #include "expr/context.hpp"

@@ -2,7 +2,7 @@
 
 #include "core/program.hpp"
 #include "exec/eval/outcome.hpp"
-#include "exec/memory.hpp"
+#include "exec/mem/memory.hpp"
 #include "expr/context.hpp"
 
 namespace sala::sym::exec::eval

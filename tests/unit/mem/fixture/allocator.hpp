@@ -1,7 +1,7 @@
 #pragma once
 
 #include "framework.hpp"
-#include "mem/allocator.hpp"
+#include "mem/alloc/concrete.hpp"
 
 
 namespace sala::sym::test

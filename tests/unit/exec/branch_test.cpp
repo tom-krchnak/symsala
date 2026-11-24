@@ -18,7 +18,8 @@ SYMSALA_TEST( symbolic_branches )
         f.successors( 0, { f.false_block, f.true_block } );
         const auto result = f.evaluator->step( *f.state );
         const auto &branch = result_as< exec::eval::Branch >( result );
-        const auto arms = exec::fork_branch( *f.state, branch, f.states, f.queries );
+        exec::BranchTransitions transitions( f.states, f.queries );
+        const auto arms = transitions.apply( *f.state, branch );
 
         SYMSALA_CHECK_EQUAL( arms.size(), 2u );
         SYMSALA_CHECK_EQUAL( f.states.states().size(), 2u );
@@ -61,17 +62,17 @@ SYMSALA_TEST( symbolic_branches )
     {
         BranchFixture f;
         const auto arms = f.fork( f.condition );
+        exec::BranchTransitions transitions( f.states, f.queries );
         for ( const auto &arm : arms )
         {
-            const auto repeated = exec::fork_branch( *arm.state,
-                exec::eval::Branch{ f.condition, f.false_block, f.true_block },
-                f.states, f.queries );
+            const auto repeated = transitions.apply( *arm.state,
+                exec::eval::Branch{ f.condition, f.false_block, f.true_block } );
             SYMSALA_CHECK_EQUAL( repeated.size(), 1u );
             SYMSALA_CHECK( repeated[ 0 ].state == arm.state );
             SYMSALA_CHECK_EQUAL( repeated[ 0 ].block, arm.block );
-            const auto complement = exec::fork_branch( *arm.state,
+            const auto complement = transitions.apply( *arm.state,
                 exec::eval::Branch{ f.ctx.make( Expr::Op::Not, f.condition ),
-                    f.false_block, f.true_block }, f.states, f.queries );
+                    f.false_block, f.true_block } );
             SYMSALA_CHECK_EQUAL( complement.size(), 1u );
             SYMSALA_CHECK( complement[ 0 ].block != arm.block );
         }
@@ -100,11 +101,11 @@ SYMSALA_TEST( symbolic_branches )
         BranchFixture f;
         const auto second = f.ctx.fresh( "second", f.ctx.bool_sort() );
         const auto first = f.fork( f.condition );
+        exec::BranchTransitions transitions( f.states, f.queries );
         for ( const auto &parent : first )
         {
             const auto branch = exec::eval::Branch{ second, f.false_block, f.true_block };
-            const auto children = exec::fork_branch( *parent.state,
-                branch, f.states, f.queries );
+            const auto children = transitions.apply( *parent.state, branch );
 
             SYMSALA_CHECK_EQUAL( children.size(), 2u );
 
@@ -124,7 +125,8 @@ SYMSALA_TEST( symbolic_branches )
         BranchFixture f;
 
         const auto branch = exec::eval::Branch{ f.condition, f.true_block, f.true_block };
-        const auto arms = exec::fork_branch( *f.state, branch, f.states, f.queries );
+        exec::BranchTransitions transitions( f.states, f.queries );
+        const auto arms = transitions.apply( *f.state, branch );
 
         SYMSALA_CHECK_EQUAL( arms.size(), 2u );
 

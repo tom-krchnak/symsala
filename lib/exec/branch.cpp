@@ -2,25 +2,16 @@
 
 #include "expr/context.hpp"
 
-#include <array>
-
 
 namespace sala::sym::exec
 {
-namespace
-{
 
-struct Case
-{
-    Expr guard;
-    u32 block;
-    bool feasible = false;
-    opt< mem::Incomplete > failure;
-};
+BranchTransitions::BranchTransitions( StateManager &states, Queries &queries )
+    : _states( states )
+    , _queries( queries )
+{}
 
-using Cases = std::array< Case, 2 >;
-
-void check_branch( const State &state,
+void BranchTransitions::check_branch( const State &state,
     const eval::Branch &branch, const Expr::Context &ctx )
 {
     ASSERT( state.status == State::Status::Running,
@@ -31,21 +22,25 @@ void check_branch( const State &state,
         "branch condition belongs to a different context" );
 }
 
-std::vector< BranchArm > literal_branch( State &state,
+BranchOutcomes BranchTransitions::literal_branch( State &state,
     const eval::Branch &branch, const Expr &condition )
 {
-    const auto block = condition.is_true() ? branch.true_block : branch.false_block;
-    return { BranchArm{ &state, block, condition.ctx().bool_val( true ), {} } };
+    const auto true_value = condition.ctx().bool_val( true );
+    const auto block = condition.is_true()
+        ? branch.true_block
+        : branch.false_block;
+
+    return { BranchOutcome{ &state, block, true_value, {} } };
 }
 
-void check_feasibility( Cases &cases, const PathCond &path, Queries &queries )
+void BranchTransitions::check_feasibility( Cases &cases, const PathCond &path )
 {
     for ( auto &arm : cases )
     {
         if ( arm.guard.is_false() )
             continue;
 
-        const auto query = queries.may_be_true( arm.guard, path.constraints() );
+        const auto query = _queries.may_be_true( arm.guard, path.constraints() );
 
         if ( const auto *failure = std::get_if< QueryFailure >( &query ) )
             arm.failure = to_incomplete( *failure );
@@ -54,7 +49,8 @@ void check_feasibility( Cases &cases, const PathCond &path, Queries &queries )
     }
 }
 
-const Case *select_original( const Cases &cases )
+const BranchTransitions::Case *
+BranchTransitions::select_original( const Cases &cases )
 {
     if ( cases[ 0 ].feasible )
         return &cases[ 0 ];
@@ -68,24 +64,24 @@ const Case *select_original( const Cases &cases )
     return nullptr;
 }
 
-std::vector< BranchArm > fork_states( State &state, Cases &cases,
-    const Case &original, StateManager &states )
+BranchOutcomes BranchTransitions::fork_states( State &state, Cases &cases,
+    const Case &original )
 {
-    std::vector< BranchArm > arms;
+    BranchOutcomes arms;
     for ( auto &arm : cases )
     {
         if ( !arm.feasible && !arm.failure )
             continue;
 
-        auto &successor = &arm == &original ? state : states.fork( state );
-        arms.push_back( BranchArm{ &successor, arm.block, arm.guard,
+        auto &successor = &arm == &original ? state : _states.fork( state );
+        arms.push_back( BranchOutcome{ &successor, arm.block, arm.guard,
             std::move( arm.failure ) } );
     }
 
     return arms;
 }
 
-void constrain_paths( std::vector< BranchArm > &arms )
+void BranchTransitions::constrain_paths( BranchOutcomes &arms )
 {
     for ( auto &arm : arms )
     {
@@ -94,12 +90,10 @@ void constrain_paths( std::vector< BranchArm > &arms )
     }
 }
 
-} // namespace
-
-std::vector< BranchArm > fork_branch( State &state, const eval::Branch &branch,
-    StateManager &states, Queries &queries )
+BranchOutcomes BranchTransitions::apply(
+    State &state, const eval::Branch &branch )
 {
-    auto &ctx = queries.expr_ctx();
+    auto &ctx = _queries.expr_ctx();
     check_branch( state, branch, ctx );
 
     const auto condition = branch.condition.simplify();
@@ -113,7 +107,7 @@ std::vector< BranchArm > fork_branch( State &state, const eval::Branch &branch,
         Case{ condition, branch.true_block }
     };
 
-    check_feasibility( cases, state.path_cond, queries );
+    check_feasibility( cases, state.path_cond );
     const auto *original = select_original( cases );
     if ( !original )
     {
@@ -121,7 +115,7 @@ std::vector< BranchArm > fork_branch( State &state, const eval::Branch &branch,
         return {};
     }
 
-    auto arms = fork_states( state, cases, *original, states );
+    auto arms = fork_states( state, cases, *original );
     constrain_paths( arms );
 
     return arms;

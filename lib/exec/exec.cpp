@@ -324,7 +324,8 @@ void Executor::handle( State &state, eval::Jump &&target )
 
 void Executor::handle( State &state, eval::Branch &&branch )
 {
-    const auto arms = fork_branch( state, branch, _states, _queries );
+    BranchTransitions transitions( _states, _queries );
+    const auto arms = transitions.apply( state, branch );
     if ( arms.empty() )
     {
         _search->update( state, {} );

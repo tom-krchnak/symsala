@@ -23,4 +23,5 @@ add_custom_target(symsala-tests
         mem-fill-test
         mem-symbolize-test
         mem-reallocate-test
+        mem-array-storage-test
 )

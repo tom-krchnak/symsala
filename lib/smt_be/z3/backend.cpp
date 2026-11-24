@@ -350,7 +350,7 @@ private:
         const auto a = [ & ]( u64 i ) -> Z3_ast
         {
             ASSERT( i < args.size(), "missing operation operand" );
-            return ast( args[i] );
+            return ast( args[ i ] );
         };
 
         const auto arity = [ & ]( u64 n )

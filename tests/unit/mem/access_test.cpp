@@ -103,7 +103,7 @@ SYMSALA_TEST( memory_access )
             MemoryFixture f( bits );
             using Step = mem::Memory::Step< Unit >;
 
-            for ( const auto &[factory, kind] : {
+            for ( const auto &[ factory, kind ] : {
                 std::pair{ &Step::invalid_access, mem::FaultKind::InvalidAccess },
                 std::pair{ &Step::out_of_bounds, mem::FaultKind::OutOfBounds },
                 std::pair{ &Step::uninitialized, mem::FaultKind::Uninitialized },
@@ -118,7 +118,7 @@ SYMSALA_TEST( memory_access )
                 SYMSALA_CHECK_EQUAL( step.first.fault().reason, "fault reason" );
             }
 
-            for ( const auto &[factory, kind] : {
+            for ( const auto &[ factory, kind ] : {
                 std::pair{ &Step::incomplete, mem::IncompleteKind::Unsupported },
                 std::pair{ &Step::enumeration_limit, mem::IncompleteKind::EnumerationLimit },
                 std::pair{ &Step::solver_unknown, mem::IncompleteKind::SolverUnknown },

@@ -297,7 +297,7 @@ void Executor::execute()
         if ( state.status != State::Status::Running )
             continue;
 
-        for ( auto &[child, result] : _eval.step( state ) )
+        for ( auto &[ child, result ] : _eval.step( state ) )
         {
             attempt( *child, [ & ]()
                 { handle_result( *child, std::move( result ) ); } );

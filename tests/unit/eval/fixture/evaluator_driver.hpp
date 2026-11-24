@@ -17,8 +17,10 @@ struct EvaluatorDriver
     {
         auto outcomes = evaluator.step( state );
         SYMSALA_CHECK_EQUAL( outcomes.size(), 1u );
-        auto &[child, result] = outcomes.front();
+
+        auto &[ child, result ] = outcomes.front();
         SYMSALA_CHECK( child == &state );
+
         if ( auto *error = std::get_if< exec::eval::GuardedError >( &result ) )
         {
             auto visitor = []( const auto &failure ) { return failure.reason; };

@@ -13,6 +13,7 @@ namespace sala::sym::mem
 struct SparsePageStorage
 {
     using Byte = std::variant< std::monostate, u8, Expr >;
+
     static constexpr u64 page_size = 256;
 
     const Byte &read( u64 address ) const

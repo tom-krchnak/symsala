@@ -121,7 +121,7 @@ SYMSALA_TEST( execution_query_failures )
             } );
         }
 
-        for ( const auto &[stage, name] : {
+        for ( const auto &[ stage, name ] : {
             std::pair{ QueryStage::PrepareTerms, "prepare_model_terms" },
             std::pair{ QueryStage::Model, "model" },
             std::pair{ QueryStage::Eval, "eval" } } )

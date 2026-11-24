@@ -16,10 +16,33 @@ SYMSALA_TEST( deallocate )
     {
         const auto prefix = std::to_string( bits ) + '_';
 
+        subtest( prefix + "null_pointer_constructors_use_the_target_layout", [ = ]
+        {
+            MemoryFixture f( bits );
+            const auto &memory = f.memory;
+            const auto null = memory.null_ptr();
+
+            SYMSALA_CHECK( null.is_bv() );
+            SYMSALA_CHECK_EQUAL( null.width(), bits );
+            SYMSALA_CHECK_EQUAL( null.numeral_u64(), 0u );
+            SYMSALA_CHECK( &null.ctx() == &f.ctx );
+
+            f.fault( f.memory.load( f.memory.fork( f.state ), null, f.load_spec( 1 ) ),
+                mem::FaultKind::InvalidAccess );
+
+            EvaluatorFixture evaluator( {}, {}, bits );
+            const auto &access = *evaluator.memory;
+            const auto exec_null = access.null_ptr();
+
+            SYMSALA_CHECK_EQUAL( exec_null.width(), bits );
+            SYMSALA_CHECK_EQUAL( exec_null.numeral_u64(), 0u );
+            SYMSALA_CHECK( &exec_null.ctx() == &evaluator.ctx );
+        } );
+
         subtest( prefix + "free_null_is_a_noop", [ = ]
         {
             MemoryFixture f( bits );
-            f.deallocate( f.pointer( 0 ) );
+            f.deallocate( f.memory.null_ptr() );
             const auto address = f.allocate( 4 );
             f.store( address, f.ctx.bv_val( 42, 32 ) );
 

@@ -10,6 +10,11 @@ Memory::Memory( Expr::Context &context, TargetLayout layout )
     , _layout( layout )
 {}
 
+Expr Memory::null_ptr() const
+{
+    return _context.bv_zero( _layout.ptr_bits );
+}
+
 State Memory::initial() const
 {
     return State( make_ptr< mem::Data >( _context, _layout ) );

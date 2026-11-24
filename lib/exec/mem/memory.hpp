@@ -26,6 +26,11 @@ struct MemoryAccess
 
     ~MemoryAccess() = default;
 
+    Expr null_ptr() const
+    {
+        return _memory->null_ptr();
+    }
+
     mem::State initial() const
     {
         return _memory->initial();

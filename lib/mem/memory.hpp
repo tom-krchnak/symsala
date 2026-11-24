@@ -70,6 +70,8 @@ struct Memory
     Expr::Context &expr_ctx() const { return _context; }
     TargetLayout layout() const { return _layout; }
 
+    Expr null_ptr() const;
+
     State initial() const;
 
     State fork( const State &state ) const { return state; }

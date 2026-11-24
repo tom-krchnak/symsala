@@ -304,7 +304,8 @@ SYMSALA_TEST( symbolic_branches )
                     ? mem::IncompleteReason::Unsupported : mem::IncompleteReason::SolverFailure;
 
                 SYMSALA_CHECK_EQUAL( failed.failure->kind, expected );
-                SYMSALA_CHECK_EQUAL( failed.failure->reason, f.faults.reason );
+                SYMSALA_CHECK( failed.failure->reason.find( f.faults.reason )
+                    != std::string::npos );
                 SYMSALA_CHECK( !feasible.failure );
                 SYMSALA_CHECK( feasible.state == f.state );
                 SYMSALA_CHECK( failed.state->path_cond.constraints().empty() );

@@ -1,19 +1,25 @@
 #pragma once
 
-#include <stdexcept>
+#include "core/error.hpp"
+
+#include <string_view>
 
 
 namespace sala::sym::smt
 {
 
-struct BackendFailure : std::runtime_error
+struct BackendFailure : exc::Error
 {
-    using std::runtime_error::runtime_error;
+    explicit BackendFailure( std::string_view reason, exc::loc loc = exc::loc::current() )
+        : Error( loc, "SMT backend failure: ", reason )
+    {}
 };
 
-struct Unsupported : std::runtime_error
+struct Unsupported : exc::Error
 {
-    using std::runtime_error::runtime_error;
+    explicit Unsupported( std::string_view reason, exc::loc loc = exc::loc::current() )
+        : Error( loc, "SMT unsupported: ", reason )
+    {}
 };
 
 

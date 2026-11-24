@@ -243,7 +243,7 @@ struct QueryFailureFixture
 
         SYMSALA_CHECK( error );
         SYMSALA_CHECK_EQUAL( error->kind, kind );
-        SYMSALA_CHECK_EQUAL( error->reason, faults.reason );
+        SYMSALA_CHECK( error->reason.find( faults.reason ) != std::string::npos );
     }
 
     void recovered()

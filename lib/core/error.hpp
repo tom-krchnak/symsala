@@ -41,6 +41,14 @@ private:
     }
 };
 
+struct ExecutionFailure : Error
+{
+    template< typename... Args >
+    explicit ExecutionFailure( loc loc, Args &&... args )
+        : Error( loc, "executor failed: ", std::forward< Args >( args )... )
+    {}
+};
+
 struct Unsupported : Error
 {
     template< typename... Args >
@@ -77,5 +85,6 @@ struct Unsupported : Error
 
 #define       ERROR( ... ) MK_ERROR( ::sala::sym::exc::Error,        __VA_ARGS__ )
 #define UNSUPPORTED( ... ) MK_ERROR( ::sala::sym::exc::Unsupported,  __VA_ARGS__ )
+#define EXECUTION_FAILURE( ... ) MK_ERROR( ::sala::sym::exc::ExecutionFailure, __VA_ARGS__ )
 
 #define UNREACHABLE() unreachable()

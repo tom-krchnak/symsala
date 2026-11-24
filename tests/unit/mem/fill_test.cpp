@@ -247,7 +247,7 @@ SYMSALA_TEST( fill )
 
             const auto result = f.evaluator->step( *f.state );
 
-            SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
+            SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
             SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
             SYMSALA_CHECK_EQUAL( f.memory->load( *f.state, address, 4 ).numeral_u64(),
                 0x55555555u );

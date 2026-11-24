@@ -245,7 +245,7 @@ void Executor::execute()
     }
 }
 
-void Executor::handle_result( State &state, instr::Result &&result )
+void Executor::handle_result( State &state, eval::Result &&result )
 {
     ASSERT( state.status == State::Status::Running, "cannot execute a terminal state" );
 
@@ -257,7 +257,7 @@ void Executor::handle_result( State &state, instr::Result &&result )
     std::visit( std::move( step ), std::move( result ) );
 }
 
-void Executor::handle( State &state, instr::Advance && )
+void Executor::handle( State &state, eval::Advance && )
 {
     ASSERT( !state.frames.empty(), "cannot advance without a frame" );
     ++state.frame().loc.instr;
@@ -266,7 +266,7 @@ void Executor::handle( State &state, instr::Advance && )
     _search->update( state, successors );
 }
 
-void Executor::handle( State &state, instr::Return && )
+void Executor::handle( State &state, eval::Return && )
 {
     ASSERT( !state.frames.empty(), "cannot return without a frame" );
 
@@ -278,7 +278,7 @@ void Executor::handle( State &state, instr::Return && )
 
     if ( !state.frames.empty() )
     {
-        handle( state, instr::Advance{} );
+        handle( state, eval::Advance{} );
         return;
     }
 
@@ -295,7 +295,7 @@ void Executor::handle( State &state, instr::Return && )
     _search->update( state, {} );
 }
 
-void Executor::handle( State &state, instr::Halt && )
+void Executor::handle( State &state, eval::Halt && )
 {
     fail( state, ProgramError{ "halt instruction" }, _ctx.bool_val( true ) );
 }
@@ -314,7 +314,7 @@ void Executor::jump( State &state, u32 block )
     loc.instr = 0;
 }
 
-void Executor::handle( State &state, instr::Jump &&target )
+void Executor::handle( State &state, eval::Jump &&target )
 {
     jump( state, target.block );
 
@@ -322,7 +322,7 @@ void Executor::handle( State &state, instr::Jump &&target )
     _search->update( state, successors );
 }
 
-void Executor::handle( State &state, instr::Branch &&branch )
+void Executor::handle( State &state, eval::Branch &&branch )
 {
     const auto arms = fork_branch( state, branch, _states, _queries );
     if ( arms.empty() )
@@ -348,7 +348,7 @@ void Executor::handle( State &state, instr::Branch &&branch )
         _search->update( state, successors );
 }
 
-void Executor::handle( State &, instr::Call && )
+void Executor::handle( State &, eval::Call && )
 {
     throw UNSUPPORTED( "function calls" );
 }

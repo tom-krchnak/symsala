@@ -1,6 +1,6 @@
 #pragma once
 
-#include "exec/instr/outcome.hpp"
+#include "exec/eval/outcome.hpp"
 #include "exec/queries.hpp"
 #include "exec/state.hpp"
 
@@ -19,6 +19,6 @@ struct BranchArm
 };
 
 std::vector< BranchArm > fork_branch( State &,
-    const instr::Branch &, StateManager &, Queries & );
+    const eval::Branch &, StateManager &, Queries & );
 
 } // namespace sala::sym::exec

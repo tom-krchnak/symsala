@@ -14,7 +14,7 @@ struct BranchFixture : EvaluatorFixture
 
     std::vector< exec::BranchArm > fork( const Expr &predicate )
     {
-        const auto branch = exec::instr::Branch{ predicate, false_block, true_block };
+        const auto branch = exec::eval::Branch{ predicate, false_block, true_block };
         return exec::fork_branch( *state, branch, states, queries );
     }
 
@@ -53,7 +53,7 @@ struct FaultBranchFixture : QueryFailureFixture
 
     std::vector< exec::BranchArm > fork( const Expr &predicate )
     {
-        return exec::fork_branch( *state, exec::instr::Branch{ predicate, 1, 2 },
+        return exec::fork_branch( *state, exec::eval::Branch{ predicate, 1, 2 },
             states, queries );
     }
 

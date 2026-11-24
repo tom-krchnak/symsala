@@ -1,8 +1,8 @@
-#include "exec/instr/eval.hpp"
+#include "exec/eval/eval.hpp"
 
 #include <limits>
 
-namespace sala::sym::exec::instr
+namespace sala::sym::exec::eval
 {
 
 u64 Evaluator::operand_size( const State &state, const Instr &instr, u64 operand ) const
@@ -379,4 +379,4 @@ Result Evaluator::step( State &state )
     }
 }
 
-} // namespace sala::sym::exec::instr
+} // namespace sala::sym::exec::eval

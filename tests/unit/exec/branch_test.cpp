@@ -17,7 +17,7 @@ SYMSALA_TEST( symbolic_branches )
         f.add( Opcode::BRANCH, { { 0, Descriptor::LOCAL } } );
         f.successors( 0, { f.false_block, f.true_block } );
         const auto result = f.evaluator->step( *f.state );
-        const auto &branch = result_as< exec::instr::Branch >( result );
+        const auto &branch = result_as< exec::eval::Branch >( result );
         const auto arms = exec::fork_branch( *f.state, branch, f.states, f.queries );
 
         SYMSALA_CHECK_EQUAL( arms.size(), 2u );
@@ -64,13 +64,13 @@ SYMSALA_TEST( symbolic_branches )
         for ( const auto &arm : arms )
         {
             const auto repeated = exec::fork_branch( *arm.state,
-                exec::instr::Branch{ f.condition, f.false_block, f.true_block },
+                exec::eval::Branch{ f.condition, f.false_block, f.true_block },
                 f.states, f.queries );
             SYMSALA_CHECK_EQUAL( repeated.size(), 1u );
             SYMSALA_CHECK( repeated[ 0 ].state == arm.state );
             SYMSALA_CHECK_EQUAL( repeated[ 0 ].block, arm.block );
             const auto complement = exec::fork_branch( *arm.state,
-                exec::instr::Branch{ f.ctx.make( Expr::Op::Not, f.condition ),
+                exec::eval::Branch{ f.ctx.make( Expr::Op::Not, f.condition ),
                     f.false_block, f.true_block }, f.states, f.queries );
             SYMSALA_CHECK_EQUAL( complement.size(), 1u );
             SYMSALA_CHECK( complement[ 0 ].block != arm.block );
@@ -102,7 +102,7 @@ SYMSALA_TEST( symbolic_branches )
         const auto first = f.fork( f.condition );
         for ( const auto &parent : first )
         {
-            const auto branch = exec::instr::Branch{ second, f.false_block, f.true_block };
+            const auto branch = exec::eval::Branch{ second, f.false_block, f.true_block };
             const auto children = exec::fork_branch( *parent.state,
                 branch, f.states, f.queries );
 
@@ -123,7 +123,7 @@ SYMSALA_TEST( symbolic_branches )
     {
         BranchFixture f;
 
-        const auto branch = exec::instr::Branch{ f.condition, f.true_block, f.true_block };
+        const auto branch = exec::eval::Branch{ f.condition, f.true_block, f.true_block };
         const auto arms = exec::fork_branch( *f.state, branch, f.states, f.queries );
 
         SYMSALA_CHECK_EQUAL( arms.size(), 2u );

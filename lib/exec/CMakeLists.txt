@@ -11,7 +11,7 @@ target_sources(symsala-lib
         memory.cpp
         memory.hpp
 
-        instr/eval.cpp
-        instr/eval.hpp
-        instr/outcome.hpp
+        eval/eval.cpp
+        eval/eval.hpp
+        eval/outcome.hpp
 )

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "framework.hpp"
-#include "exec/instr/eval.hpp"
+#include "exec/eval/eval.hpp"
 
 #include <initializer_list>
 
@@ -32,7 +32,7 @@ struct EvaluatorFixture
         add_function( local_sizes );
 
         memory = make_ptr< exec::MemoryAccess >( program, config, ctx );
-        evaluator = make_ptr< exec::instr::Evaluator >( program, *memory );
+        evaluator = make_ptr< exec::eval::Evaluator >( program, *memory );
 
         state = &states.create( memory->initial() );
         enter( 0 );
@@ -214,7 +214,7 @@ struct EvaluatorFixture
     {
         const auto instr = state->frame().loc.instr;
         const auto result = evaluator->step( *state );
-        SYMSALA_CHECK( std::holds_alternative< exec::instr::Advance >( result ) );
+        SYMSALA_CHECK( std::holds_alternative< exec::eval::Advance >( result ) );
         SYMSALA_CHECK_EQUAL( state->frame().loc.instr, instr );
         return memory->load( *state, local( destination ), bytes( destination ) );
     }
@@ -231,7 +231,7 @@ struct EvaluatorFixture
     smt::Solver solver = solvers.create();
 
     ptr< exec::MemoryAccess > memory;
-    ptr< exec::instr::Evaluator > evaluator;
+    ptr< exec::eval::Evaluator > evaluator;
     exec::StateManager states;
     exec::State *state = nullptr;
 
@@ -253,13 +253,13 @@ private:
 };
 
 template< typename T >
-bool result_is( const exec::instr::Result &result )
+bool result_is( const exec::eval::Result &result )
 {
     return std::holds_alternative< T >( result );
 }
 
 template< typename T >
-const T &result_as( const exec::instr::Result &result )
+const T &result_as( const exec::eval::Result &result )
 {
     const auto *value = std::get_if< T >( &result );
     SYMSALA_CHECK( value );
@@ -267,6 +267,6 @@ const T &result_as( const exec::instr::Result &result )
 }
 
 template< typename T >
-const T &result_as( const exec::instr::Result && ) = delete;
+const T &result_as( const exec::eval::Result && ) = delete;
 
 } // namespace sala::sym::test

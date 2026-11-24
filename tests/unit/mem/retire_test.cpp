@@ -233,7 +233,7 @@ SYMSALA_TEST( stack_scopes )
 
             const auto result = f.evaluator->step( *f.state );
 
-            SYMSALA_CHECK( result_is< exec::instr::Return >( result ) );
+            SYMSALA_CHECK( result_is< exec::eval::Return >( result ) );
             SYMSALA_CHECK( caller_scope != callee_scope );
             SYMSALA_CHECK_EQUAL( f.state->frames.size(), 2u );
             SYMSALA_CHECK_EQUAL(

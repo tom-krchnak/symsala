@@ -3,7 +3,7 @@
 #include "core/config.hpp"
 #include "core/program.hpp"
 #include "core/types.hpp"
-#include "exec/instr/eval.hpp"
+#include "exec/eval/eval.hpp"
 #include "exec/memory.hpp"
 #include "exec/queries.hpp"
 #include "exec/state.hpp"
@@ -48,7 +48,7 @@ private:
     exec::StateManager _states;
     ptr< Searcher > _search;
 
-    instr::Evaluator _eval;
+    eval::Evaluator _eval;
 
 
     void init();
@@ -71,13 +71,13 @@ private:
     template< typename Action >
     void attempt( State &, Action && );
 
-    void handle_result( State &state, instr::Result &&result );
-    void handle( State &, instr::Advance && );
-    void handle( State &, instr::Return && );
-    void handle( State &, instr::Halt && );
-    void handle( State &, instr::Jump && );
-    void handle( State &, instr::Branch && );
-    void handle( State &, instr::Call && );
+    void handle_result( State &state, eval::Result &&result );
+    void handle( State &, eval::Advance && );
+    void handle( State &, eval::Return && );
+    void handle( State &, eval::Halt && );
+    void handle( State &, eval::Jump && );
+    void handle( State &, eval::Branch && );
+    void handle( State &, eval::Call && );
 
     void jump( State &, u32 block );
 };

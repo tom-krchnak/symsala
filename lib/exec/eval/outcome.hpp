@@ -6,7 +6,7 @@
 #include <variant>
 
 
-namespace sala::sym::exec::instr
+namespace sala::sym::exec::eval
 {
 
     struct Advance {};
@@ -34,4 +34,4 @@ namespace sala::sym::exec::instr
     // mem::Memory effects are applied by Evaluator through exec::MemoryAccess.
     using Result = std::variant< Advance, Return, Halt, Jump, Branch, Call >;
 
-} // namespace sala::sym::exec::instr
+} // namespace sala::sym::exec::eval

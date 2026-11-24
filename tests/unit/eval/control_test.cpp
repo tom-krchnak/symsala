@@ -10,7 +10,7 @@
 namespace sala::sym::test
 {
 
-namespace Result = exec::instr;
+namespace Result = exec::eval;
 
 SYMSALA_TEST( control )
 {

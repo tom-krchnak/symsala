@@ -1,11 +1,11 @@
 #pragma once
 
 #include "core/program.hpp"
-#include "exec/instr/outcome.hpp"
+#include "exec/eval/outcome.hpp"
 #include "exec/memory.hpp"
 #include "expr/context.hpp"
 
-namespace sala::sym::exec::instr
+namespace sala::sym::exec::eval
 {
 
 struct Evaluator
@@ -34,4 +34,4 @@ private:
     Result convert( State &, const Instr &, Opcode );
 };
 
-} // namespace sala::sym::exec::instr
+} // namespace sala::sym::exec::eval

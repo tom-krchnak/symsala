@@ -436,7 +436,7 @@ SYMSALA_TEST( deallocate )
 
             const auto result = f.evaluator->step( *f.state );
 
-            SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
+            SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
             SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
             SYMSALA_CHECK_EXPR( f.solvers,
                 f.memory->load( *f.state, f.local( 0 ), bits / 8 ), address );
@@ -454,7 +454,7 @@ SYMSALA_TEST( deallocate )
             for ( unsigned i = 0; i < 2; ++i )
             {
                 const auto result = f.evaluator->step( *f.state );
-                SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
+                SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
                 SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
             }
             SYMSALA_CHECK_EQUAL( f.memory->load( *f.state, f.local( 0 ), bits / 8 ).numeral_u64(), 0u );
@@ -481,7 +481,7 @@ SYMSALA_TEST( deallocate )
                 const auto source = descriptor == Descriptor::LOCAL ? f.local( 0 )
                     : descriptor == Descriptor::PARAMETER ? f.parameter( 0 ) : f.state->statics.at( 0 );
 
-                SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
+                SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
                 SYMSALA_CHECK_EXPR( f.solvers, f.memory->load( *f.state, source, bits / 8 ), target );
                 SYMSALA_CHECK_THROWS_AS( f.memory->deallocate( *f.state, target ), exc::Error );
                 SYMSALA_CHECK_EQUAL( f.state->frame().loc.instr, 0u );
@@ -497,7 +497,7 @@ SYMSALA_TEST( deallocate )
 
             const auto result = f.evaluator->step( *f.state );
 
-            SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
+            SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
             SYMSALA_CHECK_EQUAL( f.memory->load( *f.state, f.state->constants.at( 0 ), bits / 8 ).numeral_u64(), 0u );
         } );
 
@@ -534,7 +534,7 @@ SYMSALA_TEST( deallocate )
             f.set_local( 0, target );
             const auto result = f.evaluator->step( *f.state );
 
-            SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
+            SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
             SYMSALA_CHECK_THROWS_AS( f.memory->load( *f.state, target, 4 ), exc::Error );
         } );
 
@@ -572,7 +572,7 @@ SYMSALA_TEST( deallocate )
 
             f.set_local( 0, address );
             const auto result = f.evaluator->step( *f.state );
-            SYMSALA_CHECK( result_is< exec::instr::Advance >( result ) );
+            SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
         } );
     }
 }

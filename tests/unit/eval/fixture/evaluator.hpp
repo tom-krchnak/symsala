@@ -1,7 +1,9 @@
 #pragma once
 
 #include "framework.hpp"
-#include "exec/eval/eval.hpp"
+#include "eval/fixture/evaluator_driver.hpp"
+#include "eval/fixture/memory_driver.hpp"
+#include "exec/queries.hpp"
 
 #include <initializer_list>
 
@@ -31,8 +33,8 @@ struct EvaluatorFixture
         program.set_entry_function( 0 );
         add_function( local_sizes );
 
-        memory = make_ptr< exec::MemoryAccess >( program, config, ctx );
-        evaluator = make_ptr< exec::eval::Evaluator >( program, *memory );
+        memory = make_ptr< MemoryDriver >( program, config, ctx, states, queries );
+        evaluator = make_ptr< EvaluatorDriver >( program, *memory );
 
         state = &states.create( memory->initial() );
         enter( 0 );
@@ -229,13 +231,15 @@ struct EvaluatorFixture
 
     smt::SolverFactory &solvers = owner.solvers();
     smt::Solver solver = solvers.create();
+    exec::Queries queries{ solvers };
 
-    ptr< exec::MemoryAccess > memory;
-    ptr< exec::eval::Evaluator > evaluator;
+    ptr< MemoryDriver > memory;
+    ptr< EvaluatorDriver > evaluator;
     exec::StateManager states;
     exec::State *state = nullptr;
 
 private:
+
     Expr allocate( u64 size, mem::StorageDuration duration = mem::StorageDuration::Heap,
         opt< mem::ScopeId > scope = {} )
     {

@@ -1,16 +1,173 @@
 #include "exec/eval/eval.hpp"
+#include "expr/context.hpp"
+#include "smt/error.hpp"
 
 #include <limits>
 
 namespace sala::sym::exec::eval
 {
+namespace
+{
 
-u64 Evaluator::operand_size( const State &state, const Instr &instr, u64 operand ) const
+void reject_floating( const Instr &instr, const char *operation )
+{
+    const auto mod = instr.modifier();
+    if ( mod == Modifier::FLOATING || mod == Modifier::FLOATING_UNORDERED )
+        throw UNSUPPORTED( "floating-point ", operation );
+}
+
+void check_widths( const Expr &lhs, const Expr &rhs )
+{
+    ASSERT( lhs.is_bv() && rhs.is_bv() && lhs.width() == rhs.width(),
+        "operands must be bitvectors of equal width" );
+}
+
+struct Inputs
+{
+    u64 first;
+    u64 end;
+};
+
+Inputs inputs( const Instr &instr )
+{
+    switch ( instr.opcode() )
+    {
+        case Opcode::NOP:
+        case Opcode::HALT:
+        case Opcode::RET:
+        case Opcode::JUMP:
+        case Opcode::ADDRESS:
+            return { 0, 0 };
+
+        case Opcode::LOAD:
+        case Opcode::COPY:
+            return { 1, 2 };
+
+        case Opcode::FREE:
+        case Opcode::BRANCH:
+            return { 0, 1 };
+
+        case Opcode::STORE:
+            return { 0, 2 };
+
+        case Opcode::MEMCPY:
+        case Opcode::MEMMOVE:
+        case Opcode::MEMSET:
+            return { 0, 3 };
+
+        case Opcode::MOVEPTR:
+            return { 1, 4 };
+
+        case Opcode::CALL:
+        {
+            if ( instr.descriptors().at( 0 ) != Descriptor::FUNCTION )
+                throw UNSUPPORTED( "indirect calls" );
+
+            return { 1, instr.operands().size() };
+        }
+
+        case Opcode::ADD:
+        case Opcode::SUB:
+        case Opcode::MUL:
+        case Opcode::AND:
+        case Opcode::OR:
+        case Opcode::XOR:
+        case Opcode::SHL:
+        case Opcode::SHR:
+        {
+            reject_floating( instr, "arithmetic" );
+            return { 1, 3 };
+        }
+
+        case Opcode::DIV:
+        case Opcode::REM:
+        {
+            reject_floating( instr, "division" );
+            return { 1, 3 };
+        }
+
+        case Opcode::EQUAL:
+        case Opcode::UNEQUAL:
+        case Opcode::LESS:
+        case Opcode::LESS_EQUAL:
+        case Opcode::GREATER:
+        case Opcode::GREATER_EQUAL:
+        {
+            reject_floating( instr, "comparison" );
+            return { 1, 3 };
+        }
+        case Opcode::EXTEND:
+        case Opcode::TRUNCATE:
+        case Opcode::P2I:
+        case Opcode::I2P:
+        {
+            reject_floating( instr, "conversion" );
+            return { 1, 2 };
+        }
+
+        default:
+        {
+            throw UNSUPPORTED( "instruction opcode: ",
+                static_cast< unsigned >( instr.opcode() ) );
+        }
+    }
+}
+
+template< typename T >
+T *take_success( MemoryOutcome< T > &arm, Outcomes &out )
+{
+    if ( arm.result.has_value() )
+        return &arm.result.value();
+
+    out.push_back( { arm.state, GuardedError{
+        std::move( arm.result.error() ), std::move( arm.guard ) } } );
+
+    return nullptr;
+}
+
+void finish( MemoryOutcomes< Unit > arms, Outcomes &out )
+{
+    for ( auto &arm : arms )
+    {
+        if ( take_success( arm, out ) )
+            out.push_back( { arm.state, Advance{} } );
+    }
+}
+
+template< typename Action >
+void on_state( State &state, Expr::Context &ctx, Outcomes &out, Action &&action )
+{
+    try
+    {
+        action();
+    }
+    catch ( const exc::Unsupported &error )
+    {
+        out.push_back( { &state, GuardedError{
+            mem::Unsupported( error.what() ), ctx.bool_val( true ) } } );
+    }
+    catch ( const smt::Unsupported &error )
+    {
+        out.push_back( { &state, GuardedError{
+            mem::Unsupported( error.what() ), ctx.bool_val( true ) } } );
+    }
+    catch ( const smt::BackendFailure &error )
+    {
+        out.push_back( { &state, GuardedError{
+            mem::SolverFailure( error.what() ), ctx.bool_val( true ) } } );
+    }
+}
+
+} // namespace
+
+u64 Evaluator::operand_size( const State &state,
+    const Instr &instr, u64 operand ) const
 {
     return _program.operand_size( state.frame().loc.func, instr, operand );
 }
 
-Expr Evaluator::operand_address( const State &state, const Instr &instr, u64 operand ) const
+Expr Evaluator::operand_address( const State &state,
+    const Instr &instr, u64 operand ) const
 {
     const auto index = instr.operands().at( operand );
 
@@ -31,63 +188,87 @@ Expr Evaluator::operand_address( const State &state, const Instr &instr, u64 ope
     UNREACHABLE();
 }
 
-Expr Evaluator::read_operand( State &state, const Instr &instr, u64 operand )
+std::vector< Evaluator::OperandPath > Evaluator::read_operands(
+    State &state, const Instr &instr, u64 first, u64 end, Outcomes &out )
 {
-    auto address = operand_address( state, instr, operand );
-    auto size    = operand_size( state, instr, operand );
+    std::vector< OperandPath > paths{ { &state, {} } };
 
-    return _memory.load( state, address, size );
+    for ( u64 i = first; i < end && !paths.empty(); ++i )
+    {
+        std::vector< OperandPath > next;
+
+        for ( const auto &path : paths )
+            read_operand( path, instr, i, next, out );
+
+        paths = std::move( next );
+    }
+
+    return paths;
 }
 
-void Evaluator::write_operand( State &state, const Instr &instr, u64 operand, const Expr &value )
+void Evaluator::read_operand( const OperandPath &path, const Instr &instr,
+    u64 operand, std::vector< OperandPath > &next, Outcomes &out )
 {
-    const auto descriptor = instr.descriptors().at( operand );
-    if ( descriptor == Descriptor::CONSTANT || descriptor == Descriptor::FUNCTION )
+    on_state( *path.state, _ctx, out, [ & ]
+    {
+        const auto address = operand_address( *path.state, instr, operand );
+        const auto size = operand_size( *path.state, instr, operand );
+
+        auto arms = _memory.load( *path.state, address, size );
+        for ( auto &arm : arms )
+        {
+            if ( auto *value = take_success( arm, out ) )
+            {
+                auto &success = next.emplace_back( arm.state, path.values );
+                success.values.push_back( std::move( *value ) );
+            }
+        }
+    } );
+}
+
+void Evaluator::write( State &state, const Instr &instr,
+    const Expr &value, Outcomes &out )
+{
+    const auto desc = instr.descriptors().at( 0 );
+    if ( desc == Descriptor::CONSTANT || desc == Descriptor::FUNCTION )
         throw ERROR( "instruction destination is not writable" );
 
-    auto address = operand_address( state, instr, operand );
-    auto size    = operand_size( state, instr, operand );
+    const auto address = operand_address( state, instr, 0 );
+    const auto size = operand_size( state, instr, 0 );
 
-    _memory.store( state, address, size, value );
+    finish( _memory.store( state, address, size, value ), out );
 }
 
-Result Evaluator::binary( State &state, const Instr &instr, Expr::Op op )
+void Evaluator::load( State &state, const Instr &instr,
+    const Expr &address, Outcomes &out )
 {
-    const auto modifier = instr.modifier();
-    if ( modifier == Modifier::FLOATING || modifier == Modifier::FLOATING_UNORDERED )
-        throw UNSUPPORTED( "floating-point arithmetic" );
+    const auto size = operand_size( state, instr, 0 );
+    auto arms = _memory.load( state, address, size );
 
-    const auto lhs = read_operand( state, instr, 1 );
-    const auto rhs = read_operand( state, instr, 2 );
-    ASSERT( lhs.is_bv() && rhs.is_bv() && lhs.width() == rhs.width(),
-        "binary operands must be bitvectors of equal width" );
-
-    write_operand( state, instr, 0, _ctx.make( op, lhs, rhs ).simplify() );
-    return Advance{};
+    for ( auto &arm : arms )
+    {
+        if ( auto *value = take_success( arm, out ) )
+        {
+            on_state( *arm.state, _ctx, out, [ & ]()
+                { write( *arm.state, instr, *value, out ); } );
+        }
+    }
 }
 
-Result Evaluator::divide( State &state, const Instr &instr, Expr::Op op )
+Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
 {
-    const auto modifier = instr.modifier();
-    if ( modifier == Modifier::FLOATING || modifier == Modifier::FLOATING_UNORDERED )
-        throw UNSUPPORTED( "floating-point division" );
-
-    const auto lhs = read_operand( state, instr, 1 );
-    const auto rhs = read_operand( state, instr, 2 );
-    ASSERT( lhs.is_bv() && rhs.is_bv() && lhs.width() == rhs.width(),
-        "division operands must be bitvectors of equal width" );
-
+    check_widths( lhs, rhs );
     const auto zero = _ctx.bv_val( 0, rhs.width() );
     if ( !_ctx.make( Expr::Op::Eq, rhs, zero ).simplify().is_false() )
         throw UNSUPPORTED( "division with a possibly zero divisor" );
 
     if ( op == Expr::Op::SDiv || op == Expr::Op::SRem )
     {
-        const auto ones = _ctx.make( Expr::Op::BVNot, zero );
+        const auto one   = _ctx.bv_val( 1, lhs.width() );
+        const auto ones  = _ctx.make( Expr::Op::BVNot, zero );
         const auto shift = _ctx.bv_val( lhs.width() - 1, lhs.width() );
-        const auto minimum = _ctx.make( Expr::Op::Shl,
-            _ctx.bv_val( 1, lhs.width() ), shift );
 
+        const auto minimum = _ctx.make( Expr::Op::Shl, one, shift );
         const auto overflow = _ctx.make( Expr::Op::And,
             _ctx.make( Expr::Op::Eq, lhs, minimum ),
             _ctx.make( Expr::Op::Eq, rhs, ones ) ).simplify();
@@ -96,47 +277,12 @@ Result Evaluator::divide( State &state, const Instr &instr, Expr::Op op )
             throw UNSUPPORTED( "signed division with possible overflow" );
     }
 
-    write_operand( state, instr, 0, _ctx.make( op, lhs, rhs ).simplify() );
-    return Advance{};
+    return _ctx.make( op, lhs, rhs ).simplify();
 }
 
-Result Evaluator::copy( State &state, const Instr &instr, mem::OverlapPolicy overlap )
+Expr Evaluator::conversion( const State &state,
+    const Instr &instr, const Expr &value, Opcode opcode )
 {
-    const auto dst = read_operand( state, instr, 0 );
-    const auto src = read_operand( state, instr, 1 );
-    const auto extent = read_operand( state, instr, 2 );
-
-    _memory.copy( state, dst, src, extent, overlap );
-    return Advance{};
-}
-
-Result Evaluator::compare( State &state, const Instr &instr, Expr::Op op )
-{
-    const auto modifier = instr.modifier();
-    if ( modifier == Modifier::FLOATING || modifier == Modifier::FLOATING_UNORDERED )
-        throw UNSUPPORTED( "floating-point comparison" );
-
-    const auto lhs = read_operand( state, instr, 1 );
-    const auto rhs = read_operand( state, instr, 2 );
-    ASSERT( lhs.is_bv() && rhs.is_bv() && lhs.width() == rhs.width(),
-        "comparison operands must be bitvectors of equal width" );
-    ASSERT( operand_size( state, instr, 0 ) == 1, "comparison result must be one byte" );
-
-    const auto condition = _ctx.make( op, lhs, rhs );
-    const auto value = _ctx.make( Expr::Op::Ite, condition,
-        _ctx.bv_val( 1, 8 ), _ctx.bv_val( 0, 8 ) );
-
-    write_operand( state, instr, 0, value.simplify() );
-    return Advance{};
-}
-
-Result Evaluator::convert( State &state, const Instr &instr, Opcode opcode )
-{
-    const auto modifier = instr.modifier();
-    if ( modifier == Modifier::FLOATING || modifier == Modifier::FLOATING_UNORDERED )
-        throw UNSUPPORTED( "floating-point conversion" );
-
-    const auto value = read_operand( state, instr, 1 );
     const auto bytes = operand_size( state, instr, 0 );
     ASSERT( bytes > 0 && bytes <= std::numeric_limits< u32 >::max() / 8,
         "conversion destination width is invalid" );
@@ -151,232 +297,178 @@ Result Evaluator::convert( State &state, const Instr &instr, Opcode opcode )
 
     Expr converted = value;
     if ( target < source )
+    {
         converted = _ctx.make( Expr::Op::Extract, value, target - 1, 0 );
+    }
     else if ( target > source )
     {
-        const bool sign_extend = opcode == Opcode::EXTEND && modifier == Modifier::SIGNED;
+        const bool sign_extend = opcode == Opcode::EXTEND
+            && instr.modifier() == Modifier::SIGNED;
+
         const auto op = sign_extend ? Expr::Op::SExt : Expr::Op::ZExt;
         converted = _ctx.make( op, value, target - source );
     }
 
-    write_operand( state, instr, 0, converted.simplify() );
-    return Advance{};
+    return converted.simplify();
 }
 
-Result Evaluator::step( State &state )
+void Evaluator::evaluate( State &state,
+    const Instr &instr, Values &v, Outcomes &out )
 {
-    if ( state.frames.empty() )
-        throw ERROR( "instruction evaluation requires a frame" );
+    using Op = Expr::Op;
+    const auto opcode = instr.opcode();
+    const bool sign = instr.modifier() == Modifier::SIGNED;
 
-    const auto &loc = state.frame().loc;
-
-    const auto &block = _program.block( loc );
-    const auto &instr = _program.instr( loc );
-
-    const bool is_signed = instr.modifier() == Modifier::SIGNED;
-
-    switch ( instr.opcode() )
+    auto complete = [ & ]( Result result )
     {
-        case Opcode::NOP:  return Advance{};
-        case Opcode::HALT: return Halt{};
-        case Opcode::RET:  return Return{};
+        out.push_back( { &state, std::move( result ) } );
+    };
 
-        case Opcode::ADDRESS:
+    auto save = [ & ]( const Expr &value )
+    {
+        write( state, instr, value, out );
+    };
+
+    auto binary = [ & ]( Op op )
+    {
+        check_widths( v[ 0 ], v[ 1 ] );
+        save( _ctx.make( op, v[ 0 ], v[ 1 ] ).simplify() );
+    };
+
+    auto compare = [ & ]( Op op )
+    {
+        check_widths( v[ 0 ], v[ 1 ] );
+        ASSERT( operand_size( state, instr, 0 ) == 1,
+            "comparison result must be one byte" );
+
+        save( _ctx.make( Expr::Op::Ite, _ctx.make( op, v[ 0 ], v[ 1 ] ),
+            _ctx.bv_val( 1, 8 ), _ctx.bv_val( 0, 8 ) ).simplify() );
+    };
+
+    switch ( opcode )
+    {
+        case Opcode::NOP:  return complete( Advance{} );
+        case Opcode::HALT: return complete( Halt{} );
+        case Opcode::RET:  return complete( Return{} );
+        case Opcode::JUMP:
         {
-            write_operand( state, instr, 0, operand_address( state, instr, 1 ) );
-            return Advance{};
+            const auto &block = _program.block( state.frame().loc );
+            return complete( Jump{ block.successors().at( 0 ) } );
+        }
+        case Opcode::BRANCH:
+        {
+            const auto &block = _program.block( state.frame().loc );
+            const auto zero   = _ctx.bv_val( 0, v[ 0 ].width() );
+
+            auto condition = _ctx.make( Op::Distinct, v[ 0 ], zero ).simplify();
+            const auto first  = block.successors().at( 0 );
+            const auto second = block.successors().at( 1 );
+
+            return complete( Branch{ std::move( condition ), first, second } );
+        }
+        case Opcode::CALL:
+        {
+            const auto operand = instr.operands().at( 0 );
+            return complete( Call{ operand, std::move( v ) } );
         }
 
-        case Opcode::COPY:
-        {
-            write_operand( state, instr, 0, read_operand( state, instr, 1 ) );
-            return Advance{};
-        }
-
-        case Opcode::LOAD:
-        {
-            const auto address = read_operand( state, instr, 1 );
-            const auto size = operand_size( state, instr, 0 );
-            const auto value = _memory.load( state, address, size );
-
-            write_operand( state, instr, 0, value );
-            return Advance{};
-        }
-
+        case Opcode::ADDRESS: return save( operand_address( state, instr, 1 ) );
+        case Opcode::COPY:    return save( v[ 0 ] );
+        case Opcode::LOAD:    return load( state, instr, v[ 0 ], out );
         case Opcode::STORE:
         {
-            const auto address = read_operand( state, instr, 0 );
             const auto size = operand_size( state, instr, 1 );
-            const auto value = read_operand( state, instr, 1 );
+            return finish( _memory.store( state, v[ 0 ], size, v[ 1 ] ), out );
 
-            _memory.store( state, address, size, value );
-            return Advance{};
         }
-
         case Opcode::MEMCPY:
-        {
-            return copy( state, instr, mem::OverlapPolicy::Disallow );
-        }
         case Opcode::MEMMOVE:
         {
-            return copy( state, instr, mem::OverlapPolicy::Allow );
-        }
+            const auto overlap = opcode == Opcode::MEMCPY
+                ? mem::OverlapPolicy::Disallow
+                : mem::OverlapPolicy::Allow;
 
+            auto copy = _memory.copy( state, v[ 0 ], v[ 1 ], v[ 2 ], overlap );
+            return finish( std::move( copy ), out );
+        }
         case Opcode::MEMSET:
         {
-            const auto dst = read_operand( state, instr, 0 );
-            const auto value = read_operand( state, instr, 1 );
-            const auto extent = read_operand( state, instr, 2 );
-
-            _memory.fill( state, dst, value, extent );
-            return Advance{};
+            return finish( _memory.fill( state, v[ 0 ], v[ 1 ], v[ 2 ] ), out );
         }
-
         case Opcode::FREE:
         {
-            const auto address = read_operand( state, instr, 0 );
-            _memory.deallocate( state, address );
-            return Advance{};
+            return finish( _memory.deallocate( state, v[ 0 ] ), out );
+        }
+        case Opcode::MOVEPTR:
+        {
+            const auto width = v[ 0 ].width();
+            ASSERT( width == _memory.layout().ptr_bits, "invalid pointer width" );
+            ASSERT( v[ 1 ].width() == width && v[ 2 ].width() == width,
+                "pointer arithmetic operands must have pointer width" );
+
+            const auto offset = _ctx.make( Op::Mul, v[ 1 ], v[ 2 ] );
+            return save( _ctx.make( Op::Add, v[ 0 ], offset ).simplify() );
         }
 
-        case Opcode::ADD:
-        {
-            return binary( state, instr, Expr::Op::Add );
-        }
-        case Opcode::SUB:
-        {
-            return binary( state, instr, Expr::Op::Sub );
-        }
-        case Opcode::MUL:
-        {
-            return binary( state, instr, Expr::Op::Mul );
-        }
+        case Opcode::ADD: return binary( Op::Add );
+        case Opcode::SUB: return binary( Op::Sub );
+        case Opcode::MUL: return binary( Op::Mul );
+        case Opcode::AND: return binary( Op::BVAnd );
+        case Opcode::OR:  return binary( Op::BVOr );
+        case Opcode::XOR: return binary( Op::BVXor );
+        case Opcode::SHL: return binary( Op::Shl );
+        case Opcode::SHR: return binary( sign ? Op::AShr : Op::LShr );
+
         case Opcode::DIV:
         {
-            const auto op = is_signed ? Expr::Op::SDiv : Expr::Op::UDiv;
-            return divide( state, instr, op );
+            const auto op = sign ? Op::SDiv : Op::UDiv;
+            return save( quotient( v[ 0 ], v[ 1 ], op ) );
         }
         case Opcode::REM:
         {
-            const auto op = is_signed ? Expr::Op::SRem : Expr::Op::URem;
-            return divide( state, instr, op );
-        }
-        case Opcode::AND:
-        {
-            return binary( state, instr, Expr::Op::BVAnd );
-        }
-        case Opcode::OR:
-        {
-            return binary( state, instr, Expr::Op::BVOr );
-        }
-        case Opcode::XOR:
-        {
-            return binary( state, instr, Expr::Op::BVXor );
-        }
-        case Opcode::SHL:
-        {
-            return binary( state, instr, Expr::Op::Shl );
-        }
-        case Opcode::SHR:
-        {
-            const auto op = is_signed ? Expr::Op::AShr : Expr::Op::LShr;
-            return binary( state, instr, op );
+            const auto op = sign ? Op::SRem : Op::URem;
+            return save( quotient( v[ 0 ], v[ 1 ], op ) );
         }
 
-        case Opcode::EQUAL:
-        {
-            return compare( state, instr, Expr::Op::Eq );
-        }
-        case Opcode::UNEQUAL:
-        {
-            return compare( state, instr, Expr::Op::Distinct );
-        }
-        case Opcode::LESS:
-        {
-            const auto op = is_signed ? Expr::Op::Slt : Expr::Op::Ult;
-            return compare( state, instr, op );
-        }
-        case Opcode::LESS_EQUAL:
-        {
-            const auto op = is_signed ? Expr::Op::Sle : Expr::Op::Ule;
-            return compare( state, instr, op );
-        }
-        case Opcode::GREATER:
-        {
-            const auto op = is_signed ? Expr::Op::Sgt : Expr::Op::Ugt;
-            return compare( state, instr, op );
-        }
-        case Opcode::GREATER_EQUAL:
-        {
-            const auto op = is_signed ? Expr::Op::Sge : Expr::Op::Uge;
-            return compare( state, instr, op );
-        }
+        case Opcode::EQUAL:         return compare( Op::Eq );
+        case Opcode::UNEQUAL:       return compare( Op::Distinct );
+        case Opcode::LESS:          return compare( sign ? Op::Slt : Op::Ult );
+        case Opcode::LESS_EQUAL:    return compare( sign ? Op::Sle : Op::Ule );
+        case Opcode::GREATER:       return compare( sign ? Op::Sgt : Op::Ugt );
+        case Opcode::GREATER_EQUAL: return compare( sign ? Op::Sge : Op::Uge );
 
         case Opcode::EXTEND:
-        {
-            return convert( state, instr, Opcode::EXTEND );
-        }
         case Opcode::TRUNCATE:
-        {
-            return convert( state, instr, Opcode::TRUNCATE );
-        }
         case Opcode::P2I:
-        {
-            return convert( state, instr, Opcode::P2I );
-        }
         case Opcode::I2P:
-        {
-            return convert( state, instr, Opcode::I2P );
-        }
-
-        case Opcode::MOVEPTR:
-        {
-            const auto base = read_operand( state, instr, 1 );
-            const auto count = read_operand( state, instr, 2 );
-            const auto size = read_operand( state, instr, 3 );
-
-            ASSERT( base.width() == _memory.layout().ptr_bits, "invalid pointer width" );
-            ASSERT( count.width() == base.width() && size.width() == base.width(),
-                "pointer arithmetic operands must have pointer width" );
-
-            const auto offset = _ctx.make( Expr::Op::Mul, count, size );
-            const auto value = _ctx.make( Expr::Op::Add, base, offset ).simplify();
-
-            write_operand( state, instr, 0, value );
-            return Advance{};
-        }
-
-        case Opcode::JUMP:
-        {
-            return Jump{ block.successors().at( 0 ) };
-        }
-
-        case Opcode::BRANCH:
-        {
-            const auto value = read_operand( state, instr, 0 );
-            const auto zero = _ctx.bv_val( 0, value.width() );
-
-            return Branch{ _ctx.make( Expr::Op::Distinct, value, zero ).simplify(),
-                block.successors().at( 0 ), block.successors().at( 1 ) };
-        }
-
-        case Opcode::CALL:
-        {
-            if ( instr.descriptors().at( 0 ) != Descriptor::FUNCTION )
-                throw UNSUPPORTED( "indirect calls" );
-
-            std::vector< Expr > args;
-            for ( u64 i = 1; i < instr.operands().size(); ++i )
-                args.push_back( read_operand( state, instr, i ) );
-
-            return Call{ instr.operands().at( 0 ), std::move( args ) };
-        }
+            return save( conversion( state, instr, v[ 0 ], opcode ) );
 
         default:
-        {
-            throw UNSUPPORTED( "instruction opcode: ", static_cast< unsigned >( instr.opcode() ) );
-        }
+            UNREACHABLE();
     }
+}
+
+Outcomes Evaluator::step( State &state )
+{
+    Outcomes out;
+    on_state( state, _ctx, out, [ & ]
+    {
+        if ( state.frames.empty() )
+            throw ERROR( "instruction evaluation requires a frame" );
+
+        const auto &instr = _program.instr( state.frame().loc );
+        const auto [ first, end ] = inputs( instr );
+
+        auto operand_paths = read_operands( state, instr, first, end, out );
+
+        for ( auto &[ child, values ] : operand_paths )
+        {
+            on_state( *child, _ctx, out, [ & ]()
+                { evaluate( *child, instr, values, out ); } );
+        }
+    } );
+
+    return out;
 }
 
 } // namespace sala::sym::exec::eval

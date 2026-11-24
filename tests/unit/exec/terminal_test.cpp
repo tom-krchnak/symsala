@@ -223,7 +223,7 @@ SYMSALA_TEST( terminal_results )
                 : std::numeric_limits< u64 >::max() );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
             f.incomplete( mem::IncompleteKind::ResourceLimit );
             SYMSALA_CHECK( !f.state().terminal->location );
             SYMSALA_CHECK( f.state().terminal->guard.is_true() );
@@ -259,7 +259,7 @@ SYMSALA_TEST( terminal_results )
             parameter.set_num_bytes( 2 );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
             f.incomplete();
             SYMSALA_CHECK( !f.state().terminal->location );
 

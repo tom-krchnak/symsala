@@ -8,8 +8,11 @@ target_sources(symsala-lib
         path_cond.hpp
         queries.cpp
         queries.hpp
+
         mem/memory.cpp
         mem/memory.hpp
+        mem/transition.cpp
+        mem/transition.hpp
 
         eval/eval.cpp
         eval/eval.hpp

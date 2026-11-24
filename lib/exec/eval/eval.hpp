@@ -3,7 +3,6 @@
 #include "core/program.hpp"
 #include "exec/eval/outcome.hpp"
 #include "exec/mem/memory.hpp"
-#include "expr/context.hpp"
 
 namespace sala::sym::exec::eval
 {
@@ -14,7 +13,7 @@ struct Evaluator
         : _program( program ), _memory( memory ), _ctx( memory.ctx() )
     {}
 
-    Result step( State &state );
+    Outcomes step( State & );
 
 private:
 
@@ -22,16 +21,29 @@ private:
     MemoryAccess &_memory;
     Expr::Context &_ctx;
 
+    using Values = std::vector< Expr >;
+    struct OperandPath
+    {
+        State *state;
+        Values values;
+    };
+
+
     u64 operand_size( const State &, const Instr &, u64 ) const;
     Expr operand_address( const State &, const Instr &, u64 ) const;
-    Expr read_operand( State &, const Instr &, u64 );
-    void write_operand( State &, const Instr &, u64, const Expr & );
 
-    Result binary( State &, const Instr &, Expr::Op );
-    Result divide( State &, const Instr &, Expr::Op );
-    Result copy( State &, const Instr &, mem::OverlapPolicy );
-    Result compare( State &, const Instr &, Expr::Op );
-    Result convert( State &, const Instr &, Opcode );
+    std::vector< OperandPath > read_operands( State &, const Instr &,
+        u64 first, u64 end, Outcomes & );
+    void read_operand( const OperandPath &, const Instr &, u64 operand,
+        std::vector< OperandPath > &next, Outcomes & );
+
+    void evaluate( State &, const Instr &, Values &, Outcomes & );
+
+    void write( State &, const Instr &, const Expr &, Outcomes & );
+    void load( State &, const Instr &, const Expr &, Outcomes & );
+
+    Expr quotient( const Expr &, const Expr &, Expr::Op );
+    Expr conversion( const State &, const Instr &, const Expr &, Opcode );
 };
 
 } // namespace sala::sym::exec::eval

@@ -9,6 +9,18 @@ namespace sala::sym::test
 
 SYMSALA_TEST( execution_query_failures )
 {
+    subtest( "smt_exceptions_share_the_core_error_base", []
+    {
+        SYMSALA_CHECK_THROWS_AS( throw smt::BackendFailure( "backend failed" ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( throw smt::Unsupported( "unsupported term" ), exc::Error );
+
+        const smt::BackendFailure failure( "backend failed" );
+        const std::string message = failure.what();
+        SYMSALA_CHECK( message.find( __FILE__ ) != std::string::npos );
+        SYMSALA_CHECK( message.find( "SMT backend failure: backend failed" )
+            != std::string::npos );
+    } );
+
     subtest( "failure_conversion_preserves_kind_and_reason", []
     {
         using Kind = exec::QueryFailureKind;

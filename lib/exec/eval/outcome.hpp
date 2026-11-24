@@ -1,13 +1,18 @@
 #pragma once
 
-#include "core/types.hpp"
-#include "expr/expr.hpp"
+#include "exec/state.hpp"
 
 #include <variant>
 
 
 namespace sala::sym::exec::eval
 {
+
+    struct GuardedError
+    {
+        Terminal::Error error;
+        Expr guard;
+    };
 
     struct Advance {};
     struct Return {};
@@ -31,7 +36,17 @@ namespace sala::sym::exec::eval
         std::vector< Expr > args;
     };
 
-    // mem::Memory effects are applied by Evaluator through exec::MemoryAccess.
-    using Result = std::variant< Advance, Return, Halt, Jump, Branch, Call >;
+    using Result = std::variant<
+        Advance, Return, Halt, Jump, Branch, Call,
+        GuardedError
+    >;
+
+    struct Outcome
+    {
+        State *state;
+        Result result;
+    };
+
+    using Outcomes = std::vector< Outcome >;
 
 } // namespace sala::sym::exec::eval

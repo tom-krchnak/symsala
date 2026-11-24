@@ -1,54 +1,79 @@
 #pragma once
 
-#include "core/error.hpp"
 #include "exec/state.hpp"
+#include "utils/expected.hpp"
 
 namespace sala::sym::exec
 {
 
-struct MemoryFailure : exc::Error
-{
-    template< typename Error >
-    MemoryFailure( Expr guard, Error error )
-        : exc::Error( exc::loc::current(), error.reason )
-        , guard( std::move( guard ) )
-        , error( std::move( error ) )
-    {}
+struct Queries;
 
+template< typename T >
+struct MemoryOutcome
+{
+    State *state;
     Expr guard;
-    std::variant< mem::Fault, mem::Incomplete > error;
+    util::expected< T, Terminal::Error > result;
 };
+
+template< typename T >
+using MemoryOutcomes = std::vector< MemoryOutcome< T > >;
 
 struct MemoryAccess
 {
-    MemoryAccess( const Program &program, const ExecConfig &config,
-        Expr::Context &context );
+    MemoryAccess( const Program &, const ExecConfig &, Expr::Context &,
+        StateManager &, Queries & );
 
-    mem::State initial() const { return _memory->initial(); }
-    mem::State fork( const mem::State &state ) const { return _memory->fork( state ); }
+    ~MemoryAccess() = default;
 
-    Expr allocate( State &, const mem::AllocRequest & );
-    void deallocate( State &, const Expr &address );
-    Expr reallocate( State &, const Expr &address, const Expr &extent );
+    mem::State initial() const
+    {
+        return _memory->initial();
+    }
+
+    mem::State fork( const mem::State &state ) const
+    {
+        return _memory->fork( state );
+    }
 
     void retire_scope( State &, mem::ScopeId );
     void retire_frame( State & );
 
-    Expr load( State &, const Expr &address, u64 bytes );
-    void store( State &, const Expr &address, u64 bytes, const Expr &value );
+    MemoryOutcomes< mem::Allocation > allocate( State &, const mem::AllocRequest & );
+    MemoryOutcomes< Expr > reallocate( State &, const Expr &, const Expr & );
+    MemoryOutcomes< Unit > symbolize( State &, const Expr &, const Expr & );
+    MemoryOutcomes< Expr > load( State &, const Expr &, u64 bytes );
+    MemoryOutcomes< Expr > load( State &, const Expr &, const mem::LoadSpec & );
+    MemoryOutcomes< Unit > store( State &, const Expr &, u64 bytes, const Expr & );
+    MemoryOutcomes< Unit > store( State &, const Expr &,
+        const Expr &, const mem::StoreSpec & );
+    MemoryOutcomes< Unit > deallocate( State &, const Expr & );
+    MemoryOutcomes< Unit > copy( State &, const Expr &, const Expr &,
+        const Expr &, mem::OverlapPolicy );
+    MemoryOutcomes< Unit > fill( State &, const Expr &, const Expr &, const Expr & );
 
-    void copy( State &, const Expr &dst, const Expr &src,
-        const Expr &extent, mem::OverlapPolicy );
+    Expr::Context &ctx() const
+    {
+        return _memory->expr_ctx();
+    }
 
-    void fill( State &, const Expr &dst, const Expr &value, const Expr &extent );
-    void symbolize( State &, const Expr &dst, const Expr &extent );
-
-    Expr::Context &ctx() const { return _memory->expr_ctx(); }
-    TargetLayout layout() const { return _memory->layout(); }
+    TargetLayout layout() const
+    {
+        return _memory->layout();
+    }
 
 private:
 
     ptr< mem::Memory > _memory;
+    StateManager &_states;
+    Queries &_queries;
+
+
+    template< typename T >
+    MemoryOutcomes< T > select( State &, mem::Memory::Step< T > );
+
+    mem::LoadSpec load_spec( u64 bytes ) const;
+    mem::StoreSpec store_spec( u64 bytes ) const;
 };
 
 } // namespace sala::sym::exec

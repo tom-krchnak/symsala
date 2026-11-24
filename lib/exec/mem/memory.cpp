@@ -1,4 +1,6 @@
 #include "exec/mem/memory.hpp"
+#include "exec/mem/transition.hpp"
+#include "exec/queries.hpp"
 #include "expr/context.hpp"
 
 #include <limits>
@@ -7,69 +9,122 @@ namespace sala::sym::exec
 {
 
 MemoryAccess::MemoryAccess( const Program &program, const ExecConfig &config,
-    Expr::Context &context )
+        Expr::Context &context, StateManager &states, Queries &queries )
     : _memory( make_memory( program, config, context ) )
-{}
+    , _states( states )
+    , _queries( queries )
+{
+    ASSERT( &queries.expr_ctx() == &context,
+        "memory and queries must share a context" );
+}
+
+template< typename T >
+MemoryOutcomes< T > MemoryAccess::select(
+    State &state, mem::Memory::Step< T > step )
+{
+    ASSERT( state.mem.has_storage(),
+        "memory consumption needs the pre-operation state" );
+
+    return memory_outcomes( state, std::move( step ), _states, _queries );
+}
 
 static mem::AccessSpec access_spec( u64 bytes, mem::AccessKind kind )
 {
     if ( bytes == 0 || bytes > std::numeric_limits< u64 >::max() / 8 )
         throw UNSUPPORTED( "invalid memory access size: ", bytes );
 
-    return mem::AccessSpec{ .value_bits = 8 * bytes, .byte_extent = bytes, .kind = kind };
-}
-
-template< typename T >
-static T apply( State &state, mem::Memory::Step< T > step )
-{
-    using Outcome = mem::Memory::Step< T >::Outcome;
-
-    Outcome *selected = nullptr;
-
-    for ( u64 i = 0; i < step.size(); ++i )
+    return mem::AccessSpec
     {
-        auto &outcome = step[ i ];
-        if ( outcome.guard.is_false() )
-            continue;
+        .value_bits = 8 * bytes,
+        .byte_extent = bytes,
+        .kind = kind
+    };
+}
 
-        if ( !outcome.guard.is_true() || selected )
-            throw UNSUPPORTED( "guarded memory outcomes require execution path splitting" );
-
-        selected = &outcome;
-    }
-
-    if ( !selected )
+mem::LoadSpec MemoryAccess::load_spec( u64 bytes ) const
+{
+    return mem::LoadSpec
     {
-        throw MemoryFailure( step.first.guard.ctx().bool_val( true ),
-            mem::SolverFailure( "memory outcomes did not cover the current path" ) );
-    }
-
-    if ( selected->is_fault() )
-        throw MemoryFailure( selected->guard, selected->fault() );
-
-    if ( selected->is_incomplete() )
-        throw MemoryFailure( selected->guard, selected->incomplete() );
-
-    state.mem = std::move( selected->state() );
-    return std::move( selected->value() );
+        .access = access_spec( bytes, mem::AccessKind::Read ),
+        .enable = ctx().bool_val( true )
+    };
 }
 
-Expr MemoryAccess::allocate( State &state, const mem::AllocRequest &request )
+mem::StoreSpec MemoryAccess::store_spec( u64 bytes ) const
 {
-    auto memory = _memory->fork( state.mem );
-    return apply( state, _memory->allocate( std::move( memory ), request ) ).base;
+    return
+    {
+        .access = access_spec( bytes, mem::AccessKind::Write ),
+        .enable = ctx().bool_val( true )
+    };
 }
 
-void MemoryAccess::deallocate( State &state, const Expr &address )
+MemoryOutcomes< Expr > MemoryAccess::load(
+    State &state, const Expr &address, u64 bytes )
 {
-    auto memory = _memory->fork( state.mem );
-    apply( state, _memory->deallocate( std::move( memory ), address ) );
+    return load( state, address, load_spec( bytes ) );
 }
 
-Expr MemoryAccess::reallocate( State &state, const Expr &address, const Expr &extent )
+MemoryOutcomes< Expr > MemoryAccess::load( State &state,
+    const Expr &address, const mem::LoadSpec &spec )
 {
-    auto memory = _memory->fork( state.mem );
-    return apply( state, _memory->reallocate( std::move( memory ), address, extent ) );
+    auto step = _memory->load( fork( state.mem ), address, spec );
+    return select( state, std::move( step ) );
+}
+
+MemoryOutcomes< Unit > MemoryAccess::store( State &state,
+    const Expr &address, u64 bytes, const Expr &value )
+{
+    return store( state, address, value, store_spec( bytes ) );
+}
+
+MemoryOutcomes< Unit > MemoryAccess::store( State &state,
+    const Expr &address, const Expr &value, const mem::StoreSpec &spec )
+{
+    auto step = _memory->store( fork( state.mem ), address, value, spec );
+    return select( state, std::move( step ) );
+}
+
+MemoryOutcomes< Unit > MemoryAccess::deallocate(
+    State &state, const Expr &address )
+{
+    auto step = _memory->deallocate( fork( state.mem ), address );
+    return select( state, std::move( step ) );
+}
+
+MemoryOutcomes< Unit > MemoryAccess::copy( State &state, const Expr &dst,
+    const Expr &src, const Expr &extent, mem::OverlapPolicy overlap )
+{
+    auto step = _memory->copy( fork( state.mem ), dst, src, extent, overlap );
+    return select( state, std::move( step ) );
+}
+
+MemoryOutcomes< Unit > MemoryAccess::fill( State &state, const Expr &dst,
+    const Expr &value, const Expr &extent )
+{
+    auto step = _memory->fill( fork( state.mem ), dst, value, extent );
+    return select( state, std::move( step ) );
+}
+
+MemoryOutcomes< mem::Allocation > MemoryAccess::allocate(
+    State &state, const mem::AllocRequest &request )
+{
+    auto step = _memory->allocate( fork( state.mem ), request );
+    return select( state, std::move( step ) );
+}
+
+MemoryOutcomes< Expr > MemoryAccess::reallocate( State &state,
+    const Expr &address, const Expr &extent )
+{
+    auto step = _memory->reallocate( fork( state.mem ), address, extent );
+    return select( state, std::move( step ) );
+}
+
+MemoryOutcomes< Unit > MemoryAccess::symbolize( State &state,
+    const Expr &address, const Expr &extent )
+{
+    auto step = _memory->symbolize( fork( state.mem ), address, extent );
+    return select( state, std::move( step ) );
 }
 
 void MemoryAccess::retire_scope( State &state, mem::ScopeId scope )
@@ -91,50 +146,6 @@ void MemoryAccess::retire_frame( State &state )
         memory = _memory->retire_scope( std::move( memory ), scope );
 
     state.mem = _memory->retire_scope( std::move( memory ), frame.scope );
-}
-
-Expr MemoryAccess::load( State &state, const Expr &address, u64 bytes )
-{
-    mem::LoadSpec spec
-    {
-        .access = access_spec( bytes, mem::AccessKind::Read ),
-        .enable = ctx().bool_val( true )
-    };
-
-    auto memory = _memory->fork( state.mem );
-    return apply( state, _memory->load( std::move( memory ), address, spec ) );
-}
-
-void MemoryAccess::store( State &state, const Expr &address, u64 bytes, const Expr &value )
-{
-    mem::StoreSpec spec
-    {
-        .access = access_spec( bytes, mem::AccessKind::Write ),
-        .enable = ctx().bool_val( true )
-    };
-
-    auto memory = _memory->fork( state.mem );
-    apply( state, _memory->store( std::move( memory ), address, value, spec ) );
-}
-
-void MemoryAccess::copy( State &state, const Expr &dst, const Expr &src,
-    const Expr &extent, mem::OverlapPolicy overlap )
-{
-    auto memory = _memory->fork( state.mem );
-    apply( state, _memory->copy( std::move( memory ), dst, src, extent, overlap ) );
-}
-
-void MemoryAccess::fill( State &state, const Expr &dst,
-    const Expr &value, const Expr &extent )
-{
-    auto memory = _memory->fork( state.mem );
-    apply( state, _memory->fill( std::move( memory ), dst, value, extent ) );
-}
-
-void MemoryAccess::symbolize( State &state, const Expr &dst, const Expr &extent )
-{
-    auto memory = _memory->fork( state.mem );
-    apply( state, _memory->symbolize( std::move( memory ), dst, extent ) );
 }
 
 } // namespace sala::sym::exec

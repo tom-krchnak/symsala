@@ -39,7 +39,6 @@ struct BranchFixture : EvaluatorFixture
         return *answer;
     }
 
-    exec::Queries queries{ solvers };
     Expr condition = ctx.fresh( "condition", ctx.bool_sort() );
     u32 false_block = add_block();
     u32 true_block = add_block();

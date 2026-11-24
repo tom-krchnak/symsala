@@ -48,7 +48,7 @@ void rejected_binary_case( Opcode opcode, Modifier modifier, u64 lhs, u64 rhs, u
         f.set_local( 2, 17 );
         f.add_binary( opcode, 2, 0, 1, modifier );
 
-        SYMSALA_CHECK_THROWS_AS( f.evaluate( 2 ), exc::Unsupported );
+        f.evaluator->check_unsupported( *f.state );
         const auto unchanged = f.memory->load( *f.state,
             f.state->frame().locals.at( 2 ), bits / 8 );
 
@@ -160,7 +160,7 @@ SYMSALA_TEST( arithmetic_neg_not_yet_supported )
                 f.set_local( 0, input );
                 f.add_unary( Opcode::NEG, 1, 0, f_mod );
 
-                SYMSALA_CHECK_THROWS_AS( f.evaluate( 1 ), exc::Unsupported );
+                f.evaluator->check_unsupported( *f.state );
             } );
         }
 
@@ -170,7 +170,7 @@ SYMSALA_TEST( arithmetic_neg_not_yet_supported )
             f.set_local( 0, f.ctx.fresh( "floating_bits", f.ctx.bv_sort( bits ) ) );
             f.add_unary( Opcode::NEG, 1, 0, f_mod );
 
-            SYMSALA_CHECK_THROWS_AS( f.evaluate( 1 ), exc::Unsupported );
+            f.evaluator->check_unsupported( *f.state );
         } );
     }
 }

@@ -43,9 +43,8 @@ private:
     Expr::Context &_ctx;
     Queries _queries;
 
-    MemoryAccess _memory;
-
     exec::StateManager _states;
+    MemoryAccess _memory;
     ptr< Searcher > _search;
 
     eval::Evaluator _eval;
@@ -61,6 +60,11 @@ private:
     void enter_entry( State & );
     void enter( State &, u32 function, view< Expr > args, mem::ScopeId scope );
 
+    template< typename T >
+    T setup_result( MemoryOutcomes< T > );
+
+    Expr allocate( State &, const mem::AllocRequest & );
+    void store( State &, const Expr &, u64 bytes, const Expr & );
     Expr allocate_stack( State &, u64 bytes, mem::ScopeId scope );
     Expr extent( u64 bytes ) const;
 
@@ -72,6 +76,7 @@ private:
     void attempt( State &, Action && );
 
     void handle_result( State &state, eval::Result &&result );
+    void handle( State &, eval::GuardedError && );
     void handle( State &, eval::Advance && );
     void handle( State &, eval::Return && );
     void handle( State &, eval::Halt && );

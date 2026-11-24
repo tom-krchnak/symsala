@@ -248,7 +248,7 @@ SYMSALA_TEST( executor_startup )
                 const auto main = f.function( "main", {}, params );
                 f.emit( main, 0, Opcode::RET );
 
-                SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+                SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
                 f.incomplete();
                 SYMSALA_CHECK( !f.state().terminal->location );
             }
@@ -261,7 +261,7 @@ SYMSALA_TEST( executor_startup )
             f.program.function_ref( main ).set_external( true );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
             f.incomplete();
         } );
 
@@ -288,7 +288,7 @@ SYMSALA_TEST( executor_startup )
             f.emit( init, 0, Opcode::RET );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
             f.incomplete();
         } );
 
@@ -302,6 +302,31 @@ SYMSALA_TEST( executor_startup )
             f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+        } );
+
+        subtest( prefix + "setup_memory_failure_stops_initialization", [ = ]
+        {
+            for ( const auto stack : { false, true } )
+            {
+                ExecutorFixture f( bits );
+                const auto main = f.function();
+                f.global( 1 );
+                const auto size = bits == 32 ? u64( 0xffffffff ) : ~u64( 0 );
+                if ( stack )
+                    f.program.function_ref( main ).push_back_local_variable()
+                        .set_num_bytes( size );
+                else
+                    f.global( size );
+
+                f.emit( main, 0, Opcode::RET );
+
+                for ( unsigned attempt = 0; attempt < 2; ++attempt )
+                {
+                    SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
+                    f.incomplete( mem::IncompleteKind::ResourceLimit );
+                    SYMSALA_CHECK( f.state().frames.empty() );
+                }
+            }
         } );
 
         subtest( prefix + "native_object_sizes_are_not_narrowed", [ = ]
@@ -322,7 +347,7 @@ SYMSALA_TEST( executor_startup )
 
                 if ( bits == 32 )
                 {
-                    SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+                    SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
                     f.incomplete();
                 }
                 else

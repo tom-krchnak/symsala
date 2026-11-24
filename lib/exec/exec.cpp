@@ -14,7 +14,7 @@ Executor::Executor( const Program &program, const ExecConfig &config )
     , _smt( _config.solver.provider )
     , _ctx( _smt.terms() )
     , _queries( _smt.solvers() )
-    , _memory( program, _config, _ctx )
+    , _memory( program, _config, _ctx, _states, _queries )
     , _eval( program, _memory )
 {}
 
@@ -40,6 +40,11 @@ RunResult result( const StateManager &states )
     return RunResult::Exhausted;
 }
 
+static bool is_incomplete( const Terminal::Error &error )
+{
+    return std::holds_alternative< mem::Incomplete >( error );
+}
+
 void Executor::fail( State &state, Terminal::Error error, Expr guard )
 {
     ASSERT( state.status == State::Status::Running, "state is already terminal" );
@@ -48,12 +53,13 @@ void Executor::fail( State &state, Terminal::Error error, Expr guard )
 
     const auto location = state.frames.empty()
         ? opt< ProgramLocation >{} : opt< ProgramLocation >{ state.frame().loc };
-    const auto status = std::holds_alternative< mem::Incomplete >( error )
+    const auto status = is_incomplete( error )
         ? State::Status::Incomplete : State::Status::Error;
 
     state.path_cond.add( guard );
     state.terminal = Terminal{ std::move( guard ), location, std::move( error ) };
     state.status = status;
+
     _search->update( state, {} );
 }
 
@@ -63,11 +69,6 @@ void Executor::attempt( State &state, Action &&action )
     try
     {
         action();
-    }
-    catch ( const MemoryFailure &failure )
-    {
-        std::visit( [ & ]( const auto &error )
-            { fail( state, error, failure.guard ); }, failure.error );
     }
     catch ( const exc::Unsupported &error )
     {
@@ -101,7 +102,55 @@ void Executor::init_program()
     _program.entry();
 
     exec::State &initial = _states.create( _memory.initial() );
-    attempt( initial, [ & ] { init_program( initial ); } );
+    try
+    {
+        init_program( initial );
+    }
+    catch ( const exc::Unsupported &error )
+    {
+        fail( initial, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
+        throw EXECUTION_FAILURE( "program initialization: ", error.what() );
+    }
+    catch ( const smt::Unsupported &error )
+    {
+        fail( initial, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
+        throw EXECUTION_FAILURE( "program initialization: ", error.what() );
+    }
+    catch ( const smt::BackendFailure &error )
+    {
+        fail( initial, mem::SolverFailure( error.what() ), _ctx.bool_val( true ) );
+        throw EXECUTION_FAILURE( "program initialization: ", error.what() );
+    }
+}
+
+template< typename T >
+T Executor::setup_result( MemoryOutcomes< T > arms )
+{
+    if ( arms.empty() )
+        throw EXECUTION_FAILURE( "setup memory operation has no feasible outcome" );
+
+    ASSERT( arms.size() == 1, "setup memory operation must have one outcome" );
+    auto &arm = arms.front();
+    if ( !arm.result.has_value() )
+    {
+        const auto reason = std::visit( []( const auto &error )
+            { return error.reason; }, arm.result.error() );
+
+        fail( *arm.state, std::move( arm.result.error() ), std::move( arm.guard ) );
+        throw EXECUTION_FAILURE( "memory setup: ", reason );
+    }
+
+    return std::move( arm.result.value() );
+}
+
+Expr Executor::allocate( State &state, const mem::AllocRequest &request )
+{
+    return setup_result( _memory.allocate( state, request ) ).base;
+}
+
+void Executor::store( State &state, const Expr &address, u64 bytes, const Expr &value )
+{
+    setup_result( _memory.store( state, address, bytes, value ) );
 }
 
 void Executor::init_program( State &initial )
@@ -109,15 +158,16 @@ void Executor::init_program( State &initial )
     for ( const auto &constant : _program.constants() )
     {
         const auto size = extent( constant.num_bytes() );
-        const auto address = _memory.allocate( initial,
-            mem::AllocRequest{ .size = size, .duration = mem::StorageDuration::Global } );
+        const auto address = allocate( initial,
+            mem::AllocRequest{ .size = size,
+                .duration = mem::StorageDuration::Global } );
 
         initial.constants.push_back( address );
 
         for ( u64 i = 0; i < constant.num_bytes(); ++i )
         {
             const auto offset = _ctx.bv_val( i, _memory.layout().ptr_bits );
-            _memory.store( initial, _ctx.make( Expr::Op::Add, address, offset ), 1,
+            store( initial, _ctx.make( Expr::Op::Add, address, offset ), 1,
                 _ctx.bv_val( constant.bytes()[ i ], 8 ) );
         }
     }
@@ -125,8 +175,11 @@ void Executor::init_program( State &initial )
     for ( const auto &variable : _program.statics() )
     {
         const auto size = extent( variable.num_bytes() );
-        initial.statics.push_back( _memory.allocate( initial,
-            mem::AllocRequest{ .size = size, .duration = mem::StorageDuration::Global } ) );
+        const auto address = allocate( initial,
+            mem::AllocRequest{ .size = size,
+                .duration = mem::StorageDuration::Global } );
+
+        initial.statics.push_back( address );
     }
 
     if ( _program.has_initializer() )
@@ -134,7 +187,8 @@ void Executor::init_program( State &initial )
     else
         enter_entry( initial );
 
-    _search->start( initial );
+    if ( initial.status == State::Status::Running )
+        _search->start( initial );
 }
 
 Expr Executor::extent( u64 bytes ) const
@@ -154,14 +208,14 @@ Expr Executor::allocate_stack( State &state, u64 bytes, mem::ScopeId scope )
         .scope = scope
     };
 
-    return _memory.allocate( state, request );
+    return allocate( state, request );
 }
 
 std::vector< Expr > Executor::init_entry( State &state, mem::ScopeId scope )
 {
     const auto &params = _program.entry().parameters();
     if ( params.empty() )
-        return {};
+        return std::vector< Expr >{};
 
     const auto ptr_bytes = _memory.layout().ptr_bits / 8;
     const bool return_buffer = params.size() == 1
@@ -180,7 +234,7 @@ std::vector< Expr > Executor::init_entry( State &state, mem::ScopeId scope )
     if ( main_abi )
     {
         const auto argv = allocate_stack( state, ptr_bytes, scope );
-        _memory.store( state, argv, ptr_bytes,
+        store( state, argv, ptr_bytes,
             _ctx.bv_val( 0, _memory.layout().ptr_bits ) );
 
         args.push_back( _ctx.bv_val( 0, 32 ) );
@@ -215,14 +269,20 @@ void Executor::enter( State &state, u32 function_index,
     Frame frame{ .loc = { .func = function_index }, .scope = scope };
 
     for ( const auto &param : function.parameters() )
-        frame.params.push_back( allocate_stack( state, param.num_bytes(), frame.scope ) );
+    {
+        auto p = allocate_stack( state, param.num_bytes(), frame.scope );
+        frame.params.push_back( std::move( p ) );
+    }
 
     for ( const auto &local : function.local_variables() )
-        frame.locals.push_back( allocate_stack( state, local.num_bytes(), frame.scope ) );
+    {
+        auto l = allocate_stack( state, local.num_bytes(), frame.scope );
+        frame.locals.push_back( std::move( l ) );
+    }
 
     for ( u64 i = 0; i < args.size(); ++i )
     {
-        _memory.store( state, frame.params[ i ],
+        store( state, frame.params[ i ],
             function.parameters()[ i ].num_bytes(), args[ i ] );
     }
 
@@ -237,17 +297,18 @@ void Executor::execute()
         if ( state.status != State::Status::Running )
             continue;
 
-        attempt( state, [ & ]
+        for ( auto &[child, result] : _eval.step( state ) )
         {
-            auto result = _eval.step( state );
-            handle_result( state, std::move( result ) );
-        } );
+            attempt( *child, [ & ]()
+                { handle_result( *child, std::move( result ) ); } );
+        }
     }
 }
 
 void Executor::handle_result( State &state, eval::Result &&result )
 {
-    ASSERT( state.status == State::Status::Running, "cannot execute a terminal state" );
+    ASSERT( state.status == State::Status::Running,
+        "cannot execute a terminal state" );
 
     auto step = [ &state, this ]( auto &&step )
     {
@@ -255,6 +316,11 @@ void Executor::handle_result( State &state, eval::Result &&result )
     };
 
     std::visit( std::move( step ), std::move( result ) );
+}
+
+void Executor::handle( State &state, eval::GuardedError &&error )
+{
+    fail( state, std::move( error.error ), std::move( error.guard ) );
 }
 
 void Executor::handle( State &state, eval::Advance && )
@@ -285,6 +351,9 @@ void Executor::handle( State &state, eval::Return && )
     if ( from_initializer )
     {
         enter_entry( state );
+        if ( state.status != State::Status::Running )
+            return;
+
         State *successors[] = { &state };
         _search->update( state, successors );
 

@@ -126,6 +126,12 @@ struct Step
         alternatives.push_back( std::move( outcome ) );
     }
 
+    void add( Step outcomes )
+    {
+        for ( u64 i = 0; i < outcomes.size(); ++i )
+            add( std::move( outcomes[ i ] ) );
+    }
+
     [[nodiscard]] u64 size() const
     {
         return 1 + alternatives.size();

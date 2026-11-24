@@ -11,6 +11,7 @@ target_sources(symsala-lib
         data.hpp
         types.hpp
 
+        storage/byte.hpp
         storage/pages.hpp
 
         ops/ops.hpp

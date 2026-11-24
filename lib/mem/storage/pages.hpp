@@ -1,18 +1,17 @@
 #pragma once
 
-#include "expr/expr.hpp"
+#include "mem/storage/byte.hpp"
 
 #include <array>
 #include <map>
 #include <memory>
-#include <variant>
 
 namespace sala::sym::mem
 {
 
 struct SparsePageStorage
 {
-    using Byte = std::variant< std::monostate, u8, Expr >;
+    using Byte = mem::Byte;
 
     static constexpr u64 page_size = 256;
 

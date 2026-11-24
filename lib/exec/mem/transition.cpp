@@ -7,10 +7,12 @@
 namespace sala::sym::exec
 {
 
-namespace memory_detail
-{
+MemoryTransitions::MemoryTransitions( StateManager &states, Queries &queries )
+    : _states( states )
+    , _queries( queries )
+{}
 
-void check_cases( const State &state, const Cases &cases,
+void MemoryTransitions::check_cases( const State &state, const Cases &cases,
     Expr::Context &ctx )
 {
     ASSERT( state.status == State::Status::Running,
@@ -23,7 +25,7 @@ void check_cases( const State &state, const Cases &cases,
     }
 }
 
-void add_uncovered( Cases &cases, Expr::Context &ctx )
+void MemoryTransitions::add_uncovered( Cases &cases, Expr::Context &ctx )
 {
     auto covered = ctx.bool_val( false );
     for ( const auto &arm : cases )
@@ -37,8 +39,8 @@ void add_uncovered( Cases &cases, Expr::Context &ctx )
         mem::SolverFailure( "memory outcomes did not cover the current path" ) } );
 }
 
-Cases check_feasibility( Cases cases,
-    const PathCond &path, Queries &queries )
+MemoryTransitions::Cases MemoryTransitions::check_feasibility( Cases cases,
+    const PathCond &path )
 {
     Cases selected;
     for ( auto &arm : cases )
@@ -48,7 +50,7 @@ Cases check_feasibility( Cases cases,
 
         if ( !arm.guard.is_true() || !path.constraints().empty() )
         {
-            const auto query = queries.may_be_true( arm.guard, path.constraints() );
+            const auto query = _queries.may_be_true( arm.guard, path.constraints() );
 
             if ( const auto *failure = std::get_if< QueryFailure >( &query ) )
                 arm.error = to_incomplete( *failure );
@@ -66,7 +68,7 @@ Cases check_feasibility( Cases cases,
     return selected;
 }
 
-const Case &select_original( const Cases &cases )
+const MemoryTransitions::Case &MemoryTransitions::select_original( const Cases &cases )
 {
     for ( const auto &arm : cases )
     {
@@ -77,17 +79,17 @@ const Case &select_original( const Cases &cases )
     return cases.front();
 }
 
-Cases select_cases( const State &state, Cases cases, Queries &queries )
+MemoryTransitions::Cases MemoryTransitions::select_cases( const State &state, Cases cases )
 {
-    auto &ctx = queries.expr_ctx();
+    auto &ctx = _queries.expr_ctx();
     check_cases( state, cases, ctx );
 
     add_uncovered( cases, ctx );
 
-    return check_feasibility( std::move( cases ), state.path_cond, queries );
+    return check_feasibility( std::move( cases ), state.path_cond );
 }
 
-std::vector< State * > fork_states( State &state, const Cases &cases, StateManager &states )
+std::vector< State * > MemoryTransitions::fork_states( State &state, const Cases &cases )
 {
     ASSERT( !cases.empty(), "cannot fork an empty selection" );
 
@@ -99,12 +101,10 @@ std::vector< State * > fork_states( State &state, const Cases &cases, StateManag
         if ( &arm == &original )
             successors.push_back( &state );
         else
-            successors.push_back( &states.fork( state ) );
+            successors.push_back( &_states.fork( state ) );
     }
 
     return successors;
 }
-
-} // namespace memory_detail
 
 } // namespace sala::sym::exec

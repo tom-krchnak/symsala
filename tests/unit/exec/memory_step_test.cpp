@@ -318,7 +318,8 @@ SYMSALA_TEST( guarded_memory_steps )
         auto step = mem::Memory::Step< Expr >::success( f.ctx.bool_val( true ), mem::State{},
             f.ctx.bv_val( 11, 32 ) );
         f.faults.unknown = true;
-        const auto arms = exec::memory_outcomes( state, std::move( step ), states, f.queries );
+        exec::MemoryTransitions transitions( states, f.queries );
+        const auto arms = transitions.apply( state, std::move( step ) );
 
         SYMSALA_CHECK_EQUAL( arms.size(), 1u );
         const auto &error = std::get< mem::Incomplete >( arms[ 0 ].result.error() );
@@ -337,7 +338,8 @@ SYMSALA_TEST( guarded_memory_steps )
             f.ctx.bv_val( 22, 32 ) );
         f.faults.unknown_at = 1;
         f.faults.reason = "timeout";
-        const auto arms = exec::memory_outcomes( state, std::move( step ), states, f.queries );
+        exec::MemoryTransitions transitions( states, f.queries );
+        const auto arms = transitions.apply( state, std::move( step ) );
 
         SYMSALA_CHECK_EQUAL( arms.size(), 2u );
         const auto &error = std::get< mem::Incomplete >( arms[ 0 ].result.error() );

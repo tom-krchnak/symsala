@@ -25,7 +25,8 @@ MemoryOutcomes< T > MemoryAccess::select(
     ASSERT( state.mem.has_storage(),
         "memory consumption needs the pre-operation state" );
 
-    return memory_outcomes( state, std::move( step ), _states, _queries );
+    MemoryTransitions transitions( _states, _queries );
+    return transitions.apply( state, std::move( step ) );
 }
 
 static mem::AccessSpec access_spec( u64 bytes, mem::AccessKind kind )

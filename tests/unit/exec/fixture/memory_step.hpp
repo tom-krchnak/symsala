@@ -69,7 +69,8 @@ struct MemoryStepFixture : EvaluatorFixture
     template< typename T, typename Success >
     void consume( mem::Memory::Step< T > step, Success &&success )
     {
-        record( exec::memory_outcomes( *state, std::move( step ), states, queries ), success );
+        exec::MemoryTransitions transitions( states, queries );
+        record( transitions.apply( *state, std::move( step ) ), success );
     }
 
     template< typename T, typename Success >

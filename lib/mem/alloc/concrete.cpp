@@ -8,55 +8,59 @@
 namespace sala::sym::mem
 {
 
-Allocator::AllocResult Allocator::allocate( TargetLayout layout,
+ConcreteAllocator::AllocResult ConcreteAllocator::allocate( TargetLayout layout,
     const AllocRequest &request, u64 size )
 {
+    using E = util::unexpected< Error >;
+
     if ( request.alignment == 0 )
-        return util::unexpected{ Unsupported( "allocation alignment must not be zero" ) };
+        return E{ Unsupported( "allocation alignment must not be zero" ) };
 
     if ( request.alignment & ( request.alignment - 1 ) )
-        return util::unexpected{
-            Unsupported( "allocation requires power of two alignment" ) };
+        return E{ Unsupported( "allocation requires power of two alignment" ) };
 
     if ( request.duration == StorageDuration::Stack && !request.scope )
-        return util::unexpected{ Unsupported( "stack allocation requires a scope" ) };
+        return E{ Unsupported( "stack allocation requires a scope" ) };
 
     if ( _next_object == std::numeric_limits< ObjectId >::max() )
-        return util::unexpected{ ResourceLimit( "allocation identities exhausted" ) };
+        return E{ ResourceLimit( "allocation identities exhausted" ) };
 
     if ( _next_address == 0 )
-        return util::unexpected{ ResourceLimit( "memory address space exhausted" ) };
+        return E{ ResourceLimit( "memory address space exhausted" ) };
 
     if ( _next_address > layout.max() )
-        return util::unexpected{
-            ResourceLimit( "allocation cursor exceeds pointer width" ) };
+        return E{ ResourceLimit( "allocation cursor exceeds pointer width" ) };
 
     const u64 remainder = _next_address % request.alignment;
     const u64 padding = remainder == 0 ? 0 : request.alignment - remainder;
     if ( padding > layout.max() - _next_address )
-        return util::unexpected{
-            ResourceLimit( "allocation alignment exceeds address space" ) };
+        return E{ ResourceLimit( "allocation alignment exceeds address space" ) };
 
     const u64 base = _next_address + padding;
     const u64 reserved = std::max< u64 >( size, 1 );
     if ( reserved - 1 > layout.max() - base )
-        return util::unexpected{
-            ResourceLimit( "allocation size exceeds address space" ) };
+        return E{ ResourceLimit( "allocation size exceeds address space" ) };
 
-    Allocation allocation{ _next_object, base, size, request.duration,
-        request.scope, request.permissions };
+    Allocation allocation
+    {
+        .id = _next_object++,
+        .base = base,
+        .size = size,
+        .duration = request.duration,
+        .scope = request.scope,
+        .permissions = request.permissions
+    };
+
     _allocs.push_back( allocation );
-
-    ++_next_object;
     _next_address = reserved > layout.max() - base ? 0 : base + reserved;
 
     return allocation;
 }
 
-const Allocator::Allocation *Allocator::find( u64 address ) const
+const ConcreteAllocator::Allocation *ConcreteAllocator::find( u64 address ) const
 {
     const auto after = std::upper_bound( _allocs.begin(), _allocs.end(), address,
-        []( u64 address, const Allocation &allocation ) { return address < allocation.base; } );
+        []( u64 addr, const Allocation &alloc ) { return addr < alloc.base; } );
     if ( after == _allocs.begin() )
         return nullptr;
 
@@ -67,7 +71,8 @@ const Allocator::Allocation *Allocator::find( u64 address ) const
     return &allocation;
 }
 
-opt< Fault > Allocator::check_access( u64 address, u64 extent, AccessKind kind ) const
+opt< Fault > ConcreteAllocator::check_access(
+    u64 address, u64 extent, AccessKind kind ) const
 {
     if ( address == 0 )
         return InvalidAccess( "null memory access" );
@@ -97,7 +102,7 @@ opt< Fault > Allocator::check_access( u64 address, u64 extent, AccessKind kind )
     return {};
 }
 
-opt< Fault > Allocator::deallocate( u64 address )
+opt< Fault > ConcreteAllocator::deallocate( u64 address )
 {
     if ( address == 0 )
         return {};
@@ -121,7 +126,7 @@ opt< Fault > Allocator::deallocate( u64 address )
     return {};
 }
 
-void Allocator::retire_scope( ScopeId scope )
+void ConcreteAllocator::retire_scope( ScopeId scope )
 {
     for ( auto &allocation : _allocs )
     {

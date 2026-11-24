@@ -1,0 +1,89 @@
+#pragma once
+
+#include "core/layout.hpp"
+#include "mem/error.hpp"
+#include "mem/types.hpp"
+#include "utils/expected.hpp"
+
+#include <vector>
+
+
+namespace sala::sym::mem
+{
+
+struct GuardedFault
+{
+    Expr guard;
+    Fault error;
+};
+
+struct AllocationAccess
+{
+    Expr valid;
+    std::vector< GuardedFault > faults;
+};
+
+struct SymbolicAllocator
+{
+    struct Allocation
+    {
+        ObjectId id;
+        Expr base;
+        Expr size;
+        Expr present;
+        Expr alive;
+
+        StorageDuration duration;
+        opt< ScopeId > scope;
+        Permissions permissions;
+    };
+
+    struct Placement
+    {
+        Expr guard;
+        ObjectId object;
+        Expr base;
+    };
+
+    using AllocResult = util::expected< Placement, Error >;
+
+    SymbolicAllocator( Expr::Context &, TargetLayout,
+        Expr next_address, ObjectId next_object );
+
+    AllocResult allocate( const AllocRequest & );
+    AllocationAccess check_access( const Expr &ptr, u64 extent, AccessKind ) const;
+    Expr deallocate( const Expr &ptr );
+    void retire_scope( ScopeId );
+
+    void import( Allocation );
+
+    const std::vector< Allocation > &allocations() const
+    {
+        return _allocations;
+    }
+
+    const Expr &cursor() const
+    {
+        return _next_address;
+    }
+
+    u64 size() const
+    {
+        return _allocations.size();
+    }
+
+private:
+
+    Expr::Context *_ctx;
+    TargetLayout _layout;
+
+    std::vector< Allocation > _allocations;
+
+    Expr _next_address;
+    ObjectId _next_object;
+
+
+    void check_pointer( const Expr & ) const;
+};
+
+} // namespace sala::sym::mem

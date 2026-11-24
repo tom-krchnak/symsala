@@ -1,7 +1,11 @@
 target_sources(symsala-lib
     PRIVATE
+        alloc/allocator.cpp
+        alloc/allocator.hpp
         alloc/concrete.cpp
         alloc/concrete.hpp
+        alloc/symbolic.cpp
+        alloc/symbolic.hpp
         error.hpp
         memory.cpp
         memory.hpp

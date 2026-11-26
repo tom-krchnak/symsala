@@ -12,13 +12,6 @@
 namespace sala::sym
 {
 
-using Program    = sala::Program;
-using Instr      = sala::Instruction;
-
-using Descriptor = Instr::Descriptor;
-using Modifier   = Instr::Modifier;
-using Opcode     = Instr::Opcode;
-
 using  u8 = std::uint8_t;
 using u16 = std::uint16_t;
 using u32 = std::uint32_t;

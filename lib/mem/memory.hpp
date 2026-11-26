@@ -100,7 +100,7 @@ private:
 
 } // namespace mem
 
-ptr< mem::Memory > make_memory( const sala::Program &program,
+ptr< mem::Memory > make_memory( const Program &program,
     const ExecConfig &config, Expr::Context &context );
 
 } // namespace sala::sym

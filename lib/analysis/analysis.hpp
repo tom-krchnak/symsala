@@ -57,15 +57,6 @@ struct Analysis
         _coverage_hit.reset();
     }
 
-    void validate( const ProgramView &program ) const
-    {
-        if ( !_request.empty() && !_request.cover_error_call() )
-            throw UNSUPPORTED( "requested analysis" );
-
-        if ( _request.cover_error_call() && program.entry().name() != "main" )
-            throw ERROR( "property entry does not match compiled program entry" );
-    }
-
     bool covers_call( const std::string &name ) const
     {
         return _request.cover_error_call() && _request.coverage().target == name;

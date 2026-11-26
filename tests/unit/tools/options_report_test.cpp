@@ -65,7 +65,7 @@ SYMSALA_TEST( cli_output )
         SYMSALA_CHECK( report_result( verbose, errors, *f.executor, true ) );
         SYMSALA_CHECK( verbose.str().find( "Property: error-call coverage\nTarget: reach_error\n"
             "Test generated: no\n" ) != std::string::npos );
-        SYMSALA_CHECK( verbose.str().find( "Hit (state 0):\n  function 0\n  block 0\n"
+        SYMSALA_CHECK( verbose.str().find( "Hit (state 0):\n  function 1\n  block 0\n"
             "  instruction 0\n" ) != std::string::npos );
         SYMSALA_CHECK( verbose.str().find( "Coverage:" ) == std::string::npos );
         SYMSALA_CHECK( verbose.str().find( "Exploration:" ) == std::string::npos );
@@ -75,7 +75,7 @@ SYMSALA_TEST( cli_output )
         if constexpr ( Statistics::enabled )
         {
             SYMSALA_CHECK( verbose.str().find( "  exec:\n    states: 1\n" ) != std::string::npos );
-            SYMSALA_CHECK( verbose.str().find( "  eval:\n    instructions: 1\n" ) != std::string::npos );
+            SYMSALA_CHECK( verbose.str().find( "  eval:\n    instructions: 2\n" ) != std::string::npos );
             SYMSALA_CHECK( verbose.str().find( "  solver:\n    queries: 1\n    sat: 1\n" )
                 != std::string::npos );
         }
@@ -84,14 +84,14 @@ SYMSALA_TEST( cli_output )
 
         const auto &stats = f.executor->statistics();
         const u64 expected = Statistics::enabled ? 1 : 0;
-        SYMSALA_CHECK_EQUAL( stats.eval.instructions, expected );
+        SYMSALA_CHECK_EQUAL( stats.eval.instructions, 2 * expected );
         SYMSALA_CHECK_EQUAL( stats.solver.queries, expected );
         SYMSALA_CHECK_EQUAL( stats.solver.sat, expected );
         SYMSALA_CHECK_EQUAL( stats.exec.max_pending_states, expected );
 
         f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
         SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Covered );
-        SYMSALA_CHECK_EQUAL( stats.eval.instructions, expected );
+        SYMSALA_CHECK_EQUAL( stats.eval.instructions, 2 * expected );
         SYMSALA_CHECK_EQUAL( stats.solver.queries, expected );
     } );
 

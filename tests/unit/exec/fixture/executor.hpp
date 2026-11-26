@@ -20,18 +20,42 @@ struct ExecutorFixture
     explicit ExecutorFixture( unsigned bits = 64 )
     {
         program.set_num_cpu_bits( bits );
+        program.set_entry_function( 1 );
+        config.layout.ptr_bits = bits;
+        auto &init = program.push_back_function( sala::Program::static_initializer_name() );
+        init.push_back_basic_block().push_back_instruction().set_opcode( Opcode::RET );
     }
 
     u32 function( const std::string &name = "main",
         std::initializer_list< u64 > locals = {}, std::initializer_list< u64 > params = {} )
     {
-        const auto index = static_cast< u32 >( program.functions().size() );
-        auto &function = program.push_back_function( name );
+        const bool initializer = name == sala::Program::static_initializer_name();
+        const auto index = initializer
+            ? 0u
+            : static_cast< u32 >( program.functions().size() );
+
+        auto &function = initializer
+            ? program.function_ref( 0 )
+            : program.push_back_function( name );
+
+        if ( initializer )
+        {
+            function = sala::Function{};
+            function.set_program( &program );
+            function.set_index( index );
+        }
+
+        function.set_name( name );
         function.push_back_basic_block();
+        if ( name == "main" )
+            program.set_entry_function( index );
+
         for ( const auto bytes : locals )
             function.push_back_local_variable().set_num_bytes( bytes );
+
         for ( const auto bytes : params )
             function.push_back_parameter().set_num_bytes( bytes );
+
         return index;
     }
 
@@ -101,7 +125,7 @@ struct ExecutorFixture
     exec::RunResult run()
     {
         if ( !executor )
-            executor = make_ptr< exec::Executor >( program, config );
+            executor = make_ptr< exec::Executor >( Program( program ), config );
 
         const auto result = executor->run();
         check_statistics();
@@ -174,7 +198,7 @@ struct ExecutorFixture
         SYMSALA_CHECK_EQUAL( failure< mem::Incomplete >().kind, kind );
     }
 
-    Program program;
+    sala::Program program;
     ExecConfig config;
     ptr< exec::Executor > executor;
 };

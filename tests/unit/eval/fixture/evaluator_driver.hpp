@@ -9,13 +9,16 @@ namespace sala::sym::test
 
 struct EvaluatorDriver
 {
-    EvaluatorDriver( const Program &program, exec::MemoryAccess &memory,
+    EvaluatorDriver( const sala::Program &program, exec::MemoryAccess &memory,
             EvalStatistics &stats )
-        : evaluator( program, memory, stats )
+        : source( program )
+        , program( source )
+        , evaluator( this->program, memory, stats )
     {}
 
     exec::eval::Result step( exec::State &state )
     {
+        program = Program( source );
         auto outcomes = evaluator.step( state );
         SYMSALA_CHECK_EQUAL( outcomes.size(), 1u );
 
@@ -33,6 +36,7 @@ struct EvaluatorDriver
 
     void check_unsupported( exec::State &state )
     {
+        program = Program( source );
         auto outcomes = evaluator.step( state );
         SYMSALA_CHECK_EQUAL( outcomes.size(), 1u );
         SYMSALA_CHECK( outcomes.front().state == &state );
@@ -44,6 +48,8 @@ struct EvaluatorDriver
             mem::IncompleteKind::Unsupported );
     }
 
+    const sala::Program &source;
+    Program program;
     exec::eval::Evaluator evaluator;
 };
 

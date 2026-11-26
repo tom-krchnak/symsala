@@ -8,6 +8,11 @@ namespace sala::sym::test
 
 struct ProgramFixture
 {
+    ProgramFixture()
+    {
+        function( sala::Program::static_initializer_name() );
+    }
+
     u32 function( const std::string &name = "main" )
     {
         const auto index = static_cast< u32 >( program.functions().size() );
@@ -15,8 +20,7 @@ struct ProgramFixture
         return index;
     }
 
-    Program program;
-    ProgramView view{ program };
+    sala::Program program;
 };
 
 } // namespace sala::sym::test

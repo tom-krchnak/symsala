@@ -24,7 +24,7 @@ SYMSALA_TEST( terminal_results )
         {
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
             const auto &stats = f.executor->statistics();
-            SYMSALA_CHECK_EQUAL( stats.eval.instructions, Statistics::enabled ? 2u : 0u );
+            SYMSALA_CHECK_EQUAL( stats.eval.instructions, Statistics::enabled ? 3u : 0u );
             SYMSALA_CHECK_EQUAL( stats.exec.max_pending_states, Statistics::enabled ? 1u : 0u );
             SYMSALA_CHECK_EQUAL( stats.exec.forks, 0u );
             SYMSALA_CHECK_EQUAL( stats.solver.queries, 0u );
@@ -352,6 +352,9 @@ SYMSALA_TEST( terminal_results )
             f.program.function_ref( main ).basic_block_ref( 0 )
                 .instruction_ref( 0 ).set_opcode( Opcode::RET );
 
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+            f.incomplete();
+            f.executor.reset();
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
             f.completed();
             SYMSALA_CHECK_EQUAL( f.executor->num_states(), 1u );
@@ -367,11 +370,13 @@ SYMSALA_TEST( terminal_results )
             parameter.set_num_bytes( 2 );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
             f.incomplete();
             SYMSALA_CHECK( !f.state().terminal->location );
 
             parameter.set_num_bytes( bits / 8 );
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+            f.executor.reset();
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
             f.completed();
         } );
@@ -379,7 +384,7 @@ SYMSALA_TEST( terminal_results )
         subtest( prefix + "initializer_fault_prevents_entry_execution", [ = ]
         {
             ExecutorFixture f( bits );
-            const auto init = f.function( Program::static_initializer_name(), { 4, 4 } );
+            const auto init = f.function( sala::Program::static_initializer_name(), { 4, 4 } );
             const auto main = f.function();
             f.program.set_entry_function( main );
             f.emit( init, 0, Opcode::COPY,
@@ -396,7 +401,7 @@ SYMSALA_TEST( terminal_results )
         subtest( prefix + "initializer_incompleteness_is_not_hidden_by_entry_return", [ = ]
         {
             ExecutorFixture f( bits );
-            const auto init = f.function( Program::static_initializer_name() );
+            const auto init = f.function( sala::Program::static_initializer_name() );
             const auto main = f.function();
             f.program.set_entry_function( main );
             f.emit( init, 0, Opcode::__INVALID__ );

@@ -30,10 +30,12 @@ struct EvaluatorFixture
         il< il< u8 > > constants = {}, unsigned pointer_bits = 64 )
     {
         program.set_num_cpu_bits( pointer_bits );
+        config.layout.ptr_bits = pointer_bits;
         program.set_entry_function( 0 );
         add_function( local_sizes );
 
-        memory = make_ptr< MemoryDriver >( program, config, ctx, states, queries );
+        memory = make_ptr< MemoryDriver >( Program( program ),
+            config, ctx, states, queries );
         evaluator = make_ptr< EvaluatorDriver >( program, *memory, _stats.eval );
 
         state = &states.create( memory->initial() );
@@ -222,7 +224,7 @@ struct EvaluatorFixture
 
     Expr value( u64 value, u32 bits ) { return ctx.bv_val( value, bits ); }
 
-    Program program;
+    sala::Program program;
     ExecConfig config;
     Statistics _stats;
 

@@ -21,7 +21,7 @@ struct Evaluator
 
 private:
 
-    ProgramView _program;
+    const Program &_program;
     MemoryAccess &_memory;
 
     Expr::Context &_ctx;

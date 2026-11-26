@@ -3,9 +3,18 @@
 #include "core/error.hpp"
 #include "core/types.hpp"
 
+#include <utility>
+
 
 namespace sala::sym
 {
+
+using Instr      = sala::Instruction;
+
+using Descriptor = Instr::Descriptor;
+using Modifier   = Instr::Modifier;
+using Opcode     = Instr::Opcode;
+
 
 struct ProgramLocation
 {
@@ -14,38 +23,31 @@ struct ProgramLocation
     u32 instr;
 };
 
-struct ProgramView
+
+struct Program
 {
-    explicit ProgramView( const sala::Program &program )
-        : _program( program )
+    explicit Program( sala::Program program )
+        : _program( std::move( program ) )
     {}
 
-    ProgramView( const sala::Program && ) = delete;
+    unsigned num_cpu_bits() const
+    {
+        return _program.num_cpu_bits();
+    }
 
     u32 entry_index() const
     {
         return _program.entry_function();
     }
 
-    bool has_initializer() const
-    {
-        const auto id = sala::Program::static_initializer();
-        const auto &name = sala::Program::static_initializer_name();
-
-        return entry_index() != id && id < _program.functions().size()
-            && _program.functions()[ id ].name() == name;
-    }
-
     bool is_initializer( u32 id ) const
     {
-        return has_initializer() && id == sala::Program::static_initializer();
+        return id == sala::Program::static_initializer();
     }
 
     u32 initial_index() const
     {
-        return has_initializer()
-            ? sala::Program::static_initializer()
-            : entry_index();
+        return sala::Program::static_initializer();
     }
 
     const sala::Function &entry() const
@@ -55,7 +57,6 @@ struct ProgramView
 
     const sala::Function &initializer() const
     {
-        ASSERT( has_initializer(), "program has no static initializer" );
         return function( sala::Program::static_initializer() );
     }
 
@@ -133,7 +134,7 @@ struct ProgramView
 
 private:
 
-    const sala::Program &_program;
+    sala::Program _program;
 };
 
 } // namespace sala::sym

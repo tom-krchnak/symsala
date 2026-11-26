@@ -79,7 +79,7 @@ SYMSALA_TEST( executor_startup )
         subtest( prefix + "initializer_runs_before_entry_and_preserves_statics", [ = ]
         {
             ExecutorFixture f( bits );
-            const auto init = f.function( Program::static_initializer_name() );
+            const auto init = f.function( sala::Program::static_initializer_name() );
             const auto main = f.function( "main", { 4 } );
 
             f.program.set_entry_function( main );
@@ -99,11 +99,11 @@ SYMSALA_TEST( executor_startup )
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
         } );
 
-        subtest( prefix + "initializer_can_itself_be_the_entry", [ = ]
+        subtest( prefix + "empty_initializer_transfers_to_entry", [ = ]
         {
             ExecutorFixture f( bits );
-            const auto init = f.function( Program::static_initializer_name() );
-            f.emit( init, 0, Opcode::RET );
+            const auto main = f.function();
+            f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
         } );
@@ -111,7 +111,7 @@ SYMSALA_TEST( executor_startup )
         subtest( prefix + "initializer_stack_is_retired_before_entry", [ = ]
         {
             ExecutorFixture f( bits );
-            const auto init = f.function( Program::static_initializer_name(),
+            const auto init = f.function( sala::Program::static_initializer_name(),
                 { 4, pointer_bytes } );
             const auto main = f.function( "main", { pointer_bytes, 4 } );
 
@@ -156,7 +156,7 @@ SYMSALA_TEST( executor_startup )
         subtest( prefix + "entry_arguments_are_created_after_initializer_teardown", [ = ]
         {
             ExecutorFixture f( bits );
-            const auto init = f.function( Program::static_initializer_name(), { 4 } );
+            const auto init = f.function( sala::Program::static_initializer_name(), { 4 } );
             const auto main = f.function( "main", { 4 }, { pointer_bytes } );
 
             f.program.set_entry_function( main );
@@ -221,6 +221,10 @@ SYMSALA_TEST( executor_startup )
             f.program.function_ref( main ).basic_block_ref( 0 )
                 .instruction_ref( 0 ).set_opcode( Opcode::RET );
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+            f.fault( mem::FaultKind::Uninitialized );
+            f.executor.reset();
+
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
             f.completed();
         } );
 
@@ -248,7 +252,7 @@ SYMSALA_TEST( executor_startup )
                 const auto main = f.function( "main", {}, params );
                 f.emit( main, 0, Opcode::RET );
 
-                SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
+                SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
                 f.incomplete();
                 SYMSALA_CHECK( !f.state().terminal->location );
             }
@@ -261,7 +265,7 @@ SYMSALA_TEST( executor_startup )
             f.program.function_ref( main ).set_external( true );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
             f.incomplete();
         } );
 
@@ -281,7 +285,8 @@ SYMSALA_TEST( executor_startup )
         subtest( prefix + "initializer_does_not_inherit_entry_arguments", [ = ]
         {
             ExecutorFixture f( bits );
-            const auto init = f.function( Program::static_initializer_name(), {}, { 4 } );
+            const auto init = f.function(
+                sala::Program::static_initializer_name(), {}, { 4 } );
             const auto main = f.function( "main", {}, { pointer_bytes } );
 
             f.program.set_entry_function( main );
@@ -347,7 +352,11 @@ SYMSALA_TEST( executor_startup )
 
                 if ( bits == 32 )
                 {
-                    SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
+                    if ( stack )
+                        SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
+                    else
+                        SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
+
                     f.incomplete();
                 }
                 else

@@ -23,7 +23,7 @@ RunResult result( const StateManager &states );
 
 struct Executor
 {
-    Executor( const Program &program, const ExecConfig &config );
+    Executor( Program program, const ExecConfig &config );
 
     Executor( const Executor & ) = delete;
     Executor &operator=( const Executor & ) = delete;
@@ -47,7 +47,7 @@ struct Executor
 
 private:
 
-    ProgramView _program;
+    Program _program;
     const ExecConfig &_config;
 
     Statistics _stats;

@@ -25,7 +25,7 @@ Program parse_program( const std::string &input )
     sala::Program program;
     in >> program;
 
-    return program;
+    return Program( std::move( program ) );
 }
 
 bool run( const Options &opts )
@@ -33,10 +33,11 @@ bool run( const Options &opts )
     Program program = parse_program( opts.input );
 
     ExecConfig config;
+    config.layout.ptr_bits = program.num_cpu_bits();
     if ( !opts.property.empty() )
         config.analysis = PropertyFile().load( opts.property );
 
-    exec::Executor executor( program, config );
+    exec::Executor executor( std::move( program ), config );
     executor.run();
 
     return report_result( std::cout, std::cerr, executor, opts.verbose );

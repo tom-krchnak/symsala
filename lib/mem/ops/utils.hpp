@@ -127,9 +127,6 @@ inline Access check_access( const Data &data, TargetLayout layout,
     if ( spec.byte_order != ByteOrder::TargetDefault && spec.byte_order != ByteOrder::Little )
         return util::unexpected{ Unsupported( "only little-endian accesses are supported" ) };
 
-    if ( layout.byte_order != ByteOrder::Little )
-        return util::unexpected{ Unsupported( "only little-endian layouts are supported" ) };
-
     if ( !power_of_two( spec.alignment ) )
         return util::unexpected{ Unsupported( "access alignment must be a power of two" ) };
 

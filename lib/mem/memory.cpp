@@ -79,14 +79,10 @@ State Memory::retire_scope( State &&state, mem::ScopeId scope ) const
 namespace sala::sym
 {
 
-ptr< mem::Memory > make_memory( const sala::Program &program,
-    const ExecConfig &, Expr::Context &context )
+ptr< mem::Memory > make_memory( const Program &,
+    const ExecConfig &config, Expr::Context &context )
 {
-    const unsigned ptr_bits = program.num_cpu_bits();
-    if ( ptr_bits != 32 && ptr_bits != 64 )
-        throw UNSUPPORTED( "mem: program pointer width: ", ptr_bits );
-
-    return make_ptr< mem::Memory >( context, TargetLayout{ .ptr_bits = ptr_bits } );
+    return make_ptr< mem::Memory >( context, config.layout );
 }
 
 } // namespace sala::sym

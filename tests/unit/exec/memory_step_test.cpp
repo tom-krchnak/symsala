@@ -290,8 +290,8 @@ SYMSALA_TEST( guarded_memory_steps )
                 [ & ]( exec::State &state, Unit value )
                     { f.stored( state, value ); } ), exc::Error );
         }
-        SYMSALA_CHECK_THROWS_AS( exec::MemoryAccess( f.program, f.config, f.ctx,
-            f.states, foreign_queries ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( exec::MemoryAccess( Program( f.program ),
+            f.config, f.ctx, f.states, foreign_queries ), exc::Error );
         SYMSALA_CHECK( f.successes.empty() && f.failures.empty() );
         SYMSALA_CHECK_EQUAL( f.states.states().size(), 1u );
     } );

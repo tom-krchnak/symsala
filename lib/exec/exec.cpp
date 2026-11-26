@@ -10,23 +10,23 @@
 namespace sala::sym::exec
 {
 
-Executor::Executor( const Program &program, const ExecConfig &config )
-    : _program( program )
-    , _config( config )
+Executor::Executor( Program program, const ExecConfig &config )
+    : _program( std::move( program ) )
+    , _config( verify_config( config, _program ) )
     , _analysis( config.analysis )
     , _smt( _config.solver.provider )
     , _ctx( _smt.terms() )
     , _states( _stats.exec )
     , _queries( _smt.solvers(), _stats.solver )
-    , _memory( program, _config, _ctx, _states, _queries )
-    , _eval( program, _memory, _stats.eval )
+    , _memory( _program, _config, _ctx, _states, _queries )
+    , _eval( _program, _memory, _stats.eval )
 {}
 
 RunResult Executor::run()
 {
     reset();
 
-    _analysis.validate( _program );
+    verify_config( _config, _program );
 
     try
     {
@@ -216,10 +216,7 @@ void Executor::init_program( State &initial )
         initial.statics.push_back( address );
     }
 
-    if ( _program.has_initializer() )
-        enter( initial, _program.initial_index(), {}, initial.new_scope() );
-    else
-        enter_entry( initial );
+    enter( initial, _program.initial_index(), {}, initial.new_scope() );
 
     _search->start( initial );
     record_pending();

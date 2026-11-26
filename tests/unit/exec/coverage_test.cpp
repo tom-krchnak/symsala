@@ -105,8 +105,8 @@ SYMSALA_TEST( error_call_coverage )
         const auto target = f.function( "reach_error" );
         f.emit( main, 0, Opcode::CALL, { { target, Descriptor::FUNCTION } } );
         f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
-        f.executor = make_ptr< exec::Executor >( f.program, f.config );
-        exec::Executor independent( f.program, f.config );
+        f.executor = make_ptr< exec::Executor >( Program( f.program ), f.config );
+        exec::Executor independent( Program( f.program ), f.config );
 
         const auto &analysis = f.executor->analysis();
         SYMSALA_CHECK( !analysis.has_result() );
@@ -158,7 +158,7 @@ SYMSALA_TEST( error_call_coverage )
         const auto main = f.function( "main", {}, { 2 } );
         f.emit( main, 0, Opcode::RET );
 
-        SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
+        SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
         SYMSALA_CHECK_EQUAL( f.executor->analysis().result(), AnalysisResult::Incomplete );
         SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
     } );

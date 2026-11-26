@@ -57,15 +57,20 @@ struct AnalysisRequest
         : _request( std::move( cover ) )
     {}
 
+    bool is_coverage() const
+    {
+        return std::holds_alternative< Coverage >( _request );
+    }
+
     const Coverage &coverage() const
     {
-        ASSERT( std::holds_alternative< Coverage >( _request ) );
+        ASSERT( is_coverage() );
         return std::get< Coverage >( _request );
     }
 
     bool cover_error_call() const
     {
-        return is_cover( Coverage::Kind::ErrorCall );
+        return is_coverage( Coverage::Kind::ErrorCall );
     }
 
     bool empty() const
@@ -80,7 +85,7 @@ private:
 
     std::variant< Coverage, Verification > _request;
 
-    bool is_cover( Coverage::Kind kind ) const
+    bool is_coverage( Coverage::Kind kind ) const
     {
         if ( auto *cover = std::get_if< Coverage >( &_request ) )
             return cover->kind == kind;

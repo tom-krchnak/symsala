@@ -9,6 +9,7 @@
 #include "exec/query/queries.hpp"
 #include "exec/state.hpp"
 #include "expr/context.hpp"
+#include "output/session.hpp"
 #include "search/search.hpp"
 #include "smt/context.hpp"
 
@@ -37,6 +38,11 @@ struct Executor
         return _analysis;
     }
 
+    const output::Session *output() const
+    {
+        return _output.get();
+    }
+
     const Statistics &statistics() const
     {
         return _stats;
@@ -52,6 +58,7 @@ private:
 
     Statistics _stats;
     Analysis _analysis;
+    ptr< output::Session > _output;
 
     smt::Context _smt;
     Expr::Context &_ctx;
@@ -101,6 +108,9 @@ private:
     void handle( State &, eval::Jump && );
     void handle( State &, eval::Branch && );
     void handle( State &, eval::Call && );
+
+    void input( State &, eval::Call &, InputType );
+    void generate_test( const State & );
 
     void jump( State &, u32 block );
 };

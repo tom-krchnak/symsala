@@ -1,6 +1,7 @@
 #pragma once
 
 #include "analysis/request.hpp"
+#include "analysis/test_case.hpp"
 #include "core/program.hpp"
 #include "core/types.hpp"
 
@@ -50,22 +51,53 @@ struct Analysis
         return _coverage_hit;
     }
 
-    void reset( AnalysisRequest request )
+    const GenerationResult &generation() const
+    {
+        return _generation;
+    }
+
+    const GeneratedTest &generated( ConcreteTestCase test )
+    {
+        ASSERT( _generation.requested, "test generation was not requested" );
+
+        _generation.tests.push_back( { std::move( test ), {} } );
+        return _generation.tests.back();
+    }
+
+    void published( std::string filename )
+    {
+        ASSERT( !filename.empty() && !_generation.tests.empty()
+            && _generation.tests.back().filename.empty() );
+
+        _generation.tests.back().filename = std::move( filename );
+    }
+
+    void generation_failed( std::string reason )
+    {
+        if ( !_generation.failure )
+            _generation.failure = std::move( reason );
+    }
+
+    void reset( AnalysisRequest request, bool generate_tests = false )
     {
         _request = std::move( request );
         _result.reset();
         _coverage_hit.reset();
+        _generation = {};
+        _generation.requested = generate_tests;
     }
 
     bool covers_call( const std::string &name ) const
     {
-        return _request.cover_error_call() && _request.coverage().target == name;
+        return _request.cover_error_call()
+            && _request.coverage().target == name;
     }
 
     void cover( CoverageHit hit )
     {
-        ASSERT( _request.cover_error_call(), "analysis does not request error-call coverage" );
+        ASSERT( _request.is_coverage(), "analysis does not request coverage" );
         ASSERT( !_coverage_hit, "coverage was already recorded" );
+
         _coverage_hit = std::move( hit );
         _result = AnalysisResult::Covered;
     }
@@ -81,6 +113,7 @@ private:
 
     opt< AnalysisResult > _result;
     opt< CoverageHit > _coverage_hit;
+    GenerationResult _generation;
 };
 
 } // namespace sala::sym

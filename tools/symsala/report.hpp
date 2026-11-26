@@ -74,11 +74,23 @@ inline bool report_result( std::ostream &out, std::ostream &err,
             out << "NOT_COVERED(error-call)\n";
 
         if ( !verbose )
-            return true;
+            return !analysis.generation().failure;
 
         out << "Property: error-call coverage\n";
         out << "Target: " << request.coverage().target << '\n';
-        out << "Test generated: no\n";
+        const auto &generation = analysis.generation();
+        if ( !generation.requested )
+            out << "Test generated: no\n";
+        else
+        {
+            std::size_t written = 0;
+            for ( const auto &test : generation.tests )
+                written += !test.filename.empty();
+            out << "Tests generated: " << generation.tests.size() << '\n';
+            out << "Tests written: " << written << '\n';
+            if ( generation.failure )
+                out << "Generation failure: " << *generation.failure << '\n';
+        }
 
         if ( const auto &hit = analysis.coverage_hit() )
         {
@@ -89,7 +101,7 @@ inline bool report_result( std::ostream &out, std::ostream &err,
         }
 
         report_statistics( out, executor.statistics() );
-        return true;
+        return !analysis.generation().failure;
     }
 
     out << "Execution: " << ( result == exec::RunResult::Incomplete

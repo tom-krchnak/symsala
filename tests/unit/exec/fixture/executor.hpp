@@ -22,6 +22,7 @@ struct ExecutorFixture
         program.set_num_cpu_bits( bits );
         program.set_entry_function( 1 );
         config.layout.ptr_bits = bits;
+        config.output.enabled = false;
         auto &init = program.push_back_function( sala::Program::static_initializer_name() );
         init.push_back_basic_block().push_back_instruction().set_opcode( Opcode::RET );
     }

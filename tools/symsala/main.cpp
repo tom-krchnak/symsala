@@ -37,8 +37,34 @@ bool run( const Options &opts )
     if ( !opts.property.empty() )
         config.analysis = PropertyFile().load( opts.property );
 
+    config.output.generate_tests = opts.generate_tests;
+    config.output.source = opts.source;
+    config.output.data_bits = opts.data_bits;
+
+    if ( !opts.output_dir.empty() )
+        config.output.directory = opts.output_dir;
+
+    if ( opts.verbose )
+    {
+        config.output.on_create = []( const auto &path )
+        {
+            std::cout << "Output directory: " << path.string() << std::endl;
+        };
+    }
+
     exec::Executor executor( std::move( program ), config );
-    executor.run();
+
+    try
+    {
+        executor.run();
+    }
+    catch ( const exc::Error & )
+    {
+        if ( executor.analysis().has_result() )
+            report_result( std::cout, std::cerr, executor, opts.verbose );
+
+        throw;
+    }
 
     return report_result( std::cout, std::cerr, executor, opts.verbose );
 }

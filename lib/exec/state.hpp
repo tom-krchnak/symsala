@@ -1,5 +1,6 @@
 #pragma once
 
+#include "analysis/test_case.hpp"
 #include "core/types.hpp"
 #include "core/program.hpp"
 #include "expr/expr.hpp"
@@ -41,6 +42,13 @@ struct Terminal
     Error error;
 };
 
+struct InputEvent
+{
+    InputType type;
+    Expr value;
+    ProgramLocation location;
+};
+
 struct State
 {
     enum class Status
@@ -73,6 +81,9 @@ struct State
     std::vector< Expr > constants;
     std::vector< Expr > statics;
     std::vector< Frame > frames;
+
+    std::vector< InputEvent > inputs;
+
 
     Frame &frame() { return frames.back(); }
     const Frame &frame() const { return frames.back(); }
@@ -185,6 +196,7 @@ private:
             case State::Status::Error:      return _stats.errors;
             case State::Status::Incomplete: return _stats.incomplete;
         }
+
         UNREACHABLE( "invalid execution state status" );
     }
 

@@ -30,9 +30,28 @@ RunResult Executor::run()
 
     try
     {
+        if ( _config.output.enabled )
+        {
+            auto target = _analysis.request().cover_error_call()
+                ? _analysis.request().coverage().target
+                : "";
+
+            _output = make_ptr< output::Session >( _config.output,
+                _memory.layout().ptr_bits, target );
+        }
+
         init();
         execute();
         _analysis.finish( result( _states ) );
+    }
+    catch ( const output::Failure &error )
+    {
+        if ( _analysis.generation().requested )
+            _analysis.generation_failed( error.what() );
+
+        _analysis.finish( AnalysisResult::Incomplete );
+
+        throw;
     }
     catch ( ... )
     {
@@ -127,7 +146,8 @@ void Executor::init()
 void Executor::reset()
 {
     _search.reset();
-    _analysis.reset( _config.analysis );
+    _output.reset();
+    _analysis.reset( _config.analysis, _config.output.generate_tests );
     _states.reset();
     _stats = {};
 }
@@ -470,8 +490,16 @@ void Executor::handle( State &state, eval::Branch &&branch )
 void Executor::handle( State &state, eval::Call &&call )
 {
     const auto &function = _program.function( call.function );
+
     if ( !_analysis.covers_call( function.name() ) )
+    {
+        if ( function.name() == "__VERIFIER_nondet_int" )
+            return input( state, call, InputType::Int );
+        if ( function.name() == "__VERIFIER_nondet_uint" )
+            return input( state, call, InputType::UInt );
+
         throw UNSUPPORTED( "function call: ", function.name() );
+    }
 
     const auto feasible = _queries.may_be_true(
         _ctx.bool_val( true ), state.path_cond.constraints() );
@@ -492,7 +520,78 @@ void Executor::handle( State &state, eval::Call &&call )
     _analysis.cover( CoverageHit{ state.id, call.function, state.frame().loc } );
     _states.set_status( state, State::Status::Covered );
 
+    if ( _analysis.generation().requested )
+        generate_test( state );
+
     update_search( state, {} );
+}
+
+void Executor::input( State &state, eval::Call &call, InputType type )
+{
+    const auto &function = _program.function( call.function );
+    const auto ptr_bits = _memory.layout().ptr_bits;
+
+    if ( !function.is_external() || function.parameters().size() != 1
+            || function.parameters()[ 0 ].num_bytes() != ptr_bits / 8
+            || call.args.size() != 1 || !call.args[ 0 ].is_bv()
+            || call.args[ 0 ].width() != ptr_bits )
+        throw UNSUPPORTED( "nondeterministic input signature" );
+
+    const auto value = _ctx.fresh( "input", _ctx.bv_sort( 32 ) );
+    state.inputs.push_back( InputEvent{ type, value, state.frame().loc } );
+
+    for ( auto &outcome : _memory.store( state, call.args[ 0 ], 4, value ) )
+    {
+        if ( outcome.result.has_value() )
+            handle( *outcome.state, eval::Advance{} );
+        else
+        {
+            fail( *outcome.state, std::move( outcome.result.error() ),
+                std::move( outcome.guard ) );
+        }
+    }
+}
+
+void Executor::generate_test( const State &state )
+{
+    try
+    {
+        std::vector< Expr > terms;
+        terms.reserve( state.inputs.size() );
+        for ( const auto &event : state.inputs )
+            terms.push_back( event.value );
+
+        const auto values = _queries.get_values( terms, state.path_cond.constraints() );
+        if ( values.is_failure() )
+            throw EXEC_ERROR( "cannot extract testcase: ", values.failure().reason );
+
+        ASSERT( values.has_value(),
+            "testcase extraction returned UNSAT for a confirmed satisfiable path" );
+
+        ASSERT( values.value().size() == state.inputs.size(),
+            "model returned the wrong number of testcase inputs" );
+
+        ConcreteTestCase test_case;
+        for ( std::size_t i = 0; i < state.inputs.size(); ++i )
+        {
+            const auto &value = values.value()[ i ];
+            ASSERT( value.is_bv() && value.width() == 32,
+                "model returned a testcase input with the wrong sort" );
+
+            const auto bits = value.numeral_u64();
+            ASSERT( bits.has_value(), "model did not return a concrete testcase input" );
+
+            test_case.inputs.push_back( { state.inputs[ i ].type, *bits } );
+        }
+
+        auto &gen_test = _analysis.generated( std::move( test_case ) );
+        _analysis.published( _output->publish( gen_test.concrete ) );
+    }
+    catch ( const std::exception &error )
+    {
+        _analysis.generation_failed( error.what() );
+        throw;
+    }
 }
 
 } // namespace sala::sym::exec

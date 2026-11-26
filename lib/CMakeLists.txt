@@ -6,6 +6,7 @@ target_include_directories(symsala-lib
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>"
 )
 
+add_subdirectory(analysis)
 add_subdirectory(core)
 add_subdirectory(exec)
 add_subdirectory(expr)

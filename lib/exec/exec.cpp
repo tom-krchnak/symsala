@@ -13,6 +13,7 @@ namespace sala::sym::exec
 Executor::Executor( const Program &program, const ExecConfig &config )
     : _program( program )
     , _config( config )
+    , _analysis( config.analysis )
     , _smt( _config.solver.provider )
     , _ctx( _smt.terms() )
     , _states( _stats.exec )
@@ -25,10 +26,21 @@ RunResult Executor::run()
 {
     reset();
 
-    init();
-    execute();
+    _analysis.validate( _program );
 
-    return result( _states );
+    try
+    {
+        init();
+        execute();
+        _analysis.finish( result( _states ) );
+    }
+    catch ( ... )
+    {
+        _analysis.finish( AnalysisResult::Incomplete );
+        throw;
+    }
+
+    return _analysis.result();
 }
 
 RunResult result( const StateManager &states )
@@ -115,6 +127,7 @@ void Executor::init()
 void Executor::reset()
 {
     _search.reset();
+    _analysis.reset( _config.analysis );
     _states.reset();
     _stats = {};
 }
@@ -328,7 +341,7 @@ void Executor::update_search( const State &state, view< State * > successors )
 
 void Executor::execute()
 {
-    while ( !_search->empty() )
+    while ( !_analysis.coverage_hit() && !_search->empty() )
     {
         State &state = _search->take();
         if ( state.status() != State::Status::Running )
@@ -338,6 +351,9 @@ void Executor::execute()
         {
             attempt( *child, [ & ]()
                 { handle_result( *child, std::move( result ) ); } );
+
+            if ( _analysis.coverage_hit() )
+                break;
         }
     }
 }
@@ -455,9 +471,32 @@ void Executor::handle( State &state, eval::Branch &&branch )
         update_search( state, successors );
 }
 
-void Executor::handle( State &, eval::Call && )
+void Executor::handle( State &state, eval::Call &&call )
 {
-    throw UNSUPPORTED( "function calls" );
+    const auto &function = _program.function( call.function );
+    if ( !_analysis.covers_call( function.name() ) )
+        throw UNSUPPORTED( "function call: ", function.name() );
+
+    const auto feasible = _queries.may_be_true(
+        _ctx.bool_val( true ), state.path_cond.constraints() );
+
+    if ( feasible.is_failure() )
+    {
+        fail( state, to_incomplete( feasible.failure() ), _ctx.bool_val( true ) );
+        return;
+    }
+
+    if ( !feasible.has_value() || !feasible.value() )
+    {
+        _states.set_status( state, State::Status::Infeasible );
+        update_search( state, {} );
+        return;
+    }
+
+    _analysis.cover( CoverageHit{ state.id, call.function, state.frame().loc } );
+    _states.set_status( state, State::Status::Covered );
+
+    update_search( state, {} );
 }
 
 } // namespace sala::sym::exec

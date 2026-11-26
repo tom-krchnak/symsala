@@ -36,6 +36,7 @@ add_custom_target(symsala-unit-tests
         exec-terminal-test
         exec-branch-test
         exec-memory-step-test
+        exec-coverage-test
 
         expr-helpers-test
 

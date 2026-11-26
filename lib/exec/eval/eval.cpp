@@ -230,7 +230,8 @@ void Evaluator::write( State &state, const Instr &instr,
     const Expr &value, Outcomes &out )
 {
     const auto desc = instr.descriptors().at( 0 );
-    if ( desc == Descriptor::CONSTANT || desc == Descriptor::FUNCTION )
+    if ( desc == Descriptor::FUNCTION || ( desc == Descriptor::CONSTANT
+            && !_program.is_initializer( state.frame().loc.func ) ) )
         throw ERROR( "instruction destination is not writable" );
 
     const auto address = operand_address( state, instr, 0 );

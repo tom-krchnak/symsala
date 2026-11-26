@@ -1,5 +1,6 @@
 #pragma once
 
+#include "analysis/analysis.hpp"
 #include "core/config.hpp"
 #include "core/program.hpp"
 #include "core/types.hpp"
@@ -15,12 +16,7 @@
 namespace sala::sym::exec
 {
 
-enum class RunResult
-{
-    Exhausted,
-    Covered,
-    Incomplete
-};
+using RunResult = AnalysisResult;
 
 
 RunResult result( const StateManager &states );
@@ -36,6 +32,11 @@ struct Executor
 
     RunResult run();
 
+    const Analysis &analysis() const
+    {
+        return _analysis;
+    }
+
     const Statistics &statistics() const
     {
         return _stats;
@@ -50,6 +51,7 @@ private:
     const ExecConfig &_config;
 
     Statistics _stats;
+    Analysis _analysis;
 
     smt::Context _smt;
     Expr::Context &_ctx;

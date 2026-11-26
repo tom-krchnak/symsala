@@ -158,7 +158,7 @@ SYMSALA_TEST( error_call_coverage )
         const auto main = f.function( "main", {}, { 2 } );
         f.emit( main, 0, Opcode::RET );
 
-        SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
+        SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
         SYMSALA_CHECK_EQUAL( f.executor->analysis().result(), AnalysisResult::Incomplete );
         SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
     } );

@@ -51,16 +51,14 @@ private:
 
 inline Data &memory_data( State &state )
 {
-    if ( !state._data )
-        throw ERROR( "empty memory state" );
+    ASSERT( state._data != nullptr, "empty memory state" );
 
     return *state._data;
 }
 
 inline const Data &memory_data( const State &state )
 {
-    if ( !state._data )
-        throw ERROR( "empty memory state" );
+    ASSERT( state._data != nullptr, "empty memory state" );
 
     return *state._data;
 }

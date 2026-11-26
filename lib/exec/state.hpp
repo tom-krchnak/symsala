@@ -80,7 +80,7 @@ struct State
     mem::ScopeId new_scope()
     {
         if ( _next_scope == std::numeric_limits< mem::ScopeId >::max() )
-            throw ERROR( "stack scope IDs exhausted" );
+            throw EXEC_ERROR( "stack scope IDs exhausted" );
 
         return _next_scope++;
     }
@@ -102,7 +102,7 @@ struct StateManager
     State &create( mem::State memory )
     {
         if ( _next_id == max_value< u32 > )
-            throw ERROR( "execution state IDs exhausted" );
+            throw EXEC_ERROR( "execution state IDs exhausted" );
 
         _states.push_back( make_ptr< State >( _next_id++, std::move( memory ) ) );
         count_created();
@@ -115,7 +115,7 @@ struct StateManager
             "cannot fork a terminal state" );
 
         if ( _next_id == max_value< u32 > )
-            throw ERROR( "execution state IDs exhausted" );
+            throw EXEC_ERROR( "execution state IDs exhausted" );
 
         auto child = make_ptr< State >( parent );
         child->id = _next_id++;
@@ -185,7 +185,7 @@ private:
             case State::Status::Error:      return _stats.errors;
             case State::Status::Incomplete: return _stats.incomplete;
         }
-        throw ERROR( "invalid execution state status" );
+        UNREACHABLE( "invalid execution state status" );
     }
 
     template< typename T >

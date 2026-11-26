@@ -9,6 +9,35 @@ namespace sala::sym::test
 
 SYMSALA_TEST( execution_queries )
 {
+    subtest( "tuples_share_one_model_and_keep_unconstrained_inputs", []
+    {
+        QueriesFixture f;
+
+        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 32 ) );
+        const auto y = f.ctx.fresh( "y", f.ctx.bv_sort( 32 ) );
+        const auto unused = f.ctx.fresh( "unused", f.ctx.bv_sort( 32 ) );
+        const std::array terms{ x, y, unused };
+        const std::array constraints{ x + y == f.ctx.bv_val( 42, 32 ) };
+        const auto result = f.queries.get_values( terms, constraints );
+        SYMSALA_CHECK( result.has_value() );
+        SYMSALA_CHECK_EQUAL( result.value().size(), 3u );
+
+        const auto xv = *result.value()[ 0 ].numeral_u64();
+        const auto yv = *result.value()[ 1 ].numeral_u64();
+        SYMSALA_CHECK_EQUAL( static_cast< u32 >( xv + yv ), 42u );
+        SYMSALA_CHECK( result.value()[ 2 ].numeral_u64().has_value() );
+        SYMSALA_CHECK_EQUAL( f._stats.solver.queries, Statistics::enabled ? 1u : 0u );
+
+        const auto empty = f.queries.get_values( {} );
+        SYMSALA_CHECK( empty.has_value() && empty.value().empty() );
+
+        const std::array impossible{ f.ctx.bool_val( false ) };
+        SYMSALA_CHECK( f.queries.get_values( {}, impossible ).is_unsat() );
+
+        const std::array invalid{ Expr{} };
+        SYMSALA_CHECK_THROWS_AS( f.queries.get_values( invalid ), exc::Error );
+    } );
+
     subtest( "statistics_count_queries_without_double_counting_must", []
     {
         QueriesFixture f;
@@ -242,6 +271,19 @@ SYMSALA_TEST( execution_queries )
 
         SYMSALA_CHECK( f.answer( f.queries.must_be_true(
             x == unique, fixed ) ) );
+    } );
+
+    subtest( "typed_model_evaluation_rejects_programmer_sort_mistakes", []
+    {
+        QueriesFixture f;
+        auto solver = f.solvers.create();
+        SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
+
+        auto model = solver.model();
+        SYMSALA_CHECK( model.eval_bool( f.ctx.bool_val( true ) ) );
+        SYMSALA_CHECK_EQUAL( model.eval_bv( f.ctx.bv_val( 7, 8 ) ), "7" );
+        SYMSALA_CHECK_THROWS_AS( model.eval_bool( f.ctx.bv_val( 7, 8 ) ), exc::Assert );
+        SYMSALA_CHECK_THROWS_AS( model.eval_bv( f.ctx.bool_val( true ) ), exc::Assert );
     } );
 
     subtest( "independent_services_and_native_sessions_do_not_share_assertions", []

@@ -9,6 +9,28 @@ namespace sala::sym::test
 
 SYMSALA_TEST( execution_query_failures )
 {
+    subtest( "tuple_failures_do_not_return_partial_models", []
+    {
+        for ( const auto stage : { QueryStage::PrepareTerms,
+            QueryStage::Model, QueryStage::Eval } )
+        {
+            QueryFailureFixture f;
+
+            f.faults.stage = stage;
+            f.faults.kind = exec::QueryFailureKind::Failure;
+            const std::array terms{ f.ctx.bv_val( 7, 32 ), f.ctx.bv_val( 9, 32 ) };
+
+            f.failure( f.queries.get_values( terms ), exec::QueryFailureKind::Failure );
+            f.recovered();
+        }
+
+        QueryFailureFixture f;
+        f.faults.unknown = true;
+        f.faults.reason = "timeout";
+
+        f.failure( f.queries.get_values( {} ), exec::QueryFailureKind::Timeout );
+    } );
+
     subtest( "smt_exceptions_share_the_core_error_base", []
     {
         SYMSALA_CHECK_THROWS_AS( throw smt::BackendFailure( "backend failed" ), exc::Error );

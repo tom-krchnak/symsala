@@ -144,25 +144,24 @@ void Executor::init_program()
     catch ( const exc::Unsupported &error )
     {
         fail( initial, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
-        throw EXECUTION_FAILURE( "program initialization: ", error.what() );
+        throw EXEC_ERROR( "program initialization: ", error.what() );
     }
     catch ( const smt::Unsupported &error )
     {
         fail( initial, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
-        throw EXECUTION_FAILURE( "program initialization: ", error.what() );
+        throw EXEC_ERROR( "program initialization: ", error.what() );
     }
     catch ( const smt::BackendFailure &error )
     {
         fail( initial, mem::SolverFailure( error.what() ), _ctx.bool_val( true ) );
-        throw EXECUTION_FAILURE( "program initialization: ", error.what() );
+        throw EXEC_ERROR( "program initialization: ", error.what() );
     }
 }
 
 template< typename T >
 T Executor::setup_result( MemoryOutcomes< T > arms )
 {
-    if ( arms.empty() )
-        throw EXECUTION_FAILURE( "setup memory operation has no feasible outcome" );
+    ASSERT( !arms.empty(), "setup memory operation has no feasible outcome" );
 
     ASSERT( arms.size() == 1, "setup memory operation must have one outcome" );
     auto &arm = arms.front();
@@ -172,7 +171,7 @@ T Executor::setup_result( MemoryOutcomes< T > arms )
             { return error.reason; }, arm.result.error() );
 
         fail( *arm.state, std::move( arm.result.error() ), std::move( arm.guard ) );
-        throw EXECUTION_FAILURE( "memory setup: ", reason );
+        throw EXEC_ERROR( "memory setup: ", reason );
     }
 
     return std::move( arm.result.value() );

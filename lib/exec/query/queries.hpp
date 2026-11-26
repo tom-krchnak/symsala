@@ -4,6 +4,8 @@
 #include "core/statistics.hpp"
 #include "smt/solver.hpp"
 
+#include <vector>
+
 
 namespace sala::sym::exec
 {
@@ -25,6 +27,9 @@ struct Queries
 
     // One model value, not a proof of uniqueness.
     QueryResult< Expr > get_value( const Expr &, view< Expr > assumptions = {} );
+
+    QueryResult< std::vector< Expr > > get_values( view< Expr >,
+        view< Expr > assumptions = {} );
 
 private:
 

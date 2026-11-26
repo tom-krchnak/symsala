@@ -41,10 +41,18 @@ private:
     }
 };
 
-struct ExecutionFailure : Error
+struct Assert : Error
 {
     template< typename... Args >
-    explicit ExecutionFailure( loc loc, Args &&... args )
+    explicit Assert( loc loc, Args &&... args )
+        : Error( loc, "assert: ", std::forward< Args >( args )... )
+    {}
+};
+
+struct ExecError : Error
+{
+    template< typename... Args >
+    explicit ExecError( loc loc, Args &&... args )
         : Error( loc, "executor failed: ", std::forward< Args >( args )... )
     {}
 };
@@ -59,32 +67,31 @@ struct Unsupported : Error
 
 } // namespace exc
 
-[[noreturn]] inline void unreachable()
+template< typename... Args >
+[[noreturn]] inline void unreachable( exc::loc loc, Args &&... args )
 {
-#   if defined(_MSC_VER) && !defined(__clang__)
-        __assume(false);
-#   else
-        __builtin_unreachable();
-#   endif
+    throw exc::Assert( loc, "unreachable: ", std::forward< Args >( args )... );
 }
 
 } // namespace sala::sym
 
 
-#define MK_ERROR( NAME, ... ) NAME( ::sala::sym::exc::loc::current() __VA_OPT__(,) __VA_ARGS__ )
+#define MK_ERROR( NAME, ... ) NAME(                                     \
+    ::sala::sym::exc::loc::current() __VA_OPT__(,) __VA_ARGS__ )
 
-#define ASSERT( COND, ... )                                         \
-    do                                                              \
-    {                                                               \
-        const bool cond = ( COND );                                 \
-        if ( !cond )                                                \
-            throw ERROR( "assert: " __VA_OPT__(,) __VA_ARGS__ );    \
-                                                                    \
+#define ASSERT( COND, ... )                                             \
+    do                                                                  \
+    {                                                                   \
+        const bool cond = ( COND );                                     \
+        if ( !cond )                                                    \
+            throw MK_ERROR( ::sala::sym::exc::Assert, __VA_ARGS__ );    \
+                                                                        \
     } while ( false )
 
 
 #define       ERROR( ... ) MK_ERROR( ::sala::sym::exc::Error,        __VA_ARGS__ )
 #define UNSUPPORTED( ... ) MK_ERROR( ::sala::sym::exc::Unsupported,  __VA_ARGS__ )
-#define EXECUTION_FAILURE( ... ) MK_ERROR( ::sala::sym::exc::ExecutionFailure, __VA_ARGS__ )
+#define  EXEC_ERROR( ... ) MK_ERROR( ::sala::sym::exc::ExecError,    __VA_ARGS__ )
 
-#define UNREACHABLE() unreachable()
+#define UNREACHABLE( ... ) ::sala::sym::unreachable(                    \
+    ::sala::sym::exc::loc::current() __VA_OPT__(,) __VA_ARGS__ )

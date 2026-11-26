@@ -248,7 +248,7 @@ SYMSALA_TEST( executor_startup )
                 const auto main = f.function( "main", {}, params );
                 f.emit( main, 0, Opcode::RET );
 
-                SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
+                SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
                 f.incomplete();
                 SYMSALA_CHECK( !f.state().terminal->location );
             }
@@ -261,7 +261,7 @@ SYMSALA_TEST( executor_startup )
             f.program.function_ref( main ).set_external( true );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
+            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
             f.incomplete();
         } );
 
@@ -288,7 +288,7 @@ SYMSALA_TEST( executor_startup )
             f.emit( init, 0, Opcode::RET );
             f.emit( main, 0, Opcode::RET );
 
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
+            SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
             f.incomplete();
         } );
 
@@ -322,7 +322,7 @@ SYMSALA_TEST( executor_startup )
 
                 for ( unsigned attempt = 0; attempt < 2; ++attempt )
                 {
-                    SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
+                    SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
                     f.incomplete( mem::IncompleteKind::ResourceLimit );
                     SYMSALA_CHECK( f.state().frames.empty() );
                 }
@@ -347,7 +347,7 @@ SYMSALA_TEST( executor_startup )
 
                 if ( bits == 32 )
                 {
-                    SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecutionFailure );
+                    SYMSALA_CHECK_THROWS_AS( f.run(), exc::ExecError );
                     f.incomplete();
                 }
                 else

@@ -307,8 +307,7 @@ private:
             throw BackendFailure( Z3_get_error_msg( _ctx, code ) );
         }
 
-        if ( a == nullptr )
-            throw BackendFailure( "z3 returned a null ast" );
+        ASSERT( a != nullptr, "z3 returned a null ast without an error" );
 
         Z3_inc_ref( _ctx, a );
         return handle( a );

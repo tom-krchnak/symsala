@@ -183,4 +183,37 @@ QueryResult< Expr > Queries::get_value(
     } );
 }
 
+QueryResult< std::vector< Expr > > Queries::get_values(
+    view< Expr > values, view< Expr > assumptions )
+{
+    for ( const auto &value : values )
+        check_expr( value );
+
+    return measure_query< std::vector< Expr > >( _stats,
+        [ & ]() -> QueryResult< std::vector< Expr > >
+    {
+        reset( assumptions );
+        _solver.prepare_model_terms( values );
+
+        switch ( _solver.check() )
+        {
+            case smt::SolverStatus::SAT:
+            {
+                std::vector< Expr > result;
+                result.reserve( values.size() );
+
+                auto model = _solver.model();
+                for ( const auto &value : values )
+                    result.push_back( model.eval( value ) );
+
+                return result;
+            }
+            case smt::SolverStatus::UNSAT: return QueryUnsatisfiable{};
+            case smt::SolverStatus::UNKNOWN: return unknown();
+        }
+
+        UNREACHABLE();
+    } );
+}
+
 } // namespace sala::sym::exec

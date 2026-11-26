@@ -13,6 +13,14 @@ namespace sala::sym::test
 
 SYMSALA_TEST( allocator )
 {
+    subtest( "accessing_empty_memory_storage_is_a_programmer_error", []
+    {
+        mem::State state;
+        const auto &readonly = state;
+        SYMSALA_CHECK_THROWS_AS( mem::memory_data( state ), exc::Assert );
+        SYMSALA_CHECK_THROWS_AS( mem::memory_data( readonly ), exc::Assert );
+    } );
+
     for ( const auto bits : { 32u, 64u } )
     {
         const auto prefix = std::to_string( bits ) + '_';

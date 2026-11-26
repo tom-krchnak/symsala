@@ -15,8 +15,7 @@ Solver::Solver( Expr::Context &ctx, ptr< backend::Solver > impl )
     : _ctx( &ctx )
     , _impl( std::move( impl ) )
 {
-    if ( _impl == nullptr )
-        throw BackendFailure( "backend did not create a solver" );
+    ASSERT( _impl != nullptr, "backend did not create a solver" );
 }
 
 Solver::~Solver()

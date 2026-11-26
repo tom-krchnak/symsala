@@ -463,8 +463,7 @@ Outcomes Evaluator::step( State &state )
     Outcomes out;
     on_state( state, _ctx, out, [ & ]
     {
-        if ( state.frames.empty() )
-            throw ERROR( "instruction evaluation requires a frame" );
+        ASSERT( !state.frames.empty(), "instruction evaluation requires a frame" );
 
         const auto &instr = _program.instr( state.frame().loc );
         const auto [ first, end ] = inputs( instr );

@@ -4,6 +4,7 @@
 #include "core/program.hpp"
 #include "expr/expr.hpp"
 #include "exec/path_cond.hpp"
+#include "core/statistics.hpp"
 #include <mem/memory.hpp>
 
 #include <limits>
@@ -46,6 +47,7 @@ struct State
     {
         Running,
         Completed,
+        Covered,
         Infeasible,
         Error,
         Incomplete,
@@ -58,7 +60,11 @@ struct State
 
     u32 id;
 
-    Status status = Status::Running;
+    Status status() const
+    {
+        return _status;
+    }
+
     opt< Terminal > terminal;
 
     PathCond path_cond;
@@ -81,23 +87,31 @@ struct State
 
 private:
 
+    friend struct StateManager;
+
+    Status _status = Status::Running;
     mem::ScopeId _next_scope = 1;
 };
 
 struct StateManager
 {
+    explicit StateManager( ExecStatistics &stats )
+        : _stats( stats )
+    {}
+
     State &create( mem::State memory )
     {
         if ( _next_id == max_value< u32 > )
             throw ERROR( "execution state IDs exhausted" );
 
         _states.push_back( make_ptr< State >( _next_id++, std::move( memory ) ) );
+        count_created();
         return *_states.back();
     }
 
     State &fork( const State &parent )
     {
-        ASSERT( parent.status == State::Status::Running,
+        ASSERT( parent.status() == State::Status::Running,
             "cannot fork a terminal state" );
 
         if ( _next_id == max_value< u32 > )
@@ -107,7 +121,32 @@ struct StateManager
         child->id = _next_id++;
 
         _states.push_back( std::move( child ) );
+
+        count_created();
+        if constexpr ( Statistics::enabled )
+            ++_stats.forks;
+
         return *_states.back();
+    }
+
+    void set_status( State &state, State::Status status )
+    {
+        ASSERT( state.id < _states.size() && _states[ state.id ].get() == &state,
+            "state does not belong to this manager" );
+
+        if constexpr ( Statistics::enabled )
+        {
+            auto &next = count( status );
+            --count( state._status );
+            ++next;
+        }
+
+        state._status = status;
+    }
+
+    const ExecStatistics &statistics() const
+    {
+        return _stats;
     }
 
     const auto &states() const { return _states; }
@@ -116,12 +155,38 @@ struct StateManager
     {
         _states.clear();
         _next_id = 0;
+        _stats = {};
     }
 
 private:
 
     std::vector< ptr< State > > _states;
     u32 _next_id = 0;
+
+    ExecStatistics &_stats;
+
+    void count_created()
+    {
+        if constexpr ( Statistics::enabled )
+        {
+            ++_stats.states;
+            ++_stats.running;
+        }
+    }
+
+    u64 &count( State::Status status )
+    {
+        switch ( status )
+        {
+            case State::Status::Running:    return _stats.running;
+            case State::Status::Completed:  return _stats.completed;
+            case State::Status::Covered:    return _stats.covered;
+            case State::Status::Infeasible: return _stats.infeasible;
+            case State::Status::Error:      return _stats.errors;
+            case State::Status::Incomplete: return _stats.incomplete;
+        }
+        throw ERROR( "invalid execution state status" );
+    }
 
     template< typename T >
     static constexpr T max_value = std::numeric_limits< T >::max();

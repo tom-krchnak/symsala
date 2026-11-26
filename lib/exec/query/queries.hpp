@@ -1,41 +1,21 @@
 #pragma once
 
+#include "exec/query/result.hpp"
+#include "core/statistics.hpp"
 #include "smt/solver.hpp"
-#include "mem/error.hpp"
-
-#include <string>
-#include <variant>
 
 
 namespace sala::sym::exec
 {
 
-struct QueryUnsatisfiable {};
-
-enum class QueryFailureKind
-{
-    Unknown,
-    Timeout,
-    Unsupported,
-    Failure,
-};
-
-struct QueryFailure
-{
-    QueryFailureKind kind;
-    std::string reason;
-};
-
-mem::Incomplete to_incomplete( const QueryFailure & );
-
-template< typename T >
-using QueryResult = std::variant< T, QueryUnsatisfiable, QueryFailure >;
-
 struct Queries
 {
-    explicit Queries( smt::SolverFactory &solvers );
+    Queries( smt::SolverFactory &solvers, SolverStatistics &stats );
 
-    Expr::Context &expr_ctx() const { return _solvers.terms(); }
+    Expr::Context &expr_ctx() const
+    {
+        return _solvers.terms();
+    }
 
     // SAT(assumptions && condition); false includes an inconsistent path.
     QueryResult< bool > may_be_true( const Expr &, view< Expr > assumptions = {} );
@@ -55,6 +35,8 @@ private:
 
     smt::SolverFactory &_solvers;
     smt::Solver _solver;
+
+    SolverStatistics &_stats;
 };
 
 } // namespace sala::sym::exec

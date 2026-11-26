@@ -1,6 +1,6 @@
 #include "exec/mem/memory.hpp"
 #include "exec/mem/transition.hpp"
-#include "exec/queries.hpp"
+#include "exec/query/queries.hpp"
 #include "expr/context.hpp"
 
 #include <limits>

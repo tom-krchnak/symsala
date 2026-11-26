@@ -3,7 +3,7 @@
 #include "framework.hpp"
 #include "eval/fixture/evaluator_driver.hpp"
 #include "eval/fixture/memory_driver.hpp"
-#include "exec/queries.hpp"
+#include "exec/query/queries.hpp"
 
 #include <initializer_list>
 
@@ -34,7 +34,7 @@ struct EvaluatorFixture
         add_function( local_sizes );
 
         memory = make_ptr< MemoryDriver >( program, config, ctx, states, queries );
-        evaluator = make_ptr< EvaluatorDriver >( program, *memory );
+        evaluator = make_ptr< EvaluatorDriver >( program, *memory, _stats.eval );
 
         state = &states.create( memory->initial() );
         enter( 0 );
@@ -224,17 +224,18 @@ struct EvaluatorFixture
 
     Program program;
     ExecConfig config;
+    Statistics _stats;
 
     smt::Context owner{ smt::ProviderKind::Z3 };
     Expr::Context &ctx = owner.terms();
 
     smt::SolverFactory &solvers = owner.solvers();
     smt::Solver solver = solvers.create();
-    exec::Queries queries{ solvers };
+    exec::Queries queries{ solvers, _stats.solver };
 
     ptr< MemoryDriver > memory;
     ptr< EvaluatorDriver > evaluator;
-    exec::StateManager states;
+    exec::StateManager states{ _stats.exec };
     exec::State *state = nullptr;
 
 private:

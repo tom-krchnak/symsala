@@ -9,6 +9,75 @@ namespace sala::sym::test
 
 SYMSALA_TEST( execution_queries )
 {
+    subtest( "statistics_count_queries_without_double_counting_must", []
+    {
+        QueriesFixture f;
+        const auto yes = f.ctx.bool_val( true );
+        const auto no = f.ctx.bool_val( false );
+        const auto value = f.ctx.bv_val( 7, 8 );
+        const std::array impossible{ no };
+
+        SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
+        SYMSALA_CHECK( !f.answer( f.queries.may_be_true( no ) ) );
+        SYMSALA_CHECK( f.answer( f.queries.must_be_true( yes ) ) );
+        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( no ) ) );
+        SYMSALA_CHECK( f.queries.get_value( value ).has_value() );
+        SYMSALA_CHECK( f.queries.get_value( value, impossible ).is_unsat() );
+
+        const u64 expected = Statistics::enabled ? 3 : 0;
+        const auto &stats = f._stats.solver;
+        SYMSALA_CHECK_EQUAL( stats.queries, 2 * expected );
+        SYMSALA_CHECK_EQUAL( stats.sat, expected );
+        SYMSALA_CHECK_EQUAL( stats.unsat, expected );
+        SYMSALA_CHECK_EQUAL( stats.unknown, 0u );
+        SYMSALA_CHECK_EQUAL( stats.timeouts, 0u );
+        SYMSALA_CHECK_EQUAL( stats.unsupported, 0u );
+        SYMSALA_CHECK_EQUAL( stats.failures, 0u );
+        if constexpr ( Statistics::enabled )
+            SYMSALA_CHECK( stats.time_ns > 0 );
+        else
+            SYMSALA_CHECK_EQUAL( stats.time_ns, 0u );
+
+        f._stats = {};
+        SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
+        SYMSALA_CHECK_EQUAL( stats.queries, Statistics::enabled ? 1u : 0u );
+        SYMSALA_CHECK_EQUAL( stats.unsat, 0u );
+        SYMSALA_CHECK_EQUAL( f._stats.exec.states, 0u );
+        SYMSALA_CHECK_EQUAL( f._stats.eval.instructions, 0u );
+    } );
+
+    subtest( "result_accessors_distinguish_false_unsat_and_failure", []
+    {
+        exec::QueryResult< bool > answer = false;
+        const auto &constant_answer = answer;
+        SYMSALA_CHECK( answer.has_value() );
+        SYMSALA_CHECK( !answer.is_unsat() && !answer.is_failure() );
+        SYMSALA_CHECK( !constant_answer.value() );
+        answer.value() = true;
+        SYMSALA_CHECK( constant_answer.value() );
+        SYMSALA_CHECK_THROWS_AS( answer.failure(), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( constant_answer.failure(), exc::Error );
+
+        exec::QueryResult< bool > unsat = exec::QueryUnsatisfiable{};
+        const auto &constant_unsat = unsat;
+        SYMSALA_CHECK( unsat.is_unsat() );
+        SYMSALA_CHECK( !unsat.has_value() && !unsat.is_failure() );
+        SYMSALA_CHECK_THROWS_AS( unsat.value(), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( constant_unsat.value(), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( unsat.failure(), exc::Error );
+
+        exec::QueryResult< bool > failure = exec::QueryFailure{
+            exec::QueryFailureKind::Timeout, "timeout" };
+        const auto &constant_failure = failure;
+        SYMSALA_CHECK( failure.is_failure() );
+        SYMSALA_CHECK( !failure.has_value() && !failure.is_unsat() );
+        SYMSALA_CHECK_EQUAL( constant_failure.failure().kind,
+            exec::QueryFailureKind::Timeout );
+        SYMSALA_CHECK_EQUAL( failure.failure().reason, "timeout" );
+        SYMSALA_CHECK_THROWS_AS( failure.value(), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( constant_failure.value(), exc::Error );
+    } );
+
     subtest( "literal_conditions", []
     {
         QueriesFixture f;
@@ -94,8 +163,7 @@ SYMSALA_TEST( execution_queries )
         SYMSALA_CHECK( !f.answer( f.queries.may_be_true( a, impossible ) ) );
         SYMSALA_CHECK( f.answer( f.queries.must_be_true( no, impossible ) ) );
         SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, impossible ) ) );
-        SYMSALA_CHECK( std::holds_alternative< exec::QueryUnsatisfiable >(
-            f.queries.get_value( a, impossible ) ) );
+        SYMSALA_CHECK( f.queries.get_value( a, impossible ).is_unsat() );
         SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
     } );
 
@@ -107,8 +175,7 @@ SYMSALA_TEST( execution_queries )
 
         SYMSALA_CHECK( !f.answer( f.queries.may_be_true(
             f.ctx.bool_val( true ), impossible ) ) );
-        SYMSALA_CHECK( std::holds_alternative< exec::QueryUnsatisfiable >(
-            f.queries.get_value( value, impossible ) ) );
+        SYMSALA_CHECK( f.queries.get_value( value, impossible ).is_unsat() );
         SYMSALA_CHECK_EXPR( f.solvers, f.value( f.queries.get_value( value ) ), value );
     } );
 
@@ -130,7 +197,7 @@ SYMSALA_TEST( execution_queries )
         const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
         Expr first;
         {
-            exec::Queries queries( f.solvers );
+            exec::Queries queries( f.solvers, f._stats.solver );
             const std::array seven{ x == f.ctx.bv_val( 7, 8 ) };
             const std::array nine{ x == f.ctx.bv_val( 9, 8 ) };
             first = f.value( queries.get_value( x, seven ) );
@@ -180,7 +247,8 @@ SYMSALA_TEST( execution_queries )
     subtest( "independent_services_and_native_sessions_do_not_share_assertions", []
     {
         QueriesFixture f;
-        exec::Queries other( f.solvers );
+        SolverStatistics _stats;
+        exec::Queries other( f.solvers, _stats );
         auto solver = f.solvers.create();
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
         const std::array first{ a };

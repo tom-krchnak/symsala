@@ -1,7 +1,7 @@
 #pragma once
 
 #include "exec/eval/outcome.hpp"
-#include "exec/queries.hpp"
+#include "exec/query/queries.hpp"
 #include "exec/state.hpp"
 
 #include <array>

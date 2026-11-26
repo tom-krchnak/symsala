@@ -47,8 +47,8 @@ struct MemoryStepFixture : EvaluatorFixture
     void failed( exec::State &failure, exec::Terminal::Error error, Expr guard )
     {
         failure.path_cond.add( guard );
-        failure.status = std::holds_alternative< mem::Incomplete >( error )
-            ? exec::State::Status::Incomplete : exec::State::Status::Error;
+        states.set_status( failure, std::holds_alternative< mem::Incomplete >( error )
+            ? exec::State::Status::Incomplete : exec::State::Status::Error );
         failure.terminal = exec::Terminal{ std::move( guard ), failure.frame().loc,
             std::move( error ) };
         failures.push_back( &failure );
@@ -87,16 +87,14 @@ struct MemoryStepFixture : EvaluatorFixture
     {
         const auto result = queries.may_be_true( ctx.bool_val( true ),
             state.path_cond.constraints() );
-        const auto *answer = std::get_if< bool >( &result );
-        SYMSALA_CHECK( answer );
-        return *answer;
+        SYMSALA_CHECK( result.has_value() );
+        return result.value();
     }
 
     Expr peek( const exec::State &state, const Expr &address, u64 bytes )
     {
-        auto inspection = state;
-        inspection.status = exec::State::Status::Running;
-        inspection.terminal.reset();
+        exec::State inspection( state.id, state.mem );
+        inspection.path_cond = state.path_cond;
         return memory->load( inspection, address, bytes );
     }
 

@@ -4,6 +4,8 @@
 #include "search/search.hpp"
 #include "smt/error.hpp"
 
+#include <algorithm>
+
 
 namespace sala::sym::exec
 {
@@ -13,16 +15,17 @@ Executor::Executor( const Program &program, const ExecConfig &config )
     , _config( config )
     , _smt( _config.solver.provider )
     , _ctx( _smt.terms() )
-    , _queries( _smt.solvers() )
+    , _states( _stats.exec )
+    , _queries( _smt.solvers(), _stats.solver )
     , _memory( program, _config, _ctx, _states, _queries )
-    , _eval( program, _memory )
+    , _eval( program, _memory, _stats.eval )
 {}
 
 RunResult Executor::run()
 {
     reset();
-    init();
 
+    init();
     execute();
 
     return result( _states );
@@ -30,10 +33,28 @@ RunResult Executor::run()
 
 RunResult result( const StateManager &states )
 {
-    for ( const auto &state : states.states() )
+    if constexpr ( Statistics::enabled )
     {
-        if ( state->status == State::Status::Running
-                || state->status == State::Status::Incomplete )
+        const auto &stats = states.statistics();
+        if ( stats.covered )
+            return RunResult::Covered;
+
+        if ( stats.running || stats.incomplete )
+            return RunResult::Incomplete;
+    }
+    else
+    {
+        bool incomplete = false;
+        for ( const auto &state : states.states() )
+        {
+            if ( state->status() == State::Status::Covered )
+                return RunResult::Covered;
+
+            incomplete |= state->status() == State::Status::Running
+                || state->status() == State::Status::Incomplete;
+        }
+
+        if ( incomplete )
             return RunResult::Incomplete;
     }
 
@@ -47,7 +68,7 @@ static bool is_incomplete( const Terminal::Error &error )
 
 void Executor::fail( State &state, Terminal::Error error, Expr guard )
 {
-    ASSERT( state.status == State::Status::Running, "state is already terminal" );
+    ASSERT( state.status() == State::Status::Running, "state is already terminal" );
     ASSERT( guard.valid() && guard.is_bool() && &guard.ctx() == &_ctx,
         "invalid terminal guard" );
 
@@ -58,9 +79,9 @@ void Executor::fail( State &state, Terminal::Error error, Expr guard )
 
     state.path_cond.add( guard );
     state.terminal = Terminal{ std::move( guard ), location, std::move( error ) };
-    state.status = status;
+    _states.set_status( state, status );
 
-    _search->update( state, {} );
+    update_search( state, {} );
 }
 
 template< typename Action >
@@ -95,6 +116,7 @@ void Executor::reset()
 {
     _search.reset();
     _states.reset();
+    _stats = {};
 }
 
 void Executor::init_program()
@@ -187,8 +209,8 @@ void Executor::init_program( State &initial )
     else
         enter_entry( initial );
 
-    if ( initial.status == State::Status::Running )
-        _search->start( initial );
+    _search->start( initial );
+    record_pending();
 }
 
 Expr Executor::extent( u64 bytes ) const
@@ -289,12 +311,27 @@ void Executor::enter( State &state, u32 function_index,
     state.frames.push_back( std::move( frame ) );
 }
 
+void Executor::record_pending()
+{
+    if constexpr ( Statistics::enabled )
+    {
+        _stats.exec.max_pending_states = std::max(
+            _stats.exec.max_pending_states, _search->size() );
+    }
+}
+
+void Executor::update_search( const State &state, view< State * > successors )
+{
+    _search->update( state, successors );
+    record_pending();
+}
+
 void Executor::execute()
 {
     while ( !_search->empty() )
     {
         State &state = _search->take();
-        if ( state.status != State::Status::Running )
+        if ( state.status() != State::Status::Running )
             continue;
 
         for ( auto &[ child, result ] : _eval.step( state ) )
@@ -307,7 +344,7 @@ void Executor::execute()
 
 void Executor::handle_result( State &state, eval::Result &&result )
 {
-    ASSERT( state.status == State::Status::Running,
+    ASSERT( state.status() == State::Status::Running,
         "cannot execute a terminal state" );
 
     auto step = [ &state, this ]( auto &&step )
@@ -329,7 +366,7 @@ void Executor::handle( State &state, eval::Advance && )
     ++state.frame().loc.instr;
 
     State *successors[] = { &state };
-    _search->update( state, successors );
+    update_search( state, successors );
 }
 
 void Executor::handle( State &state, eval::Return && )
@@ -351,17 +388,17 @@ void Executor::handle( State &state, eval::Return && )
     if ( from_initializer )
     {
         enter_entry( state );
-        if ( state.status != State::Status::Running )
+        if ( state.status() != State::Status::Running )
             return;
 
         State *successors[] = { &state };
-        _search->update( state, successors );
+        update_search( state, successors );
 
         return;
     }
 
-    state.status = State::Status::Completed;
-    _search->update( state, {} );
+    _states.set_status( state, State::Status::Completed );
+    update_search( state, {} );
 }
 
 void Executor::handle( State &state, eval::Halt && )
@@ -388,7 +425,7 @@ void Executor::handle( State &state, eval::Jump &&target )
     jump( state, target.block );
 
     State *successors[] = { &state };
-    _search->update( state, successors );
+    update_search( state, successors );
 }
 
 void Executor::handle( State &state, eval::Branch &&branch )
@@ -397,7 +434,7 @@ void Executor::handle( State &state, eval::Branch &&branch )
     const auto arms = transitions.apply( state, branch );
     if ( arms.empty() )
     {
-        _search->update( state, {} );
+        update_search( state, {} );
         return;
     }
 
@@ -415,7 +452,7 @@ void Executor::handle( State &state, eval::Branch &&branch )
     }
 
     if ( !successors.empty() )
-        _search->update( state, successors );
+        update_search( state, successors );
 }
 
 void Executor::handle( State &, eval::Call && )

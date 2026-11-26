@@ -2,7 +2,7 @@
 
 #include "framework.hpp"
 #include "exec/fixture/path_cond.hpp"
-#include "exec/queries.hpp"
+#include "exec/query/queries.hpp"
 
 
 namespace sala::sym::test
@@ -12,19 +12,18 @@ struct QueriesFixture : PathCondFixture
 {
     static bool answer( const exec::QueryResult< bool > &result )
     {
-        const auto *answer = std::get_if< bool >( &result );
-        SYMSALA_CHECK( answer );
-        return *answer;
+        SYMSALA_CHECK( result.has_value() );
+        return result.value();
     }
 
     static Expr value( const exec::QueryResult< Expr > &result )
     {
-        const auto *value = std::get_if< Expr >( &result );
-        SYMSALA_CHECK( value );
-        return *value;
+        SYMSALA_CHECK( result.has_value() );
+        return result.value();
     }
 
-    exec::Queries queries{ solvers };
+    Statistics _stats;
+    exec::Queries queries{ solvers, _stats.solver };
 };
 
 } // namespace sala::sym::test

@@ -14,6 +14,24 @@ namespace Result = exec::eval;
 
 SYMSALA_TEST( control )
 {
+    subtest( "evaluator_updates_borrowed_statistics", []
+    {
+        EvaluatorFixture f;
+        f.add( Opcode::NOP );
+        f.evaluator->step( *f.state );
+        f.evaluator->step( *f.state );
+
+        const u64 enabled = Statistics::enabled ? 1 : 0;
+        SYMSALA_CHECK_EQUAL( f._stats.eval.instructions, 2 * enabled );
+        SYMSALA_CHECK_EQUAL( f._stats.exec.states, enabled );
+        SYMSALA_CHECK_EQUAL( f._stats.solver.queries, 0u );
+
+        f._stats.eval = {};
+        f.evaluator->step( *f.state );
+        SYMSALA_CHECK_EQUAL( f._stats.eval.instructions, enabled );
+        SYMSALA_CHECK_EQUAL( f._stats.exec.states, enabled );
+    } );
+
     for ( const auto instr : { 0u, 1u } )
     {
         subtest( concat( "nop_pc_", instr ), [ = ]

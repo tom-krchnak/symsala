@@ -6,8 +6,10 @@ target_sources(symsala-lib
         branch.hpp
         state.hpp
         path_cond.hpp
-        queries.cpp
-        queries.hpp
+
+        query/queries.cpp
+        query/queries.hpp
+        query/result.hpp
 
         mem/memory.cpp
         mem/memory.hpp

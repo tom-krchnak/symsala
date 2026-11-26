@@ -5,6 +5,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(SYMSALA_ENABLE_STATISTICS
+    "Collect execution, evaluation, and solver statistics" ON)
+
 add_subdirectory(deps)
 add_subdirectory(lib)
 add_subdirectory(tools)

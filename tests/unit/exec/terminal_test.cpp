@@ -12,43 +12,152 @@ SYMSALA_TEST( terminal_results )
 {
     using Status = exec::State::Status;
 
+    subtest( "execution_statistics_count_steps_and_reset_between_runs", []
+    {
+        ExecutorFixture f;
+        const auto main = f.function();
+        f.emit( main, 0, Opcode::NOP );
+        f.emit( main, 0, Opcode::RET );
+        f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
+
+        for ( unsigned run = 0; run < 2; ++run )
+        {
+            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+            const auto &stats = f.executor->statistics();
+            SYMSALA_CHECK_EQUAL( stats.eval.instructions, Statistics::enabled ? 2u : 0u );
+            SYMSALA_CHECK_EQUAL( stats.exec.max_pending_states, Statistics::enabled ? 1u : 0u );
+            SYMSALA_CHECK_EQUAL( stats.exec.forks, 0u );
+            SYMSALA_CHECK_EQUAL( stats.solver.queries, 0u );
+            SYMSALA_CHECK_EQUAL( stats.solver.time_ns, 0u );
+        }
+    } );
+
+    subtest( "disabled_statistics_do_not_collect_states", []
+    {
+        if constexpr ( Statistics::enabled )
+            return;
+
+        ExecStatistics _stats;
+        exec::StateManager states( _stats );
+        auto &parent = states.create( mem::State{} );
+        auto &child = states.fork( parent );
+        states.set_status( child, Status::Incomplete );
+        states.set_status( parent, Status::Covered );
+
+        SYMSALA_CHECK_EQUAL( states.states().size(), 2u );
+        SYMSALA_CHECK_EQUAL( child.status(), Status::Incomplete );
+        SYMSALA_CHECK_EQUAL( exec::result( states ), exec::RunResult::Covered );
+        const auto &stats = states.statistics();
+        SYMSALA_CHECK_EQUAL( stats.states, 0u );
+        SYMSALA_CHECK_EQUAL( stats.running, 0u );
+        SYMSALA_CHECK_EQUAL( stats.completed, 0u );
+        SYMSALA_CHECK_EQUAL( stats.covered, 0u );
+        SYMSALA_CHECK_EQUAL( stats.infeasible, 0u );
+        SYMSALA_CHECK_EQUAL( stats.errors, 0u );
+        SYMSALA_CHECK_EQUAL( stats.incomplete, 0u );
+        SYMSALA_CHECK_EQUAL( stats.forks, 0u );
+        SYMSALA_CHECK_EQUAL( stats.max_pending_states, 0u );
+
+        states.reset();
+        SYMSALA_CHECK_EQUAL( exec::result( states ), exec::RunResult::Exhausted );
+    } );
+
+    subtest( "statistics_track_creation_forks_transitions_and_reset", []
+    {
+        if constexpr ( !Statistics::enabled )
+            return;
+
+        ExecStatistics _stats;
+        exec::StateManager states( _stats );
+        const auto &statistics = states.statistics();
+        SYMSALA_CHECK_EQUAL( statistics.states, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.running, 0u );
+
+        auto &parent = states.create( mem::State{} );
+        SYMSALA_CHECK_EQUAL( statistics.states, 1u );
+        SYMSALA_CHECK_EQUAL( statistics.running, 1u );
+
+        for ( const auto status : { Status::Completed, Status::Covered,
+            Status::Infeasible, Status::Error, Status::Incomplete } )
+        {
+            auto &child = states.fork( parent );
+            SYMSALA_CHECK_EQUAL( statistics.running, 2u );
+            states.set_status( child, status );
+            SYMSALA_CHECK_EQUAL( statistics.running, 1u );
+        }
+
+        SYMSALA_CHECK_EQUAL( statistics.forks, 5u );
+        SYMSALA_CHECK_EQUAL( statistics.states, 6u );
+        SYMSALA_CHECK_EQUAL( statistics.completed, 1u );
+        SYMSALA_CHECK_EQUAL( statistics.covered, 1u );
+        SYMSALA_CHECK_EQUAL( statistics.infeasible, 1u );
+        SYMSALA_CHECK_EQUAL( statistics.errors, 1u );
+        SYMSALA_CHECK_EQUAL( statistics.incomplete, 1u );
+
+        states.set_status( parent, Status::Completed );
+        states.set_status( parent, Status::Completed );
+        SYMSALA_CHECK_EQUAL( statistics.running, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.completed, 2u );
+
+        exec::State unmanaged( 0, mem::State{} );
+        SYMSALA_CHECK_THROWS_AS( states.set_status( unmanaged, Status::Error ), exc::Error );
+        SYMSALA_CHECK_EQUAL( statistics.errors, 1u );
+
+        states.reset();
+        SYMSALA_CHECK_EQUAL( statistics.states, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.running, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.completed, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.covered, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.infeasible, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.errors, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.incomplete, 0u );
+        SYMSALA_CHECK_EQUAL( statistics.forks, 0u );
+
+        states.create( mem::State{} );
+        SYMSALA_CHECK_EQUAL( statistics.states, 1u );
+        SYMSALA_CHECK_EQUAL( statistics.running, 1u );
+    } );
+
     subtest( "incomplete_paths_win_over_other_terminal_states", []
     {
-        exec::StateManager states;
+        ExecStatistics _stats;
+        exec::StateManager states( _stats );
         for ( const auto status : { Status::Completed, Status::Error, Status::Infeasible } )
-            states.create( mem::State{} ).status = status;
+            states.set_status( states.create( mem::State{} ), status );
         SYMSALA_CHECK_EQUAL( exec::result( states ), exec::RunResult::Exhausted );
 
-        states.create( mem::State{} ).status = Status::Incomplete;
-        states.create( mem::State{} ).status = Status::Completed;
+        states.set_status( states.create( mem::State{} ), Status::Incomplete );
+        states.set_status( states.create( mem::State{} ), Status::Completed );
         SYMSALA_CHECK_EQUAL( exec::result( states ), exec::RunResult::Incomplete );
 
         states.reset();
-        states.create( mem::State{} ).status = Status::Incomplete;
-        states.create( mem::State{} ).status = Status::Error;
+        states.set_status( states.create( mem::State{} ), Status::Incomplete );
+        states.set_status( states.create( mem::State{} ), Status::Error );
         SYMSALA_CHECK_EQUAL( exec::result( states ), exec::RunResult::Incomplete );
     } );
 
     subtest( "an_unprocessed_running_state_is_not_exhausted", []
     {
-        exec::StateManager states;
+        ExecStatistics _stats;
+        exec::StateManager states( _stats );
         SYMSALA_CHECK_EQUAL( exec::result( states ), exec::RunResult::Exhausted );
 
         auto &state = states.create( mem::State{} );
-        SYMSALA_CHECK_EQUAL( state.status, Status::Running );
+        SYMSALA_CHECK_EQUAL( state.status(), Status::Running );
         SYMSALA_CHECK( !state.terminal );
         SYMSALA_CHECK_EQUAL( exec::result( states ), exec::RunResult::Incomplete );
     } );
 
     subtest( "terminal_states_cannot_be_forked", []
     {
-        exec::StateManager states;
+        ExecStatistics _stats;
+        exec::StateManager states( _stats );
         auto &state = states.create( mem::State{} );
 
         for ( const auto status : { Status::Completed, Status::Error,
             Status::Incomplete, Status::Infeasible } )
         {
-            state.status = status;
+            states.set_status( state, status );
             SYMSALA_CHECK_THROWS_AS( states.fork( state ), exc::Error );
         }
 
@@ -57,7 +166,7 @@ SYMSALA_TEST( terminal_results )
         auto &child = states.fork( running );
 
         SYMSALA_CHECK_EQUAL( running.id, 0u );
-        SYMSALA_CHECK_EQUAL( child.status, Status::Running );
+        SYMSALA_CHECK_EQUAL( child.status(), Status::Running );
         SYMSALA_CHECK( !child.terminal );
     } );
 
@@ -95,7 +204,7 @@ SYMSALA_TEST( terminal_results )
             f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
-            SYMSALA_CHECK_EQUAL( f.state().status, Status::Error );
+            SYMSALA_CHECK_EQUAL( f.state().status(), Status::Error );
             SYMSALA_CHECK_EQUAL( f.failure< exec::ProgramError >().reason, "halt instruction" );
             SYMSALA_CHECK( f.state().terminal->guard.is_true() );
             SYMSALA_CHECK( f.state().terminal->location.has_value() );

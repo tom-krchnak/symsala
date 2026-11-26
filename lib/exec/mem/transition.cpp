@@ -1,6 +1,6 @@
 #include "exec/mem/transition.hpp"
 
-#include "exec/queries.hpp"
+#include "exec/query/queries.hpp"
 #include "expr/context.hpp"
 
 
@@ -15,7 +15,7 @@ MemoryTransitions::MemoryTransitions( StateManager &states, Queries &queries )
 void MemoryTransitions::check_cases( const State &state, const Cases &cases,
     Expr::Context &ctx )
 {
-    ASSERT( state.status == State::Status::Running,
+    ASSERT( state.status() == State::Status::Running,
         "cannot consume memory for a terminal state" );
 
     for ( const auto &arm : cases )
@@ -52,14 +52,10 @@ MemoryTransitions::Cases MemoryTransitions::check_feasibility( Cases cases,
         {
             const auto query = _queries.may_be_true( arm.guard, path.constraints() );
 
-            if ( const auto *failure = std::get_if< QueryFailure >( &query ) )
-                arm.error = to_incomplete( *failure );
-            else
-            {
-                const auto *feasible = std::get_if< bool >( &query );
-                if ( !feasible || !*feasible )
-                    continue;
-            }
+            if ( query.is_failure() )
+                arm.error = to_incomplete( query.failure() );
+            else if ( !query.has_value() || !query.value() )
+                continue;
         }
 
         selected.push_back( std::move( arm ) );

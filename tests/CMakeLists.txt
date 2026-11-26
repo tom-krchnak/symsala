@@ -1,29 +1,2 @@
 add_subdirectory(integration)
 add_subdirectory(unit)
-
-add_custom_target(symsala-tests
-    DEPENDS
-        core-program-test
-        eval-arithmetic-test
-        eval-conversion-test
-        eval-control-test
-        eval-operand-test
-        exec-path-cond-test
-        exec-queries-test
-        exec-query-failures-test
-        exec-executor-test
-        exec-terminal-test
-        exec-branch-test
-        exec-memory-step-test
-        expr-helpers-test
-        mem-allocator-test
-        mem-deallocate-test
-        mem-retire-test
-        mem-copy-test
-        mem-access-test
-        mem-fill-test
-        mem-symbolize-test
-        mem-reallocate-test
-        mem-array-storage-test
-        mem-symbolic-allocator-test
-)

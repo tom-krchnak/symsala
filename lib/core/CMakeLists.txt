@@ -4,5 +4,6 @@ target_sources(symsala-lib
         error.hpp
         layout.hpp
         program.hpp
+        statistics.hpp
         types.hpp
 )

@@ -14,7 +14,7 @@ BranchTransitions::BranchTransitions( StateManager &states, Queries &queries )
 void BranchTransitions::check_branch( const State &state,
     const eval::Branch &branch, const Expr::Context &ctx )
 {
-    ASSERT( state.status == State::Status::Running,
+    ASSERT( state.status() == State::Status::Running,
         "cannot branch a terminal state" );
     ASSERT( branch.condition.valid() && branch.condition.is_bool(),
         "branch condition must be a Boolean expression" );
@@ -42,10 +42,10 @@ void BranchTransitions::check_feasibility( Cases &cases, const PathCond &path )
 
         const auto query = _queries.may_be_true( arm.guard, path.constraints() );
 
-        if ( const auto *failure = std::get_if< QueryFailure >( &query ) )
-            arm.failure = to_incomplete( *failure );
-        else if ( const auto *feasible = std::get_if< bool >( &query ) )
-            arm.feasible = *feasible;
+        if ( query.is_failure() )
+            arm.failure = to_incomplete( query.failure() );
+        else if ( query.has_value() )
+            arm.feasible = query.value();
     }
 }
 
@@ -111,7 +111,7 @@ BranchOutcomes BranchTransitions::apply(
     const auto *original = select_original( cases );
     if ( !original )
     {
-        state.status = State::Status::Infeasible;
+        _states.set_status( state, State::Status::Infeasible );
         return {};
     }
 

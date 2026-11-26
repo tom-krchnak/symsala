@@ -159,7 +159,8 @@ SYMSALA_TEST( path_condition )
     subtest( "state_manager_forks_inherit_and_isolate_paths", []
     {
         PathCondFixture f;
-        exec::StateManager states;
+        ExecStatistics _stats;
+        exec::StateManager states( _stats );
         auto &parent = states.create( mem::State{} );
         const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
         const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );

@@ -103,7 +103,39 @@ struct ExecutorFixture
         if ( !executor )
             executor = make_ptr< exec::Executor >( program, config );
 
-        return executor->run();
+        const auto result = executor->run();
+        check_statistics();
+        return result;
+    }
+
+    void check_statistics() const
+    {
+        if constexpr ( !Statistics::enabled )
+            return;
+
+        ExecStatistics expected;
+        for ( u64 i = 0; i < executor->num_states(); ++i )
+        {
+            ++expected.states;
+            switch ( executor->state( i ).status() )
+            {
+                case exec::State::Status::Running:    ++expected.running;    break;
+                case exec::State::Status::Completed:  ++expected.completed;  break;
+                case exec::State::Status::Covered:    ++expected.covered;    break;
+                case exec::State::Status::Infeasible: ++expected.infeasible; break;
+                case exec::State::Status::Error:      ++expected.errors;     break;
+                case exec::State::Status::Incomplete: ++expected.incomplete; break;
+            }
+        }
+
+        const auto &actual = executor->statistics().exec;
+        SYMSALA_CHECK_EQUAL( actual.states, expected.states );
+        SYMSALA_CHECK_EQUAL( actual.running, expected.running );
+        SYMSALA_CHECK_EQUAL( actual.completed, expected.completed );
+        SYMSALA_CHECK_EQUAL( actual.covered, expected.covered );
+        SYMSALA_CHECK_EQUAL( actual.infeasible, expected.infeasible );
+        SYMSALA_CHECK_EQUAL( actual.errors, expected.errors );
+        SYMSALA_CHECK_EQUAL( actual.incomplete, expected.incomplete );
     }
 
     const exec::State &state( u64 index = 0 ) const
@@ -125,20 +157,20 @@ struct ExecutorFixture
 
     void completed() const
     {
-        SYMSALA_CHECK_EQUAL( state().status, exec::State::Status::Completed );
+        SYMSALA_CHECK_EQUAL( state().status(), exec::State::Status::Completed );
         SYMSALA_CHECK( !state().terminal );
         SYMSALA_CHECK( state().frames.empty() );
     }
 
     void fault( mem::FaultKind kind ) const
     {
-        SYMSALA_CHECK_EQUAL( state().status, exec::State::Status::Error );
+        SYMSALA_CHECK_EQUAL( state().status(), exec::State::Status::Error );
         SYMSALA_CHECK_EQUAL( failure< mem::Fault >().kind, kind );
     }
 
     void incomplete( mem::IncompleteKind kind = mem::IncompleteKind::Unsupported ) const
     {
-        SYMSALA_CHECK_EQUAL( state().status, exec::State::Status::Incomplete );
+        SYMSALA_CHECK_EQUAL( state().status(), exec::State::Status::Incomplete );
         SYMSALA_CHECK_EQUAL( failure< mem::Incomplete >().kind, kind );
     }
 

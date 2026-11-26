@@ -456,6 +456,9 @@ void Evaluator::evaluate( State &state,
 
 Outcomes Evaluator::step( State &state )
 {
+    if constexpr ( Statistics::enabled )
+        ++_stats.instructions;
+
     Outcomes out;
     on_state( state, _ctx, out, [ & ]
     {

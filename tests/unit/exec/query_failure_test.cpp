@@ -66,6 +66,17 @@ SYMSALA_TEST( execution_query_failures )
             SYMSALA_CHECK_EQUAL( f.faults.models, 0u );
             SYMSALA_CHECK_EQUAL( f.faults.finished, 3u );
 
+            const u64 expected = Statistics::enabled ? 3 : 0;
+            const auto &stats = f._stats.solver;
+            SYMSALA_CHECK_EQUAL( stats.queries, expected );
+            SYMSALA_CHECK_EQUAL( stats.sat, 0u );
+            SYMSALA_CHECK_EQUAL( stats.unsat, 0u );
+            SYMSALA_CHECK_EQUAL( stats.unknown,
+                kind == exec::QueryFailureKind::Unknown ? expected : 0 );
+            SYMSALA_CHECK_EQUAL( stats.timeouts,
+                kind == exec::QueryFailureKind::Timeout ? expected : 0 );
+            SYMSALA_CHECK_EQUAL( stats.failures, 0u );
+
             f.recovered();
         } );
     }
@@ -133,6 +144,15 @@ SYMSALA_TEST( execution_query_failures )
                 f.faults.kind = kind;
 
                 f.failure( f.queries.get_value( f.ctx.bv_val( 7, 8 ) ), kind );
+
+                const u64 expected = Statistics::enabled ? 1 : 0;
+                const auto &stats = f._stats.solver;
+                SYMSALA_CHECK_EQUAL( stats.queries, expected );
+                SYMSALA_CHECK_EQUAL( stats.sat, 0u );
+                SYMSALA_CHECK_EQUAL( stats.unsupported,
+                    kind == exec::QueryFailureKind::Unsupported ? expected : 0 );
+                SYMSALA_CHECK_EQUAL( stats.failures,
+                    kind == exec::QueryFailureKind::Failure ? expected : 0 );
                 f.recovered();
             } );
         }
@@ -161,9 +181,8 @@ SYMSALA_TEST( execution_query_failures )
         f.failure( f.queries.may_be_true( f.ctx.bool_val( true ), assumptions ),
             exec::QueryFailureKind::Failure );
         const auto result = f.queries.may_be_true( !a );
-        const auto *answer = std::get_if< bool >( &result );
 
-        SYMSALA_CHECK( answer && *answer );
+        SYMSALA_CHECK( result.has_value() && result.value() );
     } );
 
     subtest( "context_rejects_an_empty_provider", []

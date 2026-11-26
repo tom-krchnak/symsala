@@ -1,8 +1,11 @@
-#include "exec/queries.hpp"
+#include "exec/query/queries.hpp"
 
 #include "core/error.hpp"
 #include "expr/context.hpp"
 #include "smt/error.hpp"
+
+#include <chrono>
+#include <type_traits>
 
 
 namespace sala::sym::exec
@@ -44,9 +47,51 @@ static QueryResult< T > run_query( Action &&action )
     }
 }
 
-Queries::Queries( smt::SolverFactory &solvers )
+template< typename T, typename Action >
+static QueryResult< T > measure_query( SolverStatistics &stats, Action &&action )
+{
+    if constexpr ( Statistics::enabled )
+    {
+        const auto start = std::chrono::steady_clock::now();
+        auto result = run_query< T >( std::forward< Action >( action ) );
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+
+        ++stats.queries;
+        stats.time_ns += std::chrono::duration_cast<
+            std::chrono::nanoseconds >( elapsed ).count();
+
+        if ( result.is_failure() )
+        {
+            switch ( result.failure().kind )
+            {
+                case QueryFailureKind::Unknown:     ++stats.unknown;     break;
+                case QueryFailureKind::Timeout:     ++stats.timeouts;    break;
+                case QueryFailureKind::Unsupported: ++stats.unsupported; break;
+                case QueryFailureKind::Failure:     ++stats.failures;    break;
+            }
+        }
+        else
+        {
+            bool sat = result.has_value();
+            if constexpr ( std::is_same_v< T, bool > )
+                sat = sat && result.value();
+
+            if ( sat )
+                ++stats.sat;
+            else
+                ++stats.unsat;
+        }
+
+        return result;
+    }
+    else
+        return run_query< T >( std::forward< Action >( action ) );
+}
+
+Queries::Queries( smt::SolverFactory &solvers, SolverStatistics &stats )
     : _solvers( solvers )
     , _solver( solvers.create() )
+    , _stats( stats )
 {}
 
 void Queries::check_expr( const Expr &expr ) const
@@ -84,10 +129,11 @@ QueryResult< bool > Queries::may_be_true(
     check_expr( condition );
     ASSERT( condition.is_bool(), "query condition must be boolean" );
 
-    return run_query< bool >( [ & ]() -> QueryResult< bool >
+    return measure_query< bool >( _stats, [ & ]() -> QueryResult< bool >
     {
         reset( assumptions );
         _solver.add( condition );
+
         switch ( _solver.check() )
         {
             case smt::SolverStatus::SAT:     return true;
@@ -109,8 +155,8 @@ QueryResult< bool > Queries::must_be_true(
     {
         auto negation = !condition;
         auto result = may_be_true( negation, assumptions );
-        if ( auto *answer = std::get_if< bool >( &result ) )
-            *answer = !*answer;
+        if ( result.has_value() )
+            result.value() = !result.value();
 
         return result;
     } );
@@ -121,10 +167,11 @@ QueryResult< Expr > Queries::get_value(
 {
     check_expr( value );
 
-    return run_query< Expr >( [ & ]() -> QueryResult< Expr >
+    return measure_query< Expr >( _stats, [ & ]() -> QueryResult< Expr >
     {
         reset( assumptions );
         _solver.prepare_model_terms( view< Expr >( &value, 1 ) );
+
         switch ( _solver.check() )
         {
             case smt::SolverStatus::SAT:     return _solver.model().eval( value );

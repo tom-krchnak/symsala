@@ -273,14 +273,15 @@ SYMSALA_TEST( guarded_memory_steps )
         f.load( address, f.load_spec() );
 
         SYMSALA_CHECK( f.successes.empty() && f.failures.empty() );
-        SYMSALA_CHECK_EQUAL( f.state->status, exec::State::Status::Infeasible );
+        SYMSALA_CHECK_EQUAL( f.state->status(), exec::State::Status::Infeasible );
     } );
 
     subtest( "invalid_guards_and_foreign_query_services_are_caller_errors", []
     {
         MemoryStepFixture f;
         smt::Context other( smt::ProviderKind::Z3 );
-        exec::Queries foreign_queries( other.solvers() );
+        SolverStatistics _stats;
+        exec::Queries foreign_queries( other.solvers(), _stats );
         for ( const auto &guard : { Expr{}, f.value( 1, 1 ), other.terms().bool_val( true ) } )
         {
             auto step = mem::Memory::Step< Unit >::success( guard,
@@ -298,7 +299,7 @@ SYMSALA_TEST( guarded_memory_steps )
     subtest( "terminal_states_cannot_consume_another_step", []
     {
         MemoryStepFixture f;
-        f.state->status = exec::State::Status::Completed;
+        f.states.set_status( *f.state, exec::State::Status::Completed );
         auto step = mem::Memory::Step< Unit >::success( f.ctx.bool_val( true ),
             f.memory->fork( f.state->mem ), Unit{} );
         SYMSALA_CHECK_THROWS_AS( f.consume( std::move( step ),
@@ -309,7 +310,7 @@ SYMSALA_TEST( guarded_memory_steps )
     subtest( "an_unproved_success_becomes_incomplete_instead_of_returning_a_value", []
     {
         QueryFailureFixture f;
-        exec::StateManager states;
+        exec::StateManager states( f._stats.exec );
         auto &state = states.create( mem::State{} );
         state.path_cond.add( f.ctx.fresh( "prefix", f.ctx.bool_sort() ) );
         auto step = mem::Memory::Step< Expr >::success( f.ctx.bool_val( true ), mem::State{},
@@ -326,7 +327,7 @@ SYMSALA_TEST( guarded_memory_steps )
     subtest( "query_failure_preserves_the_sibling_without_reporting_an_unproved_fault", []
     {
         QueryFailureFixture f;
-        exec::StateManager states;
+        exec::StateManager states( f._stats.exec );
         auto &state = states.create( mem::State{} );
         const auto guard = f.ctx.fresh( "guard", f.ctx.bool_sort() );
         auto step = mem::Memory::Step< Expr >::failure( guard,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/program.hpp"
+#include "core/statistics.hpp"
 #include "exec/eval/outcome.hpp"
 #include "exec/mem/memory.hpp"
 
@@ -9,8 +10,11 @@ namespace sala::sym::exec::eval
 
 struct Evaluator
 {
-    Evaluator( const Program &program, MemoryAccess &memory )
-        : _program( program ), _memory( memory ), _ctx( memory.ctx() )
+    Evaluator( const Program &program, MemoryAccess &memory, EvalStatistics &stats )
+        : _program( program )
+        , _memory( memory )
+        , _ctx( memory.ctx() )
+        , _stats( stats )
     {}
 
     Outcomes step( State & );
@@ -19,7 +23,10 @@ private:
 
     ProgramView _program;
     MemoryAccess &_memory;
+
     Expr::Context &_ctx;
+
+    EvalStatistics &_stats;
 
     using Values = std::vector< Expr >;
     struct OperandPath

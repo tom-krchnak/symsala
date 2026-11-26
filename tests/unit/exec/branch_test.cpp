@@ -91,7 +91,7 @@ SYMSALA_TEST( symbolic_branches )
             SYMSALA_CHECK( f.feasible( *arm.state ) );
             SYMSALA_CHECK( f.proves( *arm.state, prefix ) );
             SYMSALA_CHECK( f.proves( *arm.state, arm.guard ) );
-            SYMSALA_CHECK_EQUAL( arm.state->status, exec::State::Status::Running );
+            SYMSALA_CHECK_EQUAL( arm.state->status(), exec::State::Status::Running );
         }
     } );
 
@@ -145,7 +145,7 @@ SYMSALA_TEST( symbolic_branches )
         const auto arms = f.fork( f.condition );
 
         SYMSALA_CHECK( arms.empty() );
-        SYMSALA_CHECK_EQUAL( f.state->status, exec::State::Status::Infeasible );
+        SYMSALA_CHECK_EQUAL( f.state->status(), exec::State::Status::Infeasible );
         SYMSALA_CHECK( !f.state->terminal );
         SYMSALA_CHECK_EQUAL( f.states.states().size(), 1u );
         SYMSALA_CHECK_EQUAL( exec::result( f.states ), exec::RunResult::Exhausted );
@@ -201,13 +201,13 @@ SYMSALA_TEST( symbolic_branches )
 
         SYMSALA_CHECK_EQUAL( f.states.states().size(), 1u );
         SYMSALA_CHECK( f.state->path_cond.constraints().empty() );
-        SYMSALA_CHECK_EQUAL( f.state->status, exec::State::Status::Running );
+        SYMSALA_CHECK_EQUAL( f.state->status(), exec::State::Status::Running );
     } );
 
     subtest( "terminal_states_cannot_branch_even_on_a_literal", []
     {
         BranchFixture f;
-        f.state->status = exec::State::Status::Completed;
+        f.states.set_status( *f.state, exec::State::Status::Completed );
 
         SYMSALA_CHECK_THROWS_AS( f.fork( f.ctx.bool_val( true ) ), exc::Error );
     } );

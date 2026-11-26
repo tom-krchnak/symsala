@@ -1,6 +1,11 @@
 add_library(symsala-lib)
 add_library(symsala::lib ALIAS symsala-lib)
 
+target_compile_definitions(symsala-lib
+    PUBLIC
+        SYMSALA_ENABLE_STATISTICS=$<BOOL:${SYMSALA_ENABLE_STATISTICS}>
+)
+
 target_include_directories(symsala-lib
     PUBLIC
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>"

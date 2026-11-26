@@ -5,7 +5,7 @@
 #include "core/types.hpp"
 #include "exec/eval/eval.hpp"
 #include "exec/mem/memory.hpp"
-#include "exec/queries.hpp"
+#include "exec/query/queries.hpp"
 #include "exec/state.hpp"
 #include "expr/context.hpp"
 #include "search/search.hpp"
@@ -29,7 +29,17 @@ struct Executor
 {
     Executor( const Program &program, const ExecConfig &config );
 
+    Executor( const Executor & ) = delete;
+    Executor &operator=( const Executor & ) = delete;
+    Executor( Executor && ) = delete;
+    Executor &operator=( Executor && ) = delete;
+
     RunResult run();
+
+    const Statistics &statistics() const
+    {
+        return _stats;
+    }
 
     u64 num_states() const { return _states.states().size(); }
     const State &state( u64 index ) const { return *_states.states().at( index ); }
@@ -39,11 +49,14 @@ private:
     ProgramView _program;
     const ExecConfig &_config;
 
+    Statistics _stats;
+
     smt::Context _smt;
     Expr::Context &_ctx;
-    Queries _queries;
 
     exec::StateManager _states;
+    Queries _queries;
+
     MemoryAccess _memory;
     ptr< Searcher > _search;
 
@@ -69,6 +82,9 @@ private:
     Expr extent( u64 bytes ) const;
 
     void execute();
+
+    void record_pending();
+    void update_search( const State &, view< State * > successors );
 
     void fail( State &, Terminal::Error, Expr guard );
 

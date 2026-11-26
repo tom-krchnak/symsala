@@ -9,8 +9,9 @@ namespace sala::sym::test
 
 struct EvaluatorDriver
 {
-    EvaluatorDriver( const Program &program, exec::MemoryAccess &memory )
-        : evaluator( program, memory )
+    EvaluatorDriver( const Program &program, exec::MemoryAccess &memory,
+            EvalStatistics &stats )
+        : evaluator( program, memory, stats )
     {}
 
     exec::eval::Result step( exec::State &state )

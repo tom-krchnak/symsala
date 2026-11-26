@@ -23,20 +23,18 @@ struct BranchFixture : EvaluatorFixture
     {
         const auto result = queries.may_be_true( ctx.bool_val( true ),
             state.path_cond.constraints() );
-        const auto *answer = std::get_if< bool >( &result );
 
-        SYMSALA_CHECK( answer );
-        return *answer;
+        SYMSALA_CHECK( result.has_value() );
+        return result.value();
     }
 
     bool proves( const exec::State &state, const Expr &predicate )
     {
         const auto &constraints = state.path_cond.constraints();
         const auto result = queries.must_be_true( predicate, constraints );
-        const auto *answer = std::get_if< bool >( &result );
 
-        SYMSALA_CHECK( answer );
-        return *answer;
+        SYMSALA_CHECK( result.has_value() );
+        return result.value();
     }
 
     Expr condition = ctx.fresh( "condition", ctx.bool_sort() );
@@ -57,7 +55,7 @@ struct FaultBranchFixture : QueryFailureFixture
         return transitions.apply( *state, exec::eval::Branch{ predicate, 1, 2 } );
     }
 
-    exec::StateManager states;
+    exec::StateManager states{ _stats.exec };
     exec::State *state = &states.create( mem::State{} );
 };
 

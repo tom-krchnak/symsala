@@ -1,7 +1,7 @@
 #pragma once
 
 #include "framework.hpp"
-#include "exec/queries.hpp"
+#include "exec/query/queries.hpp"
 #include "smt/context.hpp"
 #include "smt/error.hpp"
 
@@ -239,26 +239,24 @@ struct QueryFailureFixture
     template< typename T >
     void failure( const exec::QueryResult< T > &result, exec::QueryFailureKind kind )
     {
-        const auto *error = std::get_if< exec::QueryFailure >( &result );
-
-        SYMSALA_CHECK( error );
-        SYMSALA_CHECK_EQUAL( error->kind, kind );
-        SYMSALA_CHECK( error->reason.find( faults.reason ) != std::string::npos );
+        SYMSALA_CHECK( result.is_failure() );
+        SYMSALA_CHECK_EQUAL( result.failure().kind, kind );
+        SYMSALA_CHECK( result.failure().reason.find( faults.reason ) != std::string::npos );
     }
 
     void recovered()
     {
         faults.unknown = false;
         const auto result = queries.may_be_true( ctx.bool_val( true ) );
-        const auto *answer = std::get_if< bool >( &result );
 
-        SYMSALA_CHECK( answer && *answer );
+        SYMSALA_CHECK( result.has_value() && result.value() );
     }
 
     QueryFaults faults;
     smt::Context owner{ make_ptr< FaultProvider >( faults ) };
     Expr::Context &ctx = owner.terms();
-    exec::Queries queries{ owner.solvers() };
+    Statistics _stats;
+    exec::Queries queries{ owner.solvers(), _stats.solver };
 };
 
 } // namespace sala::sym::test

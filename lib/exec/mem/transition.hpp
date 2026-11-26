@@ -16,7 +16,7 @@ struct MemoryTransitions
         auto cases = select_cases( state, describe_step( step ) );
         if ( cases.empty() )
         {
-            state.status = State::Status::Infeasible;
+            _states.set_status( state, State::Status::Infeasible );
             return {};
         }
 

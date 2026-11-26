@@ -13,6 +13,7 @@ function(add_unit_test name source)
     target_link_libraries(${target} PRIVATE symsala-test-support)
 
     add_test(NAME "${name}" COMMAND ${target})
+    set_tests_properties("${name}" PROPERTIES LABELS unit)
 endfunction()
 
 add_subdirectory(core)

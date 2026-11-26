@@ -14,8 +14,8 @@ salac:
 
 test:
 	$(CMAKE) -S . -B $(BUILD_DIR) -DBUILD_TESTING=ON
-	$(CMAKE) --build $(BUILD_DIR) --target symsala-tests
-	ctest --test-dir $(BUILD_DIR) --output-on-failure
+	$(CMAKE) --build $(BUILD_DIR) --target symsala-unit-tests
+	ctest --test-dir $(BUILD_DIR) -L unit --output-on-failure
 
 clean:
 	$(CMAKE) -E rm -rf $(BUILD_DIR)

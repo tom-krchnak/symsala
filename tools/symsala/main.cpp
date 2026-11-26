@@ -1,7 +1,9 @@
 #include "options.hpp"
+#include "report.hpp"
 
 #include "sala/streaming.hpp"
 
+#include "analysis/property.hpp"
 #include "core/types.hpp"
 #include "exec/exec.hpp"
 
@@ -17,6 +19,8 @@ using namespace sala::sym;
 Program parse_program( const std::string &input )
 {
     std::ifstream in( input );
+    if ( !in )
+        throw ERROR( "cannot open program: ", input );
 
     sala::Program program;
     in >> program;
@@ -29,25 +33,13 @@ bool run( const Options &opts )
     Program program = parse_program( opts.input );
 
     ExecConfig config;
+    if ( !opts.property.empty() )
+        config.analysis = PropertyFile().load( opts.property );
+
     exec::Executor executor( program, config );
-    const auto result = executor.run();
-    bool success = result != exec::RunResult::Incomplete;
+    executor.run();
 
-    for ( u64 i = 0; i < executor.num_states(); ++i )
-    {
-        const auto &terminal = executor.state( i ).terminal;
-        if ( !terminal )
-            continue;
-
-        std::visit( []( const auto &error )
-        {
-            std::cerr << "Error: " << error.reason << '\n';
-        }, terminal->error );
-
-        success = false;
-    }
-
-    return success;
+    return report_result( std::cout, std::cerr, executor, opts.verbose );
 }
 
 } // namespace
@@ -58,6 +50,12 @@ int main( int argc, char **argv )
     try
     {
         Options opts = parse_options( argc, argv );
+        if ( opts.help )
+        {
+            std::cout << usage();
+            return 0;
+        }
+
         return run( opts ) ? 0 : 1;
     }
     catch ( std::exception &e )

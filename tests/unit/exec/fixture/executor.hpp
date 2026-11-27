@@ -2,8 +2,10 @@
 
 #include "framework.hpp"
 #include "exec/exec.hpp"
+#include "sala/streaming_utils.hpp"
 
 #include <initializer_list>
+#include <string_view>
 
 
 namespace sala::sym::test
@@ -86,14 +88,44 @@ struct ExecutorFixture
     }
 
     Instr &emit( u32 function, u32 block, Opcode opcode,
-        std::initializer_list< Operand > operands = {}, Modifier modifier = Modifier::NONE )
+        std::string_view descriptors = {}, std::initializer_list< u32 > operands = {},
+        std::string_view modifier = {} )
     {
+        SYMSALA_CHECK_EQUAL( descriptors.size(), operands.size() );
+
+        Modifier mod = Modifier::NONE;
+        if ( modifier == "s" )
+            mod = Modifier::SIGNED;
+        else if ( modifier == "u" )
+            mod = Modifier::UNSIGNED;
+        else if ( modifier == "f" )
+            mod = Modifier::FLOATING;
+        else if ( modifier == "w" )
+            mod = Modifier::FLOATING_UNORDERED;
+        else if ( !modifier.empty() )
+            throw ERROR( "invalid test instruction modifier" );
+
         auto &instr = program.function_ref( function ).basic_block_ref( block )
             .push_back_instruction();
         instr.set_opcode( opcode );
-        instr.set_modifier( modifier );
-        for ( const auto &operand : operands )
-            instr.push_back_operand( operand.index, operand.descriptor );
+        instr.set_modifier( mod );
+
+        u32 i = 0;
+        for ( const auto operand : operands )
+        {
+            Descriptor descriptor;
+            switch ( descriptors[ i++ ] )
+            {
+                case 's': descriptor = Descriptor::STATIC;    break;
+                case 'l': descriptor = Descriptor::LOCAL;     break;
+                case 'p': descriptor = Descriptor::PARAMETER; break;
+                case 'c': descriptor = Descriptor::CONSTANT;  break;
+                case 'f': descriptor = Descriptor::FUNCTION;  break;
+                default: throw ERROR( "invalid test operand descriptor" );
+            }
+            instr.push_back_operand( operand, descriptor );
+        }
+
         return instr;
     }
 
@@ -107,13 +139,11 @@ struct ExecutorFixture
         const auto good = block( function );
         const auto bad = block( function );
 
-        emit( function, source, Opcode::EQUAL, {
-            { condition, Descriptor::LOCAL },
-            value,
-            { literal, Descriptor::CONSTANT }
-        }, Modifier::UNSIGNED );
+        emit( function, source, Opcode::EQUAL,
+            "l" + sala::instruction_descriptor_to_string( value.descriptor ) + "c",
+            { condition, value.index, literal }, "u" );
 
-        emit( function, source, Opcode::BRANCH, { { condition, Descriptor::LOCAL } } );
+        emit( function, source, Opcode::BRANCH, "l", { condition } );
 
         auto &branch = program.function_ref( function ).basic_block_ref( source );
         branch.push_back_successor( bad );

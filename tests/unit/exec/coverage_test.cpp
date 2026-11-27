@@ -16,7 +16,7 @@ SYMSALA_TEST( error_call_coverage )
             ExecutorFixture f( bits );
             const auto main = f.function();
             const auto target = f.function( "reach_error" );
-            f.emit( main, 0, Opcode::CALL, { { target, Descriptor::FUNCTION } } );
+            f.emit( main, 0, Opcode::CALL, "f", { target } );
             f.emit( target, 0, Opcode::__INVALID__ );
             f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
 
@@ -41,7 +41,7 @@ SYMSALA_TEST( error_call_coverage )
             ExecutorFixture f( bits );
             const auto main = f.function();
             const auto target = f.function( "fail_here" );
-            f.emit( main, 0, Opcode::CALL, { { target, Descriptor::FUNCTION } } );
+            f.emit( main, 0, Opcode::CALL, "f", { target } );
             f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "fail_here" };
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Covered );
         } );
@@ -85,11 +85,9 @@ SYMSALA_TEST( error_call_coverage )
             f.program.set_entry_function( main );
             const auto pointer = f.constant( 0, bits / 8 );
             const auto value = f.constant( 42, 4 );
-            f.emit( init, 0, Opcode::ADDRESS, {
-                { pointer, Descriptor::CONSTANT }, { value, Descriptor::CONSTANT } } );
+            f.emit( init, 0, Opcode::ADDRESS, "cc", { pointer, value } );
             f.emit( init, 0, Opcode::RET );
-            f.emit( main, 0, Opcode::LOAD, {
-                { 0, Descriptor::LOCAL }, { pointer, Descriptor::CONSTANT } } );
+            f.emit( main, 0, Opcode::LOAD, "lc", { 0, pointer } );
             const auto good = f.expect_equal( main, 0,
                 { 0, Descriptor::LOCAL }, 42, 4 );
             f.emit( main, good, Opcode::RET );
@@ -104,7 +102,7 @@ SYMSALA_TEST( error_call_coverage )
         const auto main = f.function();
         const auto target = f.function( "reach_error" );
         f.emit( target, 0, Opcode::__INVALID__ );
-        f.emit( main, 0, Opcode::CALL, { { target, Descriptor::FUNCTION } } );
+        f.emit( main, 0, Opcode::CALL, "f", { target } );
         f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
         f.executor = make_ptr< exec::Executor >( Program( f.program ), f.config );
         exec::Executor independent( Program( f.program ), f.config );

@@ -69,7 +69,7 @@ SYMSALA_TEST( cli_output )
         ExecutorFixture f;
         const auto main = f.function();
         const auto target = f.function( "reach_error" );
-        f.emit( main, 0, Opcode::CALL, { { target, Descriptor::FUNCTION } } );
+        f.emit( main, 0, Opcode::CALL, "f", { target } );
         f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
         f.run();
         f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "changed_after_run" };

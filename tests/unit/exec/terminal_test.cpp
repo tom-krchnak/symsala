@@ -218,8 +218,7 @@ SYMSALA_TEST( terminal_results )
             ExecutorFixture f( bits );
             const auto main = f.function( "main", { 4, 4 } );
             f.emit( main, 0, Opcode::NOP );
-            f.emit( main, 0, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { 1, Descriptor::LOCAL } } );
+            f.emit( main, 0, Opcode::COPY, "ll", { 0, 1 } );
             f.emit( main, 0, Opcode::HALT );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
@@ -245,10 +244,8 @@ SYMSALA_TEST( terminal_results )
         {
             ExecutorFixture f( bits );
             const auto main = f.function( "main", { 8, bits / 8, 4 } );
-            f.emit( main, 0, Opcode::ADDRESS,
-                { { 1, Descriptor::LOCAL }, { 2, Descriptor::LOCAL } } );
-            f.emit( main, 0, Opcode::LOAD,
-                { { 0, Descriptor::LOCAL }, { 1, Descriptor::LOCAL } } );
+            f.emit( main, 0, Opcode::ADDRESS, "ll", { 1, 2 } );
+            f.emit( main, 0, Opcode::LOAD, "ll", { 0, 1 } );
             f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
@@ -260,9 +257,8 @@ SYMSALA_TEST( terminal_results )
         {
             ExecutorFixture f( bits );
             const auto main = f.function( "main", { bits / 8, 4 } );
-            f.emit( main, 0, Opcode::ADDRESS,
-                { { 0, Descriptor::LOCAL }, { 1, Descriptor::LOCAL } } );
-            f.emit( main, 0, Opcode::FREE, { { 0, Descriptor::LOCAL } } );
+            f.emit( main, 0, Opcode::ADDRESS, "ll", { 0, 1 } );
+            f.emit( main, 0, Opcode::FREE, "l", { 0 } );
             f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
@@ -296,9 +292,7 @@ SYMSALA_TEST( terminal_results )
             const auto main = f.function( "main", { 4 } );
             const auto one = f.constant( 1, 4 );
             const auto zero = f.constant( 0, 4 );
-            f.emit( main, 0, Opcode::DIV, { { 0, Descriptor::LOCAL },
-                { one, Descriptor::CONSTANT }, { zero, Descriptor::CONSTANT } },
-                Modifier::UNSIGNED );
+            f.emit( main, 0, Opcode::DIV, "lcc", { 0, one, zero }, "u" );
             f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
@@ -313,7 +307,7 @@ SYMSALA_TEST( terminal_results )
             const auto main = f.function();
             const auto callee = f.function( "callee" );
             f.program.function_ref( callee ).set_external( true );
-            f.emit( main, 0, Opcode::CALL, { { callee, Descriptor::FUNCTION } } );
+            f.emit( main, 0, Opcode::CALL, "f", { callee } );
             f.emit( main, 0, Opcode::RET );
             f.emit( callee, 0, Opcode::RET );
 
@@ -388,8 +382,7 @@ SYMSALA_TEST( terminal_results )
             const auto init = f.function( sala::Program::static_initializer_name(), { 4, 4 } );
             const auto main = f.function();
             f.program.set_entry_function( main );
-            f.emit( init, 0, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { 1, Descriptor::LOCAL } } );
+            f.emit( init, 0, Opcode::COPY, "ll", { 0, 1 } );
             f.emit( init, 0, Opcode::RET );
             f.emit( main, 0, Opcode::RET );
 

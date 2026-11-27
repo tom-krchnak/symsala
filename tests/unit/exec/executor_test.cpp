@@ -1,12 +1,39 @@
 #include "framework.hpp"
 #include "fixture/executor.hpp"
 
+#include <utility>
+
 
 namespace sala::sym::test
 {
 
 SYMSALA_TEST( executor_startup )
 {
+    subtest( "instruction_modifier_strings", []
+    {
+        ExecutorFixture f;
+        const auto main = f.function();
+
+        for ( const auto [ text, expected ] : {
+            std::pair{ "", Modifier::NONE },
+            std::pair{ "s", Modifier::SIGNED },
+            std::pair{ "u", Modifier::UNSIGNED },
+            std::pair{ "f", Modifier::FLOATING },
+            std::pair{ "w", Modifier::FLOATING_UNORDERED } } )
+        {
+            const auto &instr = f.emit( main, 0, Opcode::NOP, "", {}, text );
+            SYMSALA_CHECK_EQUAL( instr.modifier(), expected );
+        }
+
+        SYMSALA_CHECK_EQUAL( f.emit( main, 0, Opcode::NOP ).modifier(), Modifier::NONE );
+
+        for ( const auto invalid : { "n", "x", "ss" } )
+        {
+            SYMSALA_CHECK_THROWS_AS( f.emit( main, 0, Opcode::NOP, "",
+                {}, invalid ), exc::Error );
+        }
+    } );
+
     for ( const auto bits : { 32u, 64u } )
     {
         const auto prefix = std::to_string( bits ) + '_';
@@ -43,10 +70,8 @@ SYMSALA_TEST( executor_startup )
             const auto seven = f.constant( 7, 4 );
             const auto three = f.constant( 3, 4 );
 
-            f.emit( main, 0, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { seven, Descriptor::CONSTANT } } );
-            f.emit( main, 0, Opcode::ADD, { { 0, Descriptor::LOCAL },
-                { 0, Descriptor::LOCAL }, { three, Descriptor::CONSTANT } }, Modifier::UNSIGNED );
+            f.emit( main, 0, Opcode::COPY, "lc", { 0, seven } );
+            f.emit( main, 0, Opcode::ADD, "llc", { 0, 0, three }, "u" );
 
             const auto good = f.expect_equal( main, 0, { 0, Descriptor::LOCAL }, 10, 4 );
             f.emit( main, good, Opcode::RET );
@@ -67,8 +92,7 @@ SYMSALA_TEST( executor_startup )
             f.emit( main, 0, Opcode::JUMP );
 
             f.program.function_ref( main ).basic_block_ref( 0 ).push_back_successor( target );
-            f.emit( main, target, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { value, Descriptor::CONSTANT } } );
+            f.emit( main, target, Opcode::COPY, "lc", { 0, value } );
 
             const auto good = f.expect_equal( main, target, { 0, Descriptor::LOCAL }, 42, 4 );
             f.emit( main, good, Opcode::RET );
@@ -86,11 +110,9 @@ SYMSALA_TEST( executor_startup )
             const auto global = f.global( 4 );
             const auto value = f.constant( 42, 4 );
 
-            f.emit( init, 0, Opcode::COPY,
-                { { global, Descriptor::STATIC }, { value, Descriptor::CONSTANT } } );
+            f.emit( init, 0, Opcode::COPY, "sc", { global, value } );
             f.emit( init, 0, Opcode::RET );
-            f.emit( main, 0, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { global, Descriptor::STATIC } } );
+            f.emit( main, 0, Opcode::COPY, "ls", { 0, global } );
 
             const auto good = f.expect_equal( main, 0, { 0, Descriptor::LOCAL }, 42, 4 );
             f.emit( main, good, Opcode::RET );
@@ -119,17 +141,12 @@ SYMSALA_TEST( executor_startup )
             const auto global = f.global( pointer_bytes );
             const auto value = f.constant( 42, 4 );
 
-            f.emit( init, 0, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { value, Descriptor::CONSTANT } } );
-            f.emit( init, 0, Opcode::ADDRESS,
-                { { 1, Descriptor::LOCAL }, { 0, Descriptor::LOCAL } } );
-            f.emit( init, 0, Opcode::COPY,
-                { { global, Descriptor::STATIC }, { 1, Descriptor::LOCAL } } );
+            f.emit( init, 0, Opcode::COPY, "lc", { 0, value } );
+            f.emit( init, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
+            f.emit( init, 0, Opcode::COPY, "sl", { global, 1 } );
             f.emit( init, 0, Opcode::RET );
-            f.emit( main, 0, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { global, Descriptor::STATIC } } );
-            f.emit( main, 0, Opcode::LOAD,
-                { { 1, Descriptor::LOCAL }, { 0, Descriptor::LOCAL } } );
+            f.emit( main, 0, Opcode::COPY, "ls", { 0, global } );
+            f.emit( main, 0, Opcode::LOAD, "ll", { 1, 0 } );
             f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
@@ -142,10 +159,8 @@ SYMSALA_TEST( executor_startup )
             const auto main = f.function( "main", { 4 }, { pointer_bytes } );
             const auto value = f.constant( 17, 4 );
 
-            f.emit( main, 0, Opcode::STORE,
-                { { 0, Descriptor::PARAMETER }, { value, Descriptor::CONSTANT } } );
-            f.emit( main, 0, Opcode::LOAD,
-                { { 0, Descriptor::LOCAL }, { 0, Descriptor::PARAMETER } } );
+            f.emit( main, 0, Opcode::STORE, "pc", { 0, value } );
+            f.emit( main, 0, Opcode::LOAD, "lp", { 0, 0 } );
             const auto good = f.expect_equal( main, 0, { 0, Descriptor::LOCAL }, 17, 4 );
             f.emit( main, good, Opcode::RET );
 
@@ -163,10 +178,8 @@ SYMSALA_TEST( executor_startup )
             const auto value = f.constant( 17, 4 );
 
             f.emit( init, 0, Opcode::RET );
-            f.emit( main, 0, Opcode::STORE,
-                { { 0, Descriptor::PARAMETER }, { value, Descriptor::CONSTANT } } );
-            f.emit( main, 0, Opcode::LOAD,
-                { { 0, Descriptor::LOCAL }, { 0, Descriptor::PARAMETER } } );
+            f.emit( main, 0, Opcode::STORE, "pc", { 0, value } );
+            f.emit( main, 0, Opcode::LOAD, "lp", { 0, 0 } );
 
             const auto good = f.expect_equal( main, 0, { 0, Descriptor::LOCAL }, 17, 4 );
             f.emit( main, good, Opcode::RET );
@@ -184,16 +197,13 @@ SYMSALA_TEST( executor_startup )
 
             auto good = f.expect_equal( main, 0, { 1, Descriptor::PARAMETER }, 0, 4 );
 
-            f.emit( main, good, Opcode::LOAD,
-                { { 1, Descriptor::LOCAL }, { 2, Descriptor::PARAMETER } } );
+            f.emit( main, good, Opcode::LOAD, "lp", { 1, 2 } );
 
             good = f.expect_equal( main, good, { 1, Descriptor::LOCAL }, 0, pointer_bytes );
             const auto value = f.constant( 17, 4 );
 
-            f.emit( main, good, Opcode::STORE,
-                { { 0, Descriptor::PARAMETER }, { value, Descriptor::CONSTANT } } );
-            f.emit( main, good, Opcode::LOAD,
-                { { 0, Descriptor::LOCAL }, { 0, Descriptor::PARAMETER } } );
+            f.emit( main, good, Opcode::STORE, "pc", { 0, value } );
+            f.emit( main, good, Opcode::LOAD, "lp", { 0, 0 } );
 
             good = f.expect_equal( main, good, { 0, Descriptor::LOCAL }, 17, 4 );
             f.emit( main, good, Opcode::RET );
@@ -206,8 +216,7 @@ SYMSALA_TEST( executor_startup )
         {
             ExecutorFixture f( bits );
             const auto main = f.function( "main", { 4, 4 } );
-            f.emit( main, 0, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { 1, Descriptor::LOCAL } } );
+            f.emit( main, 0, Opcode::COPY, "ll", { 0, 1 } );
             f.emit( main, 0, Opcode::RET );
 
             for ( unsigned run = 0; run < 2; ++run )
@@ -234,8 +243,7 @@ SYMSALA_TEST( executor_startup )
             const auto main = f.function( "main", { 4 } );
             const auto global = f.global( 4 );
 
-            f.emit( main, 0, Opcode::COPY,
-                { { 0, Descriptor::LOCAL }, { global, Descriptor::STATIC } } );
+            f.emit( main, 0, Opcode::COPY, "ls", { 0, global } );
             f.emit( main, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );

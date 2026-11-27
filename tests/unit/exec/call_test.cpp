@@ -8,7 +8,6 @@ namespace sala::sym::test
 {
 
 using D = Descriptor;
-using M = Modifier;
 
 SYMSALA_TEST( internal_calls )
 {
@@ -27,31 +26,21 @@ SYMSALA_TEST( internal_calls )
             const auto seven = f.constant( 7, 2 );
             const auto two = f.constant( 2, 1 );
 
-            f.emit( main, 0, Opcode::ADDRESS,
-                { { 1, D::LOCAL }, { 0, D::LOCAL } } );
-            f.emit( main, 0, Opcode::CALL, { { wrapper, D::FUNCTION },
-                { 1, D::LOCAL }, { five, D::CONSTANT } } );
+            f.emit( main, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
+            f.emit( main, 0, Opcode::CALL, "flc", { wrapper, 1, five } );
             auto good = f.expect_equal( main, 0, { 0, D::LOCAL }, 14, 4 );
-            f.emit( main, good, Opcode::CALL, { { wrapper, D::FUNCTION },
-                { 1, D::LOCAL }, { 0, D::LOCAL } } );
+            f.emit( main, good, Opcode::CALL, "fll", { wrapper, 1, 0 } );
             good = f.expect_equal( main, good, { 0, D::LOCAL }, 23, 4 );
             f.emit( main, good, Opcode::RET );
 
-            f.emit( wrapper, 0, Opcode::CALL, { { leaf, D::FUNCTION },
-                { 0, D::PARAMETER }, { 1, D::PARAMETER },
-                { seven, D::CONSTANT }, { two, D::CONSTANT } } );
+            f.emit( wrapper, 0, Opcode::CALL, "fppcc", { leaf, 0, 1, seven, two } );
             f.emit( wrapper, 0, Opcode::RET );
 
-            f.emit( leaf, 0, Opcode::EXTEND, { { 0, D::LOCAL },
-                { 2, D::PARAMETER } }, M::UNSIGNED );
-            f.emit( leaf, 0, Opcode::EXTEND, { { 1, D::LOCAL },
-                { 3, D::PARAMETER } }, M::UNSIGNED );
-            f.emit( leaf, 0, Opcode::ADD, { { 0, D::LOCAL },
-                { 0, D::LOCAL }, { 1, D::LOCAL } }, M::UNSIGNED );
-            f.emit( leaf, 0, Opcode::ADD, { { 0, D::LOCAL },
-                { 0, D::LOCAL }, { 1, D::PARAMETER } }, M::UNSIGNED );
-            f.emit( leaf, 0, Opcode::STORE,
-                { { 0, D::PARAMETER }, { 0, D::LOCAL } } );
+            f.emit( leaf, 0, Opcode::EXTEND, "lp", { 0, 2 }, "u" );
+            f.emit( leaf, 0, Opcode::EXTEND, "lp", { 1, 3 }, "u" );
+            f.emit( leaf, 0, Opcode::ADD, "lll", { 0, 0, 1 }, "u" );
+            f.emit( leaf, 0, Opcode::ADD, "llp", { 0, 0, 1 }, "u" );
+            f.emit( leaf, 0, Opcode::STORE, "pl", { 0, 0 } );
             f.emit( leaf, 0, Opcode::RET );
 
             for ( unsigned run = 0; run < 2; ++run )
@@ -75,10 +64,8 @@ SYMSALA_TEST( internal_calls )
                 const auto one = f.constant( 1, 4 );
                 const auto four = f.constant( 4, 4 );
 
-                f.emit( main, 0, Opcode::ADDRESS,
-                    { { 1, D::LOCAL }, { 0, D::LOCAL } } );
-                f.emit( main, 0, Opcode::CALL, { { factorial, D::FUNCTION },
-                    { 1, D::LOCAL }, { four, D::CONSTANT } } );
+                f.emit( main, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
+                f.emit( main, 0, Opcode::CALL, "flc", { factorial, 1, four } );
                 const auto good = f.expect_equal( main, 0, { 0, D::LOCAL }, 24, 4 );
                 f.emit( main, good, Opcode::RET );
 
@@ -88,27 +75,20 @@ SYMSALA_TEST( internal_calls )
                     const auto callee = i == 0 ? other : factorial;
                     const auto recurse = f.block( function );
                     const auto base = f.block( function );
-                    f.emit( function, 0, Opcode::EQUAL, { { 0, D::LOCAL },
-                        { 1, D::PARAMETER }, { zero, D::CONSTANT } }, M::UNSIGNED );
-                    f.emit( function, 0, Opcode::BRANCH, { { 0, D::LOCAL } } );
+                    f.emit( function, 0, Opcode::EQUAL, "lpc", { 0, 1, zero }, "u" );
+                    f.emit( function, 0, Opcode::BRANCH, "l", { 0 } );
                     auto &branch = f.program.function_ref( function ).basic_block_ref( 0 );
                     branch.push_back_successor( recurse );
                     branch.push_back_successor( base );
 
-                    f.emit( function, base, Opcode::STORE,
-                        { { 0, D::PARAMETER }, { one, D::CONSTANT } } );
+                    f.emit( function, base, Opcode::STORE, "pc", { 0, one } );
                     f.emit( function, base, Opcode::RET );
 
-                    f.emit( function, recurse, Opcode::SUB, { { 1, D::LOCAL },
-                        { 1, D::PARAMETER }, { one, D::CONSTANT } }, M::UNSIGNED );
-                    f.emit( function, recurse, Opcode::ADDRESS,
-                        { { 3, D::LOCAL }, { 2, D::LOCAL } } );
-                    f.emit( function, recurse, Opcode::CALL, { { callee, D::FUNCTION },
-                        { 3, D::LOCAL }, { 1, D::LOCAL } } );
-                    f.emit( function, recurse, Opcode::MUL, { { 2, D::LOCAL },
-                        { 2, D::LOCAL }, { 1, D::PARAMETER } }, M::UNSIGNED );
-                    f.emit( function, recurse, Opcode::STORE,
-                        { { 0, D::PARAMETER }, { 2, D::LOCAL } } );
+                    f.emit( function, recurse, Opcode::SUB, "lpc", { 1, 1, one }, "u" );
+                    f.emit( function, recurse, Opcode::ADDRESS, "ll", { 3, 2 } );
+                    f.emit( function, recurse, Opcode::CALL, "fll", { callee, 3, 1 } );
+                    f.emit( function, recurse, Opcode::MUL, "llp", { 2, 2, 1 }, "u" );
+                    f.emit( function, recurse, Opcode::STORE, "pl", { 0, 2 } );
                     f.emit( function, recurse, Opcode::RET );
                 }
 
@@ -125,28 +105,19 @@ SYMSALA_TEST( internal_calls )
             const auto nine = f.constant( 9, 4 );
             const auto global = f.global( 4 );
 
-            f.emit( main, 0, Opcode::ADDRESS,
-                { { 1, D::LOCAL }, { 0, D::LOCAL } } );
-            f.emit( main, 0, Opcode::ADDRESS,
-                { { 3, D::LOCAL }, { 2, D::LOCAL } } );
-            f.emit( main, 0, Opcode::CALL, { { writer, D::FUNCTION },
-                { 1, D::LOCAL }, { 3, D::LOCAL } } );
+            f.emit( main, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
+            f.emit( main, 0, Opcode::ADDRESS, "ll", { 3, 2 } );
+            f.emit( main, 0, Opcode::CALL, "fll", { writer, 1, 3 } );
             auto good = f.expect_equal( main, 0, { 0, D::LOCAL }, 9, 4 );
             good = f.expect_equal( main, good, { global, D::STATIC }, 9, 4 );
-            f.emit( main, good, Opcode::LOAD,
-                { { 0, D::LOCAL }, { 2, D::LOCAL } } );
+            f.emit( main, good, Opcode::LOAD, "ll", { 0, 2 } );
             f.emit( main, good, Opcode::RET );
 
-            f.emit( writer, 0, Opcode::STORE,
-                { { 0, D::PARAMETER }, { nine, D::CONSTANT } } );
-            f.emit( writer, 0, Opcode::COPY,
-                { { global, D::STATIC }, { nine, D::CONSTANT } } );
-            f.emit( writer, 0, Opcode::COPY,
-                { { 0, D::LOCAL }, { nine, D::CONSTANT } } );
-            f.emit( writer, 0, Opcode::ADDRESS,
-                { { 1, D::LOCAL }, { 0, D::LOCAL } } );
-            f.emit( writer, 0, Opcode::STORE,
-                { { 1, D::PARAMETER }, { 1, D::LOCAL } } );
+            f.emit( writer, 0, Opcode::STORE, "pc", { 0, nine } );
+            f.emit( writer, 0, Opcode::COPY, "sc", { global, nine } );
+            f.emit( writer, 0, Opcode::COPY, "lc", { 0, nine } );
+            f.emit( writer, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
+            f.emit( writer, 0, Opcode::STORE, "pl", { 1, 1 } );
             f.emit( writer, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
@@ -160,8 +131,7 @@ SYMSALA_TEST( internal_calls )
             ExecutorFixture f( bits );
             const auto main = f.function( "main", { 4 } );
             const auto callee = f.function( "callee", {}, { 4 } );
-            f.emit( main, 0, Opcode::CALL,
-                { { callee, D::FUNCTION }, { 0, D::LOCAL } } );
+            f.emit( main, 0, Opcode::CALL, "fl", { callee, 0 } );
             f.emit( main, 0, Opcode::RET );
             f.emit( callee, 0, Opcode::RET );
 
@@ -181,10 +151,9 @@ SYMSALA_TEST( internal_calls )
                 const auto callee = f.function( "callee", {}, { 4 } );
                 const auto argument = f.constant( 7, 2 );
                 if ( wrong_width )
-                    f.emit( main, 0, Opcode::CALL,
-                        { { callee, D::FUNCTION }, { argument, D::CONSTANT } } );
+                    f.emit( main, 0, Opcode::CALL, "fc", { callee, argument } );
                 else
-                    f.emit( main, 0, Opcode::CALL, { { callee, D::FUNCTION } } );
+                    f.emit( main, 0, Opcode::CALL, "f", { callee } );
                 f.emit( main, 0, Opcode::RET );
                 f.emit( callee, 0, Opcode::RET );
 
@@ -201,10 +170,9 @@ SYMSALA_TEST( internal_calls )
             ExecutorFixture f( bits );
             const auto main = f.function();
             const auto callee = f.function( "callee", { 4, 4 } );
-            f.emit( main, 0, Opcode::CALL, { { callee, D::FUNCTION } } );
+            f.emit( main, 0, Opcode::CALL, "f", { callee } );
             f.emit( main, 0, Opcode::__INVALID__ );
-            f.emit( callee, 0, Opcode::COPY,
-                { { 0, D::LOCAL }, { 1, D::LOCAL } } );
+            f.emit( callee, 0, Opcode::COPY, "ll", { 0, 1 } );
             f.emit( callee, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
@@ -222,8 +190,7 @@ SYMSALA_TEST( internal_calls )
                 : std::numeric_limits< u64 >::max();
             const auto callee = f.function( "callee", { 4, huge }, { 4 } );
             const auto argument = f.constant( 7, 4 );
-            f.emit( main, 0, Opcode::CALL,
-                { { callee, D::FUNCTION }, { argument, D::CONSTANT } } );
+            f.emit( main, 0, Opcode::CALL, "fc", { callee, argument } );
             f.emit( main, 0, Opcode::__INVALID__ );
             f.emit( callee, 0, Opcode::RET );
 
@@ -242,14 +209,11 @@ SYMSALA_TEST( internal_calls )
             const auto main = f.function( "main", { 4, ptr } );
             const auto callee = f.function( "__VERIFIER_nondet_int", {}, { ptr } );
             const auto value = f.constant( 42, 4 );
-            f.emit( main, 0, Opcode::ADDRESS,
-                { { 1, D::LOCAL }, { 0, D::LOCAL } } );
-            f.emit( main, 0, Opcode::CALL,
-                { { callee, D::FUNCTION }, { 1, D::LOCAL } } );
+            f.emit( main, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
+            f.emit( main, 0, Opcode::CALL, "fl", { callee, 1 } );
             const auto good = f.expect_equal( main, 0, { 0, D::LOCAL }, 42, 4 );
             f.emit( main, good, Opcode::RET );
-            f.emit( callee, 0, Opcode::STORE,
-                { { 0, D::PARAMETER }, { value, D::CONSTANT } } );
+            f.emit( callee, 0, Opcode::STORE, "pc", { 0, value } );
             f.emit( callee, 0, Opcode::RET );
 
             SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
@@ -265,10 +229,9 @@ SYMSALA_TEST( internal_calls )
             const auto helper = f.function( "helper" );
             const auto global = f.global( 4 );
             const auto value = f.constant( 17, 4 );
-            f.emit( init, 0, Opcode::CALL, { { helper, D::FUNCTION } } );
+            f.emit( init, 0, Opcode::CALL, "f", { helper } );
             f.emit( init, 0, Opcode::RET );
-            f.emit( helper, 0, Opcode::COPY,
-                { { global, D::STATIC }, { value, D::CONSTANT } } );
+            f.emit( helper, 0, Opcode::COPY, "sc", { global, value } );
             f.emit( helper, 0, Opcode::RET );
             const auto good = f.expect_equal( main, 0, { global, D::STATIC }, 17, 4 );
             f.emit( main, good, Opcode::RET );

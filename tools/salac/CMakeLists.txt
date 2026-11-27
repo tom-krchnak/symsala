@@ -25,7 +25,7 @@ set(BOOST_LIST_OF_LIBRARIES_TO_LINK_WITH Boost::filesystem Boost::json)
 FetchContent_Declare(
     binsalac
     GIT_REPOSITORY https://github.com/staticafi/binsalac.git
-    GIT_TAG        main
+    GIT_TAG        fix/symsala
     GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(binsalac)

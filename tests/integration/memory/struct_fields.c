@@ -1,5 +1,4 @@
 // RUN: %symsala_case --source "%s" --work-dir "%t" --expect covered
-// XFAIL: lp64
 
 extern int __VERIFIER_nondet_int(void);
 extern unsigned int __VERIFIER_nondet_uint(void);

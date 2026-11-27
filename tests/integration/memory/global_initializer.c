@@ -1,5 +1,4 @@
 // RUN: %symsala_case --source "%s" --work-dir "%t" --expect covered
-// XFAIL: lp64
 
 extern unsigned int __VERIFIER_nondet_uint(void);
 static unsigned int table[3] = {3u, 5u, 7u};

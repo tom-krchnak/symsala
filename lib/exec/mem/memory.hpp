@@ -45,6 +45,8 @@ struct MemoryAccess
     void retire_frame( State & );
 
     MemoryOutcomes< mem::Allocation > allocate( State &, const mem::AllocRequest & );
+    MemoryOutcomes< mem::Allocation > allocate( State &,
+        const mem::AllocRequest &, const Expr &overflow );
     MemoryOutcomes< Expr > reallocate( State &, const Expr &, const Expr & );
     MemoryOutcomes< Unit > symbolize( State &, const Expr &, const Expr & );
     MemoryOutcomes< Expr > load( State &, const Expr &, u64 bytes );

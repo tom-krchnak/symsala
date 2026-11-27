@@ -2,6 +2,7 @@
 #include "expr/context.hpp"
 #include "smt/error.hpp"
 
+#include <algorithm>
 #include <limits>
 
 namespace sala::sym::exec::eval
@@ -58,6 +59,9 @@ Inputs inputs( const Instr &instr )
 
         case Opcode::MOVEPTR:
             return { 1, 4 };
+
+        case Opcode::ALLOCA:
+            return { 1, 3 };
 
         case Opcode::CALL:
         {
@@ -258,26 +262,48 @@ void Evaluator::load( State &state, const Instr &instr,
 }
 
 void Evaluator::allocate( State &state, const Instr &instr,
-    const Expr &size, Outcomes &out )
+    mem::AllocRequest request, const Expr &overflow, Outcomes &out )
 {
     if ( operand_size( state, instr, 0 ) != _memory.layout().ptr_bits / 8 )
         throw UNSUPPORTED( "allocation destination must have pointer width" );
 
-    const mem::AllocRequest request
-    {
-        .size = size,
-        .duration = mem::StorageDuration::Heap
-    };
-    auto outcomes = _memory.allocate( state, request );
+    if ( request.duration == mem::StorageDuration::Stack )
+        request.scope = state.new_scope();
+
+    auto outcomes = _memory.allocate( state, request, overflow );
 
     for ( auto &outcome : outcomes )
     {
         if ( auto *allocation = take_success( outcome, out ) )
         {
+            if ( request.scope )
+                outcome.state->frame().dynamic_scopes.push_back( *request.scope );
+
             on_state( *outcome.state, _ctx, out, [ & ]()
                 { write( *outcome.state, instr, allocation->base, out ); } );
         }
     }
+}
+
+void Evaluator::allocate_stack( State &state, const Instr &instr,
+    const Expr &count, const Expr &size, Outcomes &out )
+{
+    const auto bits = _memory.layout().ptr_bits;
+    const auto width = std::max( bits, count.width() + size.width() );
+
+    const auto product = ( zext( count, width - count.width() )
+        * zext( size, width - size.width() ) ).simplify();
+
+    const auto overflow = ugt( product,
+        _ctx.bv_val( _memory.layout().max(), width ) ).simplify();
+
+    mem::AllocRequest request
+    {
+        .size = extract( product, bits - 1, 0 ).simplify(),
+        .duration = mem::StorageDuration::Stack
+    };
+
+    allocate( state, instr, std::move( request ), overflow, out );
 }
 
 Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
@@ -406,7 +432,15 @@ void Evaluator::evaluate( State &state,
         case Opcode::ADDRESS: return save( operand_address( state, instr, 1 ) );
         case Opcode::COPY:    return save( v[ 0 ] );
         case Opcode::LOAD:    return load( state, instr, v[ 0 ], out );
-        case Opcode::MALLOC:  return allocate( state, instr, v[ 0 ], out );
+        case Opcode::MALLOC:
+        {
+            mem::AllocRequest request{ .size = v[ 0 ] };
+            return allocate( state, instr, std::move( request ), _ctx.FALSE, out );
+        }
+        case Opcode::ALLOCA:
+        {
+            return allocate_stack( state, instr, v[ 0 ], v[ 1 ], out );
+        }
         case Opcode::STORE:
         {
             const auto size = operand_size( state, instr, 1 );

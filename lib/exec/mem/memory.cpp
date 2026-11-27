@@ -110,7 +110,32 @@ MemoryOutcomes< Unit > MemoryAccess::fill( State &state, const Expr &dst,
 MemoryOutcomes< mem::Allocation > MemoryAccess::allocate(
     State &state, const mem::AllocRequest &request )
 {
+    return allocate( state, request, ctx().FALSE );
+}
+
+MemoryOutcomes< mem::Allocation > MemoryAccess::allocate( State &state,
+    const mem::AllocRequest &request, const Expr &overflow )
+{
+    using Step = mem::Memory::Step< mem::Allocation >;
+
+    ASSERT( overflow.valid() && overflow.is_bool() && &overflow.ctx() == &ctx(),
+        "allocation overflow must be a boolean in the memory context" );
+
+    const auto exceeded = overflow.simplify();
+    const auto reason = "allocation extent exceeds pointer width";
+    if ( exceeded.is_true() )
+        return select( state, Step::resource_limit( exceeded, reason ) );
+
     auto step = _memory->allocate( fork( state.mem ), request );
+    if ( !exceeded.is_false() )
+    {
+        const auto fits = !exceeded;
+        for ( u64 i = 0; i < step.size(); ++i )
+            step[ i ].guard = ( fits && step[ i ].guard ).simplify();
+
+        step.add( Step::resource_limit( exceeded, reason ) );
+    }
+
     return select( state, std::move( step ) );
 }
 

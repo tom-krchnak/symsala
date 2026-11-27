@@ -19,10 +19,6 @@ inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
         return Step::incomplete( guard, "allocation extent must have pointer width" );
 
     const auto size = concrete( request.size );
-    if ( !size && request.contents != InitialContents::Uninitialized )
-        return Step::incomplete( guard,
-            "initialized symbolic allocations require symbolic range initialization" );
-
     auto &data = memory_data( state );
     if ( !size || data.allocator.is_symbolic() )
     {
@@ -33,19 +29,13 @@ inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
             return Step::failure( guard, allocated.error() );
 
         const auto &placement = allocated.value();
-        if ( size && request.contents != InitialContents::Uninitialized )
+        if ( request.contents == InitialContents::Zero )
         {
-            for ( u64 i = 0; i < *size; ++i )
-            {
-                const auto offset = ctx.bv_val( i, layout.ptr_bits );
-                const auto address = placement.base + offset;
-                const auto value = request.contents == InitialContents::Zero
-                    ? ctx.bv_zero( 8 )
-                    : ctx.fresh( "memory_byte", ctx.bv_sort( 8 ) );
-
-                data.storage.write( address, { value, ctx.bool_val( true ) } );
-            }
+            data.storage.array().fill(
+                placement.base, request.size, { ctx.bv_zero( 8 ), ctx.TRUE } );
         }
+        else if ( request.contents == InitialContents::Symbolic )
+            data.storage.array().symbolize( placement.base, request.size );
 
         auto step = Step::success( placement.guard, std::move( state ),
             AllocResult{ placement.object, placement.base } );

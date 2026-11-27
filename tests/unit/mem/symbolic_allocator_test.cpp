@@ -1,6 +1,6 @@
 #include "framework.hpp"
 #include "fixture/helpers.hpp"
-#include "fixture/symbolic_allocator.hpp"
+#include "fixture/symbolic_bulk.hpp"
 
 namespace sala::sym::test
 {
@@ -606,6 +606,260 @@ SYMSALA_TEST( symbolic_allocations_initialized_concrete_allocations_follow_symbo
     } );
 }
 
+SYMSALA_TEST( symbolic_allocations_symbolic_initial_contents_exact_extent )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        for ( const auto contents : {
+            mem::InitialContents::Uninitialized, mem::InitialContents::Zero,
+            mem::InitialContents::Symbolic } )
+        {
+            const auto mode = std::to_string( static_cast< unsigned >( contents ) );
+            subtest( "symbolic_initial_contents_exact_extent_" + mode, [ = ]
+            {
+                SymbolicBulkFixture f( bits );
+
+                const auto neighbor = f.allocate( 2 );
+                f.store( neighbor, f.ctx.bv_val( 0x1234, 16 ) );
+                const auto before = f.memory.fork( f.state );
+                const auto size = f.extent();
+
+                auto step = f.memory.allocate( f.memory.fork( f.state ),
+                    mem::AllocRequest
+                    {
+                        .size = size,
+                        .alignment = 8,
+                        .contents = contents,
+                        .permissions = { true, false }
+                    } );
+
+                f.check_partition( step );
+                const auto base = f.install( std::move( step ) ).base;
+                const auto index = f.address();
+                const auto actual = f.byte_at( f.state, index );
+                const auto old = f.byte_at( before, index );
+                const auto inside = uge( index, base )
+                    && ult( zext( index, 1 ) - zext( base, 1 ), zext( size, 1 ) );
+                const auto initialized = contents == mem::InitialContents::Uninitialized
+                    ? old.initialized
+                    : ite( inside, f.ctx.TRUE, old.initialized );
+
+                f.check_equivalent( {
+                    .actual = actual.initialized,
+                    .expected = initialized,
+                } );
+
+                if ( contents == mem::InitialContents::Zero )
+                {
+                    f.check_equivalent( {
+                        .actual = actual.value,
+                        .expected = ite( inside, f.ctx.bv_zero( 8 ), old.value ),
+                    } );
+                }
+                else
+                {
+                    f.check_equivalent( {
+                        .actual = !inside && actual.value != old.value,
+                        .expected = f.ctx.FALSE,
+                    } );
+                }
+
+                auto loaded = f.memory.load(
+                    f.memory.fork( f.state ), base, f.load_spec( 1 ) );
+
+                f.check_partition( loaded );
+                const auto nonempty = size != f.pointer( 0 );
+
+                f.check_equivalent( {
+                    .actual = f.success_guard( loaded ),
+                    .expected = contents == mem::InitialContents::Uninitialized
+                        ? f.ctx.FALSE
+                        : nonempty,
+                } );
+                if ( contents == mem::InitialContents::Uninitialized )
+                {
+                    f.check_equivalent( {
+                        .actual = f.fault_guard( loaded, mem::FaultKind::Uninitialized ),
+                        .expected = nonempty,
+                    } );
+                }
+                f.check_equivalent( {
+                    .actual = f.fault_guard( loaded, mem::FaultKind::InvalidAccess ),
+                    .expected = !nonempty,
+                } );
+
+                auto stored = f.memory.store( f.memory.fork( f.state ), base,
+                    f.ctx.bv_zero( 8 ), f.store_spec( 1 ) );
+
+                f.check_equivalent( {
+                    .actual = f.fault_guard( stored, mem::FaultKind::PermissionDenied ),
+                    .expected = nonempty,
+                } );
+                f.check_equivalent( {
+                    .actual = f.byte_at( f.state, neighbor ).value,
+                    .expected = f.ctx.bv_val( 0x34, 8 ),
+                } );
+                SYMSALA_CHECK( f.allocator( before ).is_concrete() );
+                SYMSALA_CHECK( f.storage( before ).is_pages() );
+
+                f.path.push_back( size == f.pointer( 0 ) );
+
+                f.check_equivalent( {
+                    .actual = f.byte_at( f.state, base ).initialized,
+                    .expected = f.ctx.FALSE,
+                } );
+                f.check_equivalent( {
+                    .actual = f.byte_at( f.state, f.offset( base, 1 ) ).initialized,
+                    .expected = f.ctx.FALSE,
+                } );
+            } );
+        }
+    } );
+}
+
+SYMSALA_TEST( symbolic_allocations_initial_contents_capacity_and_last_address )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        for ( const auto contents : {
+            mem::InitialContents::Uninitialized, mem::InitialContents::Zero,
+            mem::InitialContents::Symbolic } )
+        {
+            const auto mode = std::to_string( static_cast< unsigned >( contents ) );
+
+            subtest( "initial_contents_capacity_and_last_address_" + mode, [ = ]
+            {
+                SymbolicBulkFixture f( bits );
+
+                f.allocate( f.memory.layout().max() - 1, mem::StorageDuration::Heap,
+                    mem::InitialContents::Uninitialized );
+                const auto before = f.memory.fork( f.state );
+                const auto size = f.extent();
+
+                auto step = f.memory.allocate( f.memory.fork( f.state ),
+                    mem::AllocRequest{ .size = size, .contents = contents } );
+
+                f.check_partition( step );
+                f.check_equivalent( {
+                    .actual = f.success_guard( step ),
+                    .expected = ule( size, f.pointer( 1 ) ),
+                } );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = step.size(),
+                    .expected = 2u,
+                } );
+                SYMSALA_CHECK( step[ 1 ].is_incomplete() );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = step[ 1 ].incomplete().kind,
+                    .expected = mem::IncompleteKind::ResourceLimit,
+                } );
+
+                const auto last = f.install( std::move( step ) ).base;
+
+                f.check_equivalent( {
+                    .actual = last,
+                    .expected = f.pointer( f.memory.layout().max() ),
+                } );
+
+                const auto expected = contents == mem::InitialContents::Uninitialized
+                    ? f.ctx.FALSE
+                    : size == f.pointer( 1 );
+
+                f.check_equivalent( {
+                    .actual = f.byte_at( f.state, last ).initialized,
+                    .expected = expected,
+                } );
+                f.check_equivalent( {
+                    .actual = f.byte_at( f.state, f.pointer( 0 ) ).initialized,
+                    .expected = f.ctx.FALSE,
+                } );
+                f.check_equivalent( {
+                    .actual = f.byte_at( before, last ).initialized,
+                    .expected = f.ctx.FALSE,
+                } );
+
+                if ( contents == mem::InitialContents::Zero )
+                {
+                    f.check_equivalent( {
+                        .actual = f.byte_at( f.state, last ).value,
+                        .expected = f.ctx.bv_zero( 8 ),
+                    } );
+                }
+            } );
+        }
+    } );
+}
+
+SYMSALA_TEST( symbolic_allocations_initialized_symbolic_allocations_have_independent_fresh_bytes )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        SymbolicBulkFixture f( bits );
+
+        const auto size = f.extent();
+        const auto request = mem::AllocRequest{ .size = size,
+            .contents = mem::InitialContents::Symbolic };
+        const auto original = f.memory.fork( f.state );
+
+        const auto first = f.install( f.memory.allocate(
+            f.memory.fork( original ), request ) ).base;
+        const auto first_state = f.memory.fork( f.state );
+        const auto second = f.install( f.memory.allocate(
+            f.memory.fork( original ), request ) ).base;
+
+        const auto a = f.byte_at( first_state, first ).value;
+        const auto b = f.byte_at( first_state, f.offset( first, 1 ) ).value;
+        const auto c = f.byte_at( f.state, second ).value;
+
+        f.path.push_back( size == f.pointer( 2 ) );
+
+        f.check_possible( a == f.ctx.bv_val( 17, 8 ) && b == f.ctx.bv_val( 42, 8 )
+            && c == f.ctx.bv_val( 99, 8 ) );
+        f.check_equivalent( {
+            .actual = f.byte_at( first_state, first ).value,
+            .expected = a,
+        } );
+    } );
+}
+
+SYMSALA_TEST( symbolic_allocations_initialized_symbolic_stack_lifetime_and_neighbor_placement )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        SymbolicBulkFixture f( bits );
+
+        const auto size = f.extent();
+        f.allocate_symbolic( f.extent() );
+        const auto stack = f.install( f.memory.allocate( f.memory.fork( f.state ),
+            mem::AllocRequest{ .size = size, .duration = mem::StorageDuration::Stack,
+                .scope = 7, .contents = mem::InitialContents::Zero } ) ).base;
+        const auto neighbor = f.allocate_symbolic( f.pointer( 1 ) );
+
+        f.check_equivalent( {
+            .actual = f.byte_at( f.state, neighbor ).initialized,
+            .expected = f.ctx.FALSE,
+        } );
+
+        const auto sibling = f.memory.fork( f.state );
+        f.retire_scope( 7 );
+        auto retired = f.memory.load(
+            f.memory.fork( f.state ), stack, f.load_spec( 1 ) );
+        auto alive = f.memory.load(
+            f.memory.fork( sibling ), stack, f.load_spec( 1 ) );
+
+        f.check_partition( retired );
+        f.check_partition( alive );
+        f.check_equivalent( {
+            .actual = f.fault_guard( retired, mem::FaultKind::UseAfterLifetime ),
+            .expected = size != f.pointer( 0 ),
+        } );
+        f.check_equivalent( {
+            .actual = f.success_guard( alive ),
+            .expected = size != f.pointer( 0 ),
+        } );
+    } );
+}
+
 SYMSALA_TEST( symbolic_allocations_preserve_permissions )
 {
     for_pointer_widths( [ & ]( u32 bits )
@@ -689,18 +943,6 @@ SYMSALA_TEST( symbolic_allocations_unsupported_requests_leave_the_source_state_u
 
         f.check_incomplete( {
             .step = unsupported_step_2,
-            .expected = mem::IncompleteKind::Unsupported,
-        } );
-
-        const auto initialized_symbolic = f.memory.allocate( f.memory.fork( f.state ),
-            mem::AllocRequest
-            {
-                .size = size,
-                .contents = mem::InitialContents::Zero
-            } );
-
-        f.check_incomplete( {
-            .step = initialized_symbolic,
             .expected = mem::IncompleteKind::Unsupported,
         } );
 

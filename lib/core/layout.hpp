@@ -26,7 +26,7 @@ enum class ByteOrder
 
 struct TargetLayout
 {
-    unsigned ptr_bits = 64;
+    u32 ptr_bits = 64;
     ByteOrder byte_order = ByteOrder::Little;
 
     [[nodiscard]] u64 max() const

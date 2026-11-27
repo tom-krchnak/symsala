@@ -22,6 +22,21 @@ SYMSALA_TEST( cli_output )
         SYMSALA_CHECK( options( { "program.json", "--verbose" } ).verbose );
     } );
 
+    subtest( "generation_options_are_explicit_and_checked", []
+    {
+        const auto parsed = options( { "--generate-tests", "--source", "task.c",
+            "--property", "goal.prp", "--data-model", "LP64", "--output-dir", "out/run", "task.json" } );
+        SYMSALA_CHECK( parsed.generate_tests );
+        SYMSALA_CHECK_EQUAL( parsed.data_bits, 64u );
+        SYMSALA_CHECK_EQUAL( parsed.source, "task.c" );
+        SYMSALA_CHECK_EQUAL( parsed.output_dir, "out/run" );
+        SYMSALA_CHECK_THROWS_AS( options( { "--generate-tests", "task.json" } ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( options( { "--source", "task.c", "task.json" } ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( options( { "--data-model", "LLP64", "task.json" } ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( options( { "--output-dir", "a", "--output-dir", "b", "task.json" } ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( options( { "--source", "--help", "task.json" } ), exc::Error );
+    } );
+
     subtest( "help_does_not_require_an_input_file", []
     {
         const auto help = options( { "--help" } );

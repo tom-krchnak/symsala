@@ -1,3 +1,9 @@
 build/
+
 .local/
+symsala-output/
+symsala-output-[0-9]*/
+
 .idea/
+
+__pycache__/

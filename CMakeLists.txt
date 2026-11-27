@@ -7,6 +7,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(SYMSALA_ENABLE_STATISTICS
     "Collect execution, evaluation, and solver statistics" ON)
+option(SYMSALA_ENABLE_INTEGRATION_TESTS
+    "Enable C pipeline and TestCoCa integration tests" OFF)
 
 add_subdirectory(deps)
 add_subdirectory(lib)

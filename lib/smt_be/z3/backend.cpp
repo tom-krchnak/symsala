@@ -1,6 +1,7 @@
 #include "smt_be/provider.hpp"
 #include "smt_be/z3/solver.hpp"
 
+#include <algorithm>
 #include <limits>
 #include <vector>
 
@@ -116,6 +117,91 @@ struct Z3_Backend final : backend::Provider
     {
         auto sort = native_sort( index );
         return own( Z3_mk_const_array( _ctx, sort, ast( value ) ) );
+    }
+
+
+    z3::expr range_guard( const z3::expr &index, const z3::expr &start,
+        const z3::expr &length )
+    {
+        const auto bits = index.get_sort().bv_size();
+        const auto length_bits = length.get_sort().bv_size();
+        const auto maximum = std::max( bits, length_bits );
+
+        ASSERT( maximum < std::numeric_limits< u32 >::max() );
+
+        const auto wide = maximum + 1;
+        const auto at = z3::zext( index, wide - bits );
+        const auto begin = z3::zext( start, wide - bits );
+        const auto size = z3::zext( length, wide - length_bits );
+
+        return z3::uge( at, begin ) && z3::ult( at, begin + size );
+    }
+
+    ExprHandle range_fill( ExprHandle array, ExprHandle start, ExprHandle length,
+        ExprHandle value, opt< u64 > ) override
+    {
+        const z3::expr old( _context, ast( array ) );
+        const z3::expr begin( _context, ast( start ) );
+        const z3::expr size( _context, ast( length ) );
+
+        const z3::expr val( _context, ast( value ) );
+
+        if ( const auto count = numeral_u64( length ); count && *count <= 16 )
+        {
+            auto updated = old;
+
+            for ( u64 i = 0; i < *count; ++i )
+            {
+                const auto width = begin.get_sort().bv_size();
+                const auto at = begin + _context.bv_val( i, width );
+                updated = z3::ite( z3::uge( at, begin ),
+                    z3::store( updated, at, val ), updated );
+            }
+
+            return own( updated );
+        }
+
+        const z3::expr at( _context, Z3_mk_fresh_const( _ctx, "range_index",
+            Z3_get_array_sort_domain( _ctx, old.get_sort() ) ) );
+
+        return own( z3::lambda( at, z3::ite( range_guard( at, begin, size ),
+            val, z3::select( old, at ) ) ) );
+    }
+
+    ExprHandle range_copy( ExprHandle dest, ExprHandle source, ExprHandle length,
+        ExprHandle dst_start, ExprHandle src_start, opt< u64 > ) override
+    {
+        const z3::expr old_dest( _context, ast( dest ) );
+        const z3::expr old_source( _context, ast( source ) );
+        const z3::expr dst( _context, ast( dst_start ) );
+        const z3::expr src( _context, ast( src_start ) );
+
+        const z3::expr size( _context, ast( length ) );
+
+        if ( const auto count = numeral_u64( length ); count && *count <= 16 )
+        {
+            auto updated = old_dest;
+
+            for ( u64 i = 0; i < *count; ++i )
+            {
+                const auto width = dst.get_sort().bv_size();
+                const auto offset = _context.bv_val( i, width );
+                const auto at = dst + offset;
+                const auto value = z3::select( old_source, src + offset );
+                updated = z3::ite( z3::uge( at, dst ),
+                    z3::store( updated, at, value ), updated );
+            }
+
+            return own( updated );
+        }
+
+        const z3::expr at( _context, Z3_mk_fresh_const( _ctx, "range_index",
+            Z3_get_array_sort_domain( _ctx, old_dest.get_sort() ) ) );
+
+        const auto value = z3::select( old_source, src + ( at - dst ) );
+
+        return own( z3::lambda( at, z3::ite( range_guard( at, dst, size ),
+            value, z3::select( old_dest, at ) ) ) );
     }
 
     ExprHandle make( Expr::Op op, view< ExprHandle > args, u64 p0, u64 p1 ) override

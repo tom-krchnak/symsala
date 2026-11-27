@@ -40,21 +40,33 @@ struct ArrayStorage
         _initialized = std::move( initialized );
     }
 
+    void fill( const Expr &start, const Expr &length, const StorageByte &byte )
+    {
+        auto &ctx = _bytes.ctx();
+        auto bytes = ctx.range_fill( _bytes, start, length, byte.value );
+        auto initialized = ctx.range_fill( _initialized, start, length, byte.initialized );
+
+        _bytes = std::move( bytes );
+        _initialized = std::move( initialized );
+    }
+
+    void copy( const Expr &destination, const Expr &source, const Expr &length )
+    {
+        auto &ctx = _bytes.ctx();
+        auto bytes = ctx.range_copy( _bytes, _bytes, length, destination, source );
+        auto initialized = ctx.range_copy( _initialized, _initialized, length,
+            destination, source );
+
+        _bytes = std::move( bytes );
+        _initialized = std::move( initialized );
+    }
+
     void copy( u64 destination, u64 source, u64 length )
     {
         auto &ctx = _bytes.ctx();
-
-        const auto snapshot = *this;
-        auto next = *this;
         const auto bits = _bytes.sort().index_width();
-
-        for ( u64 i = 0; i < length; ++i )
-        {
-            next.write( ctx.bv_val( destination + i, bits ),
-                snapshot.read( ctx.bv_val( source + i, bits ) ) );
-        }
-
-        *this = std::move( next );
+        copy( ctx.bv_val( destination, bits ), ctx.bv_val( source, bits ),
+            ctx.bv_val( length, 64 ) );
     }
 
 private:

@@ -183,6 +183,19 @@ struct FaultProvider final : smt::backend::Provider
         return provider->const_array( index, value );
     }
 
+    smt::ExprHandle range_fill( smt::ExprHandle array, smt::ExprHandle start,
+        smt::ExprHandle length, smt::ExprHandle value, opt< u64 > bound ) override
+    {
+        return provider->range_fill( array, start, length, value, bound );
+    }
+
+    smt::ExprHandle range_copy( smt::ExprHandle dest, smt::ExprHandle source,
+        smt::ExprHandle length, smt::ExprHandle dst, smt::ExprHandle src,
+        opt< u64 > bound ) override
+    {
+        return provider->range_copy( dest, source, length, dst, src, bound );
+    }
+
     u32 child_count( smt::ExprHandle expr ) const override
     {
         return provider->child_count( expr );

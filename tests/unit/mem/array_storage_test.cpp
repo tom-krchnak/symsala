@@ -54,6 +54,102 @@ SYMSALA_TEST( array_expressions )
     }
 }
 
+SYMSALA_TEST( exact_array_ranges )
+{
+    for ( const auto bits : { 32u, 64u } )
+    {
+        subtest( "symbolic_ranges_" + std::to_string( bits ), [ = ]
+        {
+            ArrayStorageFixture f( bits );
+            auto &ctx = f.ctx;
+
+            const auto start = f.symbolic_pointer();
+            const auto length = ctx.fresh( "length", ctx.bv_sort( 8 ) );
+            const auto index = f.symbolic_pointer();
+            const auto zero = ctx.const_array( ctx.bv_sort( bits ), ctx.bv_zero( 8 ) );
+            const auto filled = ctx.range_fill( zero, start, length, ctx.bv_val( 42, 8 ), 1 );
+            const auto inside = uge( index, start )
+                && ult( zext( index, 1 ) - zext( start, 1 ),
+                    zext( length, bits + 1 - length.width() ) );
+            SYMSALA_CHECK_EXPR( f.solvers, select( filled, index ),
+                ite( inside, ctx.bv_val( 42, 8 ), ctx.bv_zero( 8 ) ) );
+
+            const auto flags = ctx.const_array( ctx.bv_sort( bits ), ctx.FALSE );
+            const auto set = ctx.range_fill( flags, start, length, ctx.TRUE );
+            SYMSALA_CHECK_EXPR( f.solvers, select( set, index ), inside );
+
+            const auto source = ctx.fresh( "source", zero.sort() );
+            const auto src = f.symbolic_pointer();
+            const auto copied = ctx.range_copy( zero, source, length, start, src, 0 );
+            SYMSALA_CHECK_EXPR( f.solvers, select( copied, index ),
+                ite( inside, select( source, src + ( index - start ) ), ctx.bv_zero( 8 ) ) );
+
+            const auto copied_flags = ctx.range_copy( flags, set, length, start, start );
+            SYMSALA_CHECK_EXPR( f.solvers, select( copied_flags, index ), inside );
+            const auto wrapped_source = ctx.range_copy( zero, source, ctx.bv_val( 2, 8 ),
+                ctx.bv_zero( bits ), ctx.bv_ones( bits ) );
+            SYMSALA_CHECK_EXPR( f.solvers, select( wrapped_source, ctx.bv_val( 1, bits ) ),
+                select( source, ctx.bv_zero( bits ) ) );
+
+            const auto empty = ctx.range_fill( source, start, ctx.bv_zero( 128 ), ctx.bv_zero( 8 ) );
+            SYMSALA_CHECK_EXPR( f.solvers, select( empty, index ), select( source, index ) );
+            const auto empty_copy = ctx.range_copy( source, zero, ctx.bv_zero( 8 ), start, src );
+            SYMSALA_CHECK_EXPR( f.solvers, select( empty_copy, index ), select( source, index ) );
+
+            const auto huge = ctx.range_fill( zero, ctx.bv_val( 1, bits ),
+                ctx.bv_ones( 128 ), ctx.bv_val( 7, 8 ) );
+            SYMSALA_CHECK_EXPR( f.solvers, select( huge, index ),
+                ite( index == ctx.bv_zero( bits ), ctx.bv_zero( 8 ), ctx.bv_val( 7, 8 ) ) );
+            const auto end = ctx.range_fill( zero, ctx.bv_ones( bits ),
+                ctx.bv_val( 2, 8 ), ctx.bv_val( 9, 8 ) );
+            SYMSALA_CHECK_EXPR( f.solvers, select( end, ctx.bv_zero( bits ) ), ctx.bv_zero( 8 ) );
+            SYMSALA_CHECK_EXPR( f.solvers, select( end, ctx.bv_ones( bits ) ), ctx.bv_val( 9, 8 ) );
+
+            SYMSALA_CHECK_THROWS_AS( ctx.range_fill( zero, start, length, ctx.TRUE ), exc::Error );
+            SYMSALA_CHECK_THROWS_AS( ctx.range_fill( zero, ctx.bv_zero( 16 ), length,
+                ctx.bv_zero( 8 ) ), exc::Error );
+            SYMSALA_CHECK_THROWS_AS( ctx.range_copy( zero,
+                ctx.const_array( ctx.bv_sort( bits ), ctx.FALSE ), length, start, src ), exc::Error );
+
+            smt::Context other( smt::ProviderKind::Z3 );
+            SYMSALA_CHECK_THROWS_AS( ctx.range_copy( zero, source,
+                other.terms().bv_zero( 8 ), start, src ), exc::Error );
+        } );
+
+        subtest( "range_storage_snapshot_" + std::to_string( bits ), [ = ]
+        {
+            ArrayStorageFixture f( bits );
+            mem::ArrayStorage storage( f.ctx, bits );
+            for ( u64 i = 0; i < 4; ++i )
+                storage.write( f.pointer( i ), f.byte( 10 + i, i != 1 ) );
+
+            const auto before = storage;
+            storage.copy( f.pointer( 1 ), f.pointer( 0 ), f.ctx.bv_val( 3, 8 ) );
+            f.check_byte( storage.read( f.pointer( 1 ) ), 10 );
+            f.check_byte( storage.read( f.pointer( 2 ) ), 11, false );
+            f.check_byte( storage.read( f.pointer( 3 ) ), 12 );
+            f.check_byte( before.read( f.pointer( 3 ) ), 13 );
+            storage.copy( 0, 1, 3 );
+            f.check_byte( storage.read( f.pointer( 0 ) ), 10 );
+            f.check_byte( storage.read( f.pointer( 1 ) ), 11, false );
+            f.check_byte( storage.read( f.pointer( 2 ) ), 12 );
+
+            const auto length = f.ctx.fresh( "fill_length", f.ctx.bv_sort( bits ) );
+            storage.fill( f.pointer( 1 ), length, f.byte( 99, false ) );
+            const auto changed = length != f.pointer( 0 );
+            f.check_byte( storage.read( f.pointer( 1 ) ),
+                ite( changed, f.ctx.bv_val( 99, 8 ), f.ctx.bv_val( 11, 8 ) ), f.ctx.FALSE );
+            f.check_byte( storage.read( f.pointer( 0 ) ), 10 );
+
+            const auto snapshot = storage;
+            SYMSALA_CHECK_THROWS_AS( storage.fill( f.pointer( 0 ), length,
+                { f.ctx.bv_val( 7, 8 ), f.ctx.bv_zero( 8 ) } ), exc::Error );
+            f.check_byte( storage.read( f.pointer( 1 ) ), snapshot.read( f.pointer( 1 ) ).value,
+                snapshot.read( f.pointer( 1 ) ).initialized );
+        } );
+    }
+}
+
 SYMSALA_TEST( storage_accessors )
 {
     subtest( "byte_kinds_and_checked_payload_accessors", []

@@ -145,6 +145,36 @@ Expr Context::array_store( const Expr &array, const Expr &index, const Expr &val
     return make( Op::Store, array, index, value );
 }
 
+Expr Context::range_fill( const Expr &array, const Expr &start,
+    const Expr &length, const Expr &value, opt< u64 > finite_bound )
+{
+    ASSERT( array.valid() && &array.ctx() == this && array.is_array() );
+    ASSERT( start.valid() && &start.ctx() == this && start.is_bv() );
+    ASSERT( start.width() == array.sort().index_width() );
+    ASSERT( length.valid() && &length.ctx() == this && length.is_bv() );
+    ASSERT( value.valid() && &value.ctx() == this );
+    ASSERT( value.sort().kind() == array.sort().elem_kind() );
+    ASSERT( !value.is_bv() || value.width() == array.sort().elem_width() );
+
+    return Expr( this, backend().range_fill( array._handle, start._handle,
+        length._handle, value._handle, finite_bound ) );
+}
+
+Expr Context::range_copy( const Expr &dest, const Expr &source, const Expr &length,
+    const Expr &dst_start, const Expr &src_start, opt< u64 > finite_bound )
+{
+    ASSERT( dest.valid() && &dest.ctx() == this && dest.is_array() );
+    ASSERT( source.valid() && &source.ctx() == this && source.sort() == dest.sort() );
+    ASSERT( dst_start.valid() && &dst_start.ctx() == this && dst_start.is_bv() );
+    ASSERT( src_start.valid() && &src_start.ctx() == this && src_start.is_bv() );
+    ASSERT( dst_start.width() == dest.sort().index_width() );
+    ASSERT( src_start.width() == dest.sort().index_width() );
+    ASSERT( length.valid() && &length.ctx() == this && length.is_bv() );
+
+    return Expr( this, backend().range_copy( dest._handle, source._handle,
+        length._handle, dst_start._handle, src_start._handle, finite_bound ) );
+}
+
 Expr Context::fp_canonical_bits( const Expr &floating )
 {
     ASSERT( floating.valid() && &floating.ctx() == this && floating.is_fp() );

@@ -317,6 +317,13 @@ void Executor::enter( State &state, u32 function_index,
     if ( args.size() != function.parameters().size() )
         throw UNSUPPORTED( "function argument count" );
 
+    for ( u64 i = 0; i < args.size(); ++i )
+    {
+        if ( !args[ i ].is_bv() || args[ i ].width()
+                != function.parameters()[ i ].num_bytes() * 8 )
+            throw UNSUPPORTED( "function argument width" );
+    }
+
     Frame frame{ .loc = { .func = function_index }, .scope = scope };
 
     for ( const auto &param : function.parameters() )
@@ -493,6 +500,15 @@ void Executor::handle( State &state, eval::Call &&call )
 
     if ( !_analysis.covers_call( function.name() ) )
     {
+        if ( !function.is_external() )
+        {
+            enter( state, call.function, call.args, state.new_scope() );
+
+            State *successors[] = { &state };
+            update_search( state, successors );
+            return;
+        }
+
         if ( function.name() == "__VERIFIER_nondet_int" )
             return input( state, call, InputType::Int );
         if ( function.name() == "__VERIFIER_nondet_uint" )

@@ -103,6 +103,7 @@ SYMSALA_TEST( error_call_coverage )
         ExecutorFixture f;
         const auto main = f.function();
         const auto target = f.function( "reach_error" );
+        f.emit( target, 0, Opcode::__INVALID__ );
         f.emit( main, 0, Opcode::CALL, { { target, Descriptor::FUNCTION } } );
         f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
         f.executor = make_ptr< exec::Executor >( Program( f.program ), f.config );

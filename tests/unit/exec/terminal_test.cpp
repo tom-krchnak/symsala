@@ -307,11 +307,12 @@ SYMSALA_TEST( terminal_results )
             SYMSALA_CHECK_EQUAL( f.state().terminal->location->instr, 0u );
         } );
 
-        subtest( prefix + "unsupported_call_does_not_enter_the_callee", [ = ]
+        subtest( prefix + "unsupported_external_call_does_not_enter_the_callee", [ = ]
         {
             ExecutorFixture f( bits );
             const auto main = f.function();
             const auto callee = f.function( "callee" );
+            f.program.function_ref( callee ).set_external( true );
             f.emit( main, 0, Opcode::CALL, { { callee, Descriptor::FUNCTION } } );
             f.emit( main, 0, Opcode::RET );
             f.emit( callee, 0, Opcode::RET );

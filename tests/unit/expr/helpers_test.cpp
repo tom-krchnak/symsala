@@ -12,10 +12,38 @@ namespace sala::sym::test
 
 static_assert( std::is_same_v< decltype( Expr{} == Expr{} ), Expr > );
 static_assert( !std::is_convertible_v< Expr, bool > );
+static_assert( std::is_same_v< decltype( Expr{}.width() ), u32 > );
+static_assert( std::is_same_v< decltype( Expr{}.child_count() ), u32 > );
+static_assert( std::is_const_v< decltype( Expr::Context::TRUE ) > );
+static_assert( std::is_const_v< decltype( Expr::Context::FALSE ) > );
 
 // Raw make() calls here deliberately provide reference constructions for the helpers.
 SYMSALA_TEST( expression_helpers )
 {
+    subtest( "context_boolean_constants_preserve_value_and_owner", []
+    {
+        ExprHelpersFixture f;
+        SYMSALA_CHECK( f.ctx.TRUE.valid()
+            && f.ctx.TRUE.is_bool() && f.ctx.TRUE.is_true() );
+        SYMSALA_CHECK( f.ctx.FALSE.valid()
+            && f.ctx.FALSE.is_bool() && f.ctx.FALSE.is_false() );
+        SYMSALA_CHECK( &f.ctx.TRUE.ctx() == &f.ctx );
+        SYMSALA_CHECK( &f.ctx.FALSE.ctx() == &f.ctx );
+        SYMSALA_CHECK( f.ctx.bool_val( true ).identical( f.ctx.TRUE ) );
+        SYMSALA_CHECK( f.ctx.bool_val( false ).identical( f.ctx.FALSE ) );
+        f.check( !f.ctx.TRUE, f.ctx.FALSE );
+        f.check( !f.ctx.FALSE, f.ctx.TRUE );
+
+        auto copy = f.ctx.TRUE;
+        copy = f.ctx.FALSE;
+        SYMSALA_CHECK( copy.is_false() );
+        SYMSALA_CHECK( f.ctx.TRUE.is_true() );
+
+        smt::Context other( smt::ProviderKind::Z3 );
+        SYMSALA_CHECK( !f.ctx.TRUE.identical( other.terms().TRUE ) );
+        SYMSALA_CHECK_THROWS_AS( f.ctx.TRUE && other.terms().TRUE, exc::Error );
+    } );
+
     subtest( "context_bitvector_constants_preserve_width_and_owner", []
     {
         ExprHelpersFixture f;

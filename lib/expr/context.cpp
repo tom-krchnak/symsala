@@ -11,9 +11,15 @@
 namespace sala::sym::expr
 {
 
+Context::Context( smt::backend::Provider &backend )
+    : _backend( &backend )
+    , TRUE( this, backend.boolean( true ) )
+    , FALSE( this, backend.boolean( false ) )
+{}
+
 Expr Context::bool_val( bool value )
 {
-    return Expr( this, backend().boolean( value ) );
+    return value ? TRUE : FALSE;
 }
 
 Expr Context::bv_val( u64 value, u32 width )

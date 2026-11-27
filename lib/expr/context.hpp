@@ -29,6 +29,15 @@ namespace expr
 
 struct Context
 {
+private:
+
+    smt::backend::Provider *_backend;
+
+public:
+
+    const Expr TRUE;
+    const Expr FALSE;
+
     Context( const Context & ) = delete;
     Context &operator=( const Context & ) = delete;
 
@@ -71,11 +80,7 @@ struct Context
 
 private:
 
-    smt::backend::Provider *_backend;
-
-    explicit Context( smt::backend::Provider &backend ) noexcept
-        : _backend( &backend )
-    {}
+    explicit Context( smt::backend::Provider &backend );
 
     [[nodiscard]] smt::backend::Provider &backend() const noexcept
     {

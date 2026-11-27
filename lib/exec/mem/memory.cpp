@@ -153,6 +153,64 @@ MemoryOutcomes< Unit > MemoryAccess::symbolize( State &state,
     return select( state, std::move( step ) );
 }
 
+MemoryOutcomes< Unit > MemoryAccess::restore_stack( State &state, const Expr &token )
+{
+    ASSERT( !state.frames.empty(), "cannot restore stack without a frame" );
+    ASSERT( token.valid() && token.is_bv() && &token.ctx() == &ctx()
+        && token.width() == layout().ptr_bits, "invalid stack token expression" );
+
+    using Step = mem::Memory::Step< u64 >;
+    auto step = Step::invalid_access( ctx().TRUE,
+        "STACKRESTORE token is not live in this frame" );
+
+    const auto &frame = state.frame();
+    for ( u64 i = 0; i < frame.checkpoints.size(); ++i )
+    {
+        const auto &checkpoint = frame.checkpoints[ i ];
+        auto stack_token = ctx().bv_val( checkpoint.token, layout().ptr_bits );
+
+        const auto matches = ( token == stack_token ).simplify();
+        step.first.guard = ( step.first.guard && !matches ).simplify();
+        if ( matches.is_false() )
+            continue;
+
+        const auto &scopes = frame.dynamic_scopes;
+        ASSERT( checkpoint.dynamic_count <= scopes.size(),
+            "stack checkpoint is beyond the live dynamic scopes" );
+
+        auto memory = fork( state.mem );
+
+        for ( u64 j = checkpoint.dynamic_count; j < scopes.size(); ++j )
+            memory = _memory->retire_scope( std::move( memory ), scopes[ j ] );
+
+        step.add_success( matches, std::move( memory ), i );
+    }
+
+    MemoryOutcomes< Unit > outcomes;
+
+    for ( auto &arm : select( state, std::move( step ) ) )
+    {
+        if ( arm.result.has_value() )
+        {
+            auto &restored = arm.state->frame();
+            const auto index = arm.result.value();
+            const auto count = restored.checkpoints[ index ].dynamic_count;
+
+            restored.dynamic_scopes.resize( count );
+
+            restored.checkpoints.resize( index + 1 );
+            outcomes.push_back( { arm.state, std::move( arm.guard ), Unit{} } );
+        }
+        else
+        {
+            outcomes.push_back( { arm.state, std::move( arm.guard ),
+                util::unexpected{ std::move( arm.result.error() ) } } );
+        }
+    }
+
+    return outcomes;
+}
+
 void MemoryAccess::retire_scope( State &state, mem::ScopeId scope )
 {
     auto memory = _memory->fork( state.mem );

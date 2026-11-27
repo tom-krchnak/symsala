@@ -53,6 +53,7 @@ private:
         const Expr &overflow, Outcomes & );
     void allocate_stack( State &, const Instr &,
         const Expr &count, const Expr &size, Outcomes & );
+    void save_stack( State &, const Instr &, Outcomes & );
 
     Expr quotient( const Expr &, const Expr &, Expr::Op );
     Expr conversion( const State &, const Instr &, const Expr &, Opcode );

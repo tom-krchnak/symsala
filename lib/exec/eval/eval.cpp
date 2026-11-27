@@ -38,6 +38,7 @@ Inputs inputs( const Instr &instr )
         case Opcode::RET:
         case Opcode::JUMP:
         case Opcode::ADDRESS:
+        case Opcode::STACKSAVE:
             return { 0, 0 };
 
         case Opcode::LOAD:
@@ -47,6 +48,7 @@ Inputs inputs( const Instr &instr )
 
         case Opcode::FREE:
         case Opcode::BRANCH:
+        case Opcode::STACKRESTORE:
             return { 0, 1 };
 
         case Opcode::STORE:
@@ -306,6 +308,35 @@ void Evaluator::allocate_stack( State &state, const Instr &instr,
     allocate( state, instr, std::move( request ), overflow, out );
 }
 
+void Evaluator::save_stack( State &state, const Instr &instr, Outcomes &out )
+{
+    const auto bits = _memory.layout().ptr_bits;
+    if ( operand_size( state, instr, 0 ) != bits / 8 )
+        throw UNSUPPORTED( "stack checkpoint destination must have pointer width" );
+
+    const auto token = state.new_stack_token( _memory.layout().max() );
+    if ( !token )
+    {
+        out.push_back( { &state, GuardedError{ mem::ResourceLimit(
+            "stack checkpoint tokens exhausted" ), _ctx.TRUE } } );
+
+        return;
+    }
+
+    const StackCheckpoint checkpoint{ *token,
+        state.frame().dynamic_scopes.size() };
+
+    Outcomes written;
+    write( state, instr, _ctx.bv_val( *token, bits ), written );
+
+    for ( auto &arm : written )
+    {
+        if ( std::holds_alternative< Advance >( arm.result ) )
+            arm.state->frame().checkpoints.push_back( checkpoint );
+        out.push_back( std::move( arm ) );
+    }
+}
+
 Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
 {
     check_widths( lhs, rhs );
@@ -440,6 +471,17 @@ void Evaluator::evaluate( State &state,
         case Opcode::ALLOCA:
         {
             return allocate_stack( state, instr, v[ 0 ], v[ 1 ], out );
+        }
+        case Opcode::STACKSAVE:
+        {
+            return save_stack( state, instr, out );
+        }
+        case Opcode::STACKRESTORE:
+        {
+            if ( v[ 0 ].width() != _memory.layout().ptr_bits )
+                throw UNSUPPORTED( "stack checkpoint token must have pointer width" );
+
+            return finish( _memory.restore_stack( state, v[ 0 ] ), out );
         }
         case Opcode::STORE:
         {

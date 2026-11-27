@@ -17,12 +17,19 @@
 namespace sala::sym::exec
 {
 
+struct StackCheckpoint
+{
+    u64 token;
+    u64 dynamic_count;
+};
+
 struct Frame
 {
     ProgramLocation loc{};
 
     mem::ScopeId scope = 0;
     std::vector< mem::ScopeId > dynamic_scopes;
+    std::vector< StackCheckpoint > checkpoints;
 
     std::vector< Expr > locals;
     std::vector< Expr > params;
@@ -159,12 +166,25 @@ struct State
         return _next_scope++;
     }
 
+    opt< u64 > new_stack_token( u64 limit )
+    {
+        if ( _next_stack_token == 0 || _next_stack_token > limit )
+            return {};
+
+        const auto token = _next_stack_token;
+        // Zero permanently marks exhaustion, including the u64 maximum case.
+        _next_stack_token = token == limit ? 0 : token + 1;
+        return token;
+    }
+
 private:
 
     friend struct StateManager;
 
     Status _status = Status::Running;
+
     mem::ScopeId _next_scope = 1;
+    u64 _next_stack_token = 1;
 };
 
 struct StateManager

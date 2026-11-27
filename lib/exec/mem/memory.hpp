@@ -43,6 +43,7 @@ struct MemoryAccess
 
     void retire_scope( State &, mem::ScopeId );
     void retire_frame( State & );
+    MemoryOutcomes< Unit > restore_stack( State &, const Expr &token );
 
     MemoryOutcomes< mem::Allocation > allocate( State &, const mem::AllocRequest & );
     MemoryOutcomes< mem::Allocation > allocate( State &,

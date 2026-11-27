@@ -4,6 +4,7 @@
 
 #include <array>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 
@@ -12,8 +13,27 @@ namespace sala::sym::test
 
 namespace Result = exec::eval;
 
+static_assert( std::is_same_v<
+    decltype( std::declval< const Result::Outcome & >().error() ),
+    const Result::GuardedError & > );
+
 SYMSALA_TEST( control )
 {
+    subtest( "outcome_error_accessors", []
+    {
+        EvaluatorFixture f;
+
+        const Result::Outcome success{ f.state, Result::Advance{} };
+        SYMSALA_CHECK( !success.is_error() );
+        SYMSALA_CHECK_THROWS_AS( success.error(), exc::Error );
+
+        const Result::Outcome failure{ f.state, Result::GuardedError{
+            mem::InvalidAccess( "test fault" ), f.ctx.FALSE } };
+        SYMSALA_CHECK( failure.is_error() );
+        SYMSALA_CHECK( failure.error().guard.is_false() );
+        SYMSALA_CHECK( &failure.error().guard.ctx() == &f.ctx );
+    } );
+
     subtest( "evaluator_updates_borrowed_statistics", []
     {
         EvaluatorFixture f;

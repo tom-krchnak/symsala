@@ -45,6 +45,17 @@ namespace sala::sym::exec::eval
     {
         State *state;
         Result result;
+
+        [[nodiscard]] bool is_error() const
+        {
+            return std::holds_alternative< GuardedError >( result );
+        }
+
+        [[nodiscard]] const GuardedError &error() const
+        {
+            ASSERT( is_error(), "evaluator outcome is not an error" );
+            return std::get< GuardedError >( result );
+        }
     };
 
     using Outcomes = std::vector< Outcome >;

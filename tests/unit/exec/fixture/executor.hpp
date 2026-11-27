@@ -3,6 +3,8 @@
 #include "framework.hpp"
 #include "exec/exec.hpp"
 #include "sala/streaming_utils.hpp"
+#include "fixture/helpers.hpp"
+#include "fixture/memory_inspection.hpp"
 
 #include <initializer_list>
 #include <string_view>
@@ -12,8 +14,15 @@
 namespace sala::sym::test
 {
 
-struct ExecutorFixture
+struct ExecutorFixture : MemoryInspection
 {
+    u64 pointer_bytes() const { return test::pointer_bytes( config.layout.ptr_bits ); }
+
+    void cover_error_call( std::string target = "reach_error" )
+    {
+        config.analysis = Coverage{ Coverage::Kind::ErrorCall, std::move( target ) };
+    }
+
     struct Operand
     {
         u32 index;
@@ -92,7 +101,10 @@ struct ExecutorFixture
         std::string_view descriptors = {}, std::initializer_list< u32 > operands = {},
         std::string_view modifier = {} )
     {
-        SYMSALA_CHECK_EQUAL( descriptors.size(), operands.size() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = descriptors.size(),
+            .expected = operands.size(),
+        } );
 
         Modifier mod = Modifier::NONE;
         if ( modifier == "s" )
@@ -124,6 +136,7 @@ struct ExecutorFixture
                 case 'f': descriptor = Descriptor::FUNCTION;  break;
                 default: throw ERROR( "invalid test operand descriptor" );
             }
+
             instr.push_back_operand( operand, descriptor );
         }
 
@@ -185,13 +198,34 @@ struct ExecutorFixture
         }
 
         const auto &actual = executor->statistics().exec;
-        SYMSALA_CHECK_EQUAL( actual.states, expected.states );
-        SYMSALA_CHECK_EQUAL( actual.running, expected.running );
-        SYMSALA_CHECK_EQUAL( actual.completed, expected.completed );
-        SYMSALA_CHECK_EQUAL( actual.covered, expected.covered );
-        SYMSALA_CHECK_EQUAL( actual.infeasible, expected.infeasible );
-        SYMSALA_CHECK_EQUAL( actual.errors, expected.errors );
-        SYMSALA_CHECK_EQUAL( actual.incomplete, expected.incomplete );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = actual.states,
+            .expected = expected.states,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = actual.running,
+            .expected = expected.running,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = actual.completed,
+            .expected = expected.completed,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = actual.covered,
+            .expected = expected.covered,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = actual.infeasible,
+            .expected = expected.infeasible,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = actual.errors,
+            .expected = expected.errors,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = actual.incomplete,
+            .expected = expected.incomplete,
+        } );
     }
 
     const exec::State &state( u64 index = 0 ) const
@@ -217,23 +251,50 @@ struct ExecutorFixture
         }
     }
 
-    void completed() const
+    void check_completed() const
     {
-        SYMSALA_CHECK_EQUAL( state().status(), exec::State::Status::Completed );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = state().status(),
+            .expected = exec::State::Status::Completed,
+        } );
         SYMSALA_CHECK( !state().terminal );
         SYMSALA_CHECK( state().frames.empty() );
     }
 
-    void fault( mem::FaultKind kind ) const
+    struct FaultCheck
     {
-        SYMSALA_CHECK_EQUAL( state().status(), exec::State::Status::Error );
-        SYMSALA_CHECK_EQUAL( failure< mem::Fault >().kind, kind );
+        mem::FaultKind expected;
+    };
+
+    void check_fault( FaultCheck request ) const
+    {
+        SYMSALA_CHECK_EQUAL( {
+            .actual = state().status(),
+            .expected = exec::State::Status::Error,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = failure< mem::Fault >().kind,
+            .expected = request.expected,
+        } );
     }
 
-    void incomplete( mem::IncompleteKind kind = mem::IncompleteKind::Unsupported ) const
+    struct IncompleteCheck
     {
-        SYMSALA_CHECK_EQUAL( state().status(), exec::State::Status::Incomplete );
-        SYMSALA_CHECK_EQUAL( failure< mem::Incomplete >().kind, kind );
+        mem::IncompleteKind expected;
+    };
+
+    void check_incomplete( IncompleteCheck request = {
+        .expected = mem::IncompleteKind::Unsupported,
+    } ) const
+    {
+        SYMSALA_CHECK_EQUAL( {
+            .actual = state().status(),
+            .expected = exec::State::Status::Incomplete,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = failure< mem::Incomplete >().kind,
+            .expected = request.expected,
+        } );
     }
 
     sala::Program program;

@@ -6,6 +6,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -34,19 +35,32 @@ struct Registration
 
 inline unsigned passed = 0;
 inline unsigned failed = 0;
+inline std::string active_test;
 
 template< typename Callback >
 void subtest( const std::string &name, Callback &&callback )
 {
+    struct Scope
+    {
+        std::string previous;
+        ~Scope() { active_test = std::move( previous ); }
+    };
+    Scope scope{ std::exchange( active_test,
+        active_test.empty()
+            ? name
+            : active_test + " / " + name ) };
+
+    const auto completed = passed + failed;
     try
     {
         callback();
-        ++passed;
+        if ( passed + failed == completed )
+            ++passed;
     }
     catch ( const std::exception &error )
     {
         ++failed;
-        std::cerr << "FAIL " << name << ": " << error.what() << '\n';
+        std::cerr << "FAIL " << active_test << ": " << error.what() << '\n';
     }
 }
 
@@ -59,16 +73,26 @@ inline void check( bool condition, const char *expression, const char *file, int
     }
 }
 
-template< typename L, typename R >
-void check_equal( const L &actual, const R &expected,
-    const char *lhs, const char *rhs, const char *file, int line )
+template< typename Actual, typename Expected = Actual >
+struct Comparison
 {
-    check( actual == expected, ( std::string( lhs ) + " == " + rhs ).c_str(), file, line );
+    const Actual &actual;
+    const Expected &expected;
+};
+
+using ExprComparison = Comparison< Expr >;
+
+template< typename L, typename R >
+void check_equal( Comparison< L, R > comparison,
+    const char *expression, const char *file, int line )
+{
+    check( comparison.actual == comparison.expected, expression, file, line );
 }
 
-inline void check_expr( smt::SolverFactory &solvers, const Expr &actual,
-    const Expr &expected, const char *file, int line )
+inline void check_expr( smt::SolverFactory &solvers, ExprComparison comparison,
+    const char *file, int line )
 {
+    const auto &[ actual, expected ] = comparison;
     auto &ctx = solvers.terms();
     check( &actual.ctx() == &ctx && &expected.ctx() == &ctx,
         "expressions belong to the same context", file, line );
@@ -107,14 +131,18 @@ void check_throws( Callback &&callback, const char *expression, const char *file
 #define SYMSALA_CHECK( CONDITION ) \
     ::sala::sym::test::check( bool( CONDITION ), #CONDITION, __FILE__, __LINE__ )
 
-#define SYMSALA_CHECK_EQUAL( LHS, RHS ) \
-    ::sala::sym::test::check_equal( ( LHS ), ( RHS ), #LHS, #RHS, __FILE__, __LINE__ )
+#define SYMSALA_CHECK_EQUAL( ... ) \
+    ::sala::sym::test::check_equal( ::sala::sym::test::Comparison __VA_ARGS__, \
+        #__VA_ARGS__, __FILE__, __LINE__ )
 
-#define SYMSALA_CHECK_EXPR( SOLVERS, ACTUAL, EXPECTED ) \
-    ::sala::sym::test::check_expr( ( SOLVERS ), ( ACTUAL ), ( EXPECTED ), __FILE__, __LINE__ )
+#define SYMSALA_CHECK_EXPR( SOLVERS, ... ) \
+    ::sala::sym::test::check_expr( ( SOLVERS ), __VA_ARGS__, __FILE__, __LINE__ )
 
-#define SYMSALA_CHECK_THROWS_AS( EXPRESSION, EXCEPTION ) \
+#define SYMSALA_CHECK_TYPE( EXPECTED, ... ) \
+    static_assert( std::is_same_v< decltype( __VA_ARGS__ ), EXPECTED > )
+
+#define SYMSALA_CHECK_THROWS_AS( EXCEPTION, ... ) \
     ::sala::sym::test::check_throws< EXCEPTION >( \
-        [ & ] { (void) ( EXPRESSION ); }, #EXPRESSION, __FILE__, __LINE__ )
+        [ & ] { (void) ( __VA_ARGS__ ); }, #__VA_ARGS__, __FILE__, __LINE__ )
 
 } // namespace sala::sym::test

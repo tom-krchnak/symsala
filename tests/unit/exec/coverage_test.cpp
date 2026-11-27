@@ -1,190 +1,322 @@
 #include "framework.hpp"
+#include "fixture/helpers.hpp"
 #include "fixture/executor.hpp"
-
 
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( error_call_coverage )
+SYMSALA_TEST( error_call_coverage_direct_target_call_is_coverage_not_error )
 {
-    for ( const auto bits : { 32u, 64u } )
+    for_pointer_widths( [ & ]( u32 bits )
     {
-        const auto prefix = std::to_string( bits ) + '_';
+        ExecutorFixture f( bits );
 
-        subtest( prefix + "direct_target_call_is_coverage_not_error", [ = ]
-        {
-            ExecutorFixture f( bits );
-            const auto main = f.function();
-            const auto target = f.function( "reach_error" );
-            f.emit( main, 0, Opcode::CALL, "f", { target } );
-            f.emit( target, 0, Opcode::__INVALID__ );
-            f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
-
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Covered );
-            SYMSALA_CHECK_EQUAL( f.state().status(), exec::State::Status::Covered );
-            SYMSALA_CHECK( !f.state().terminal );
-            const auto &hit = f.executor->analysis().coverage_hit();
-            SYMSALA_CHECK( hit );
-            SYMSALA_CHECK_EQUAL( hit->target, target );
-            SYMSALA_CHECK_EQUAL( hit->location.func, main );
-            SYMSALA_CHECK_EQUAL( hit->location.instr, 0u );
-
-            // Re-running resets coverage and does not retain a stale hit.
-            f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "other" };
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
-            SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
-            SYMSALA_CHECK_EQUAL( f.executor->analysis().result(), AnalysisResult::Incomplete );
-        } );
-
-        subtest( prefix + "custom_target_name", [ = ]
-        {
-            ExecutorFixture f( bits );
-            const auto main = f.function();
-            const auto target = f.function( "fail_here" );
-            f.emit( main, 0, Opcode::CALL, "f", { target } );
-            f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "fail_here" };
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Covered );
-        } );
-
-        subtest( prefix + "halt_is_not_coverage", [ = ]
-        {
-            ExecutorFixture f( bits );
-            const auto main = f.function();
-            f.emit( main, 0, Opcode::HALT );
-            f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
-            SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
-            SYMSALA_CHECK( f.state().terminal );
-        } );
-
-        subtest( prefix + "unreached_target_is_not_coverage", [ = ]
-        {
-            ExecutorFixture f( bits );
-            const auto main = f.function();
-            f.function( "reach_error" );
-            f.emit( main, 0, Opcode::RET );
-            f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
-            SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
-        } );
-
-        subtest( prefix + "entry_mismatch_is_rejected", [ = ]
-        {
-            ExecutorFixture f( bits );
-            const auto main = f.function( "other" );
-            f.emit( main, 0, Opcode::RET );
-            f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
-            SYMSALA_CHECK_THROWS_AS( f.run(), exc::Error );
-        } );
-
-        subtest( prefix + "initializer_can_relocate_constant_pointers", [ = ]
-        {
-            ExecutorFixture f( bits );
-            const auto init = f.function( sala::Program::static_initializer_name() );
-            const auto main = f.function( "main", { 4 } );
-            f.program.set_entry_function( main );
-            const auto pointer = f.constant( 0, bits / 8 );
-            const auto value = f.constant( 42, 4 );
-            f.emit( init, 0, Opcode::ADDRESS, "cc", { pointer, value } );
-            f.emit( init, 0, Opcode::RET );
-            f.emit( main, 0, Opcode::LOAD, "lc", { 0, pointer } );
-            const auto good = f.expect_equal( main, 0,
-                { 0, Descriptor::LOCAL }, 42, 4 );
-            f.emit( main, good, Opcode::RET );
-            SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
-            f.completed();
-        } );
-    }
-
-    subtest( "analysis_owns_a_snapshot_of_the_request_and_result", []
-    {
-        ExecutorFixture f;
         const auto main = f.function();
         const auto target = f.function( "reach_error" );
-        f.emit( target, 0, Opcode::__INVALID__ );
         f.emit( main, 0, Opcode::CALL, "f", { target } );
-        f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "reach_error" };
-        f.executor = make_ptr< exec::Executor >( Program( f.program ), f.config );
-        exec::Executor independent( Program( f.program ), f.config );
+        f.emit( target, 0, Opcode::__INVALID__ );
+        f.cover_error_call();
 
-        const auto &analysis = f.executor->analysis();
-        SYMSALA_CHECK( !analysis.has_result() );
-        SYMSALA_CHECK( !analysis.coverage_hit() );
-        SYMSALA_CHECK_THROWS_AS( analysis.result(), exc::Error );
+        const auto run_result = f.run();
 
-        SYMSALA_CHECK_EQUAL( f.run(), AnalysisResult::Covered );
-        SYMSALA_CHECK( analysis.has_result() );
-        SYMSALA_CHECK_EQUAL( analysis.result(), AnalysisResult::Covered );
-        SYMSALA_CHECK( analysis.coverage_hit() );
-        SYMSALA_CHECK( !independent.analysis().has_result() );
-        SYMSALA_CHECK( !independent.analysis().coverage_hit() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = run_result,
+            .expected = exec::RunResult::Covered,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state().status(),
+            .expected = exec::State::Status::Covered,
+        } );
+        SYMSALA_CHECK( !f.state().terminal );
+        const auto &hit = f.executor->analysis().coverage_hit();
 
-        f.config.analysis = Coverage{ Coverage::Kind::ErrorCall, "other" };
-        SYMSALA_CHECK_EQUAL( analysis.request().coverage().target, "reach_error" );
-        SYMSALA_CHECK_EQUAL( analysis.result(), AnalysisResult::Covered );
+        SYMSALA_CHECK( hit );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = hit->target,
+            .expected = target,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = hit->location.func,
+            .expected = main,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = hit->location.instr,
+            .expected = 0u,
+        } );
 
-        SYMSALA_CHECK_EQUAL( f.run(), AnalysisResult::Incomplete );
-        SYMSALA_CHECK_EQUAL( analysis.request().coverage().target, "other" );
-        SYMSALA_CHECK_EQUAL( analysis.result(), AnalysisResult::Incomplete );
-        SYMSALA_CHECK( !analysis.coverage_hit() );
+        // Re-running resets coverage and does not retain a stale hit.
+        f.cover_error_call( "other" );
 
-        f.config.analysis = Coverage{ Coverage::Kind::Branches, {} };
-        SYMSALA_CHECK_THROWS_AS( f.run(), exc::Unsupported );
-        SYMSALA_CHECK( !analysis.has_result() );
-        SYMSALA_CHECK( !analysis.coverage_hit() );
+        const auto run_result_2 = f.run();
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = run_result_2,
+            .expected = exec::RunResult::Incomplete,
+        } );
+        SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.executor->analysis().result(),
+            .expected = AnalysisResult::Incomplete,
+        } );
     } );
+}
 
-    subtest( "confirmed_hit_remains_covered_when_analysis_finishes", []
+SYMSALA_TEST( error_call_coverage_custom_target_name )
+{
+    for_pointer_widths( [ & ]( u32 bits )
     {
-        Analysis analysis( Coverage{ Coverage::Kind::ErrorCall, "reach_error" } );
-        analysis.cover( CoverageHit{ 1, 2, { 3, 4, 5 } } );
-        analysis.finish( AnalysisResult::Incomplete );
+        ExecutorFixture f( bits );
 
-        SYMSALA_CHECK_EQUAL( analysis.result(), AnalysisResult::Covered );
-        SYMSALA_CHECK_EQUAL( analysis.coverage_hit()->state, 1u );
-        SYMSALA_CHECK_EQUAL( analysis.coverage_hit()->target, 2u );
-        SYMSALA_CHECK_EQUAL( analysis.coverage_hit()->location.instr, 5u );
+        const auto main = f.function();
+        const auto target = f.function( "fail_here" );
+        f.emit( main, 0, Opcode::CALL, "f", { target } );
+        f.cover_error_call( "fail_here" );
 
-        analysis.reset( Verification{} );
-        SYMSALA_CHECK( !analysis.has_result() );
-        SYMSALA_CHECK( !analysis.coverage_hit() );
-        SYMSALA_CHECK( !analysis.covers_call( "reach_error" ) );
+        const auto run_result = f.run();
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = run_result,
+            .expected = exec::RunResult::Covered,
+        } );
     } );
+}
 
-    subtest( "initialization_failure_records_incomplete_analysis", []
+SYMSALA_TEST( error_call_coverage_halt_is_not_coverage )
+{
+    for_pointer_widths( [ & ]( u32 bits )
     {
-        ExecutorFixture f;
-        const auto main = f.function( "main", {}, { 2 } );
+        ExecutorFixture f( bits );
+
+        const auto main = f.function();
+        f.emit( main, 0, Opcode::HALT );
+        f.cover_error_call();
+
+        const auto run_result = f.run();
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = run_result,
+            .expected = exec::RunResult::Exhausted,
+        } );
+        SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
+        SYMSALA_CHECK( f.state().terminal );
+    } );
+}
+
+SYMSALA_TEST( error_call_coverage_unreached_target_is_not_coverage )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        ExecutorFixture f( bits );
+
+        const auto main = f.function();
+        f.function( "reach_error" );
         f.emit( main, 0, Opcode::RET );
+        f.cover_error_call();
 
-        SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Incomplete );
-        SYMSALA_CHECK_EQUAL( f.executor->analysis().result(), AnalysisResult::Incomplete );
+        const auto run_result = f.run();
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = run_result,
+            .expected = exec::RunResult::Exhausted,
+        } );
         SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
     } );
+}
 
-    subtest( "unsupported_analysis_is_not_silently_ignored", []
+SYMSALA_TEST( error_call_coverage_entry_mismatch_is_rejected )
+{
+    for_pointer_widths( [ & ]( u32 bits )
     {
-        ExecutorFixture f;
-        const auto main = f.function();
+        ExecutorFixture f( bits );
+
+        const auto main = f.function( "other" );
         f.emit( main, 0, Opcode::RET );
+        f.cover_error_call();
 
-        f.config.analysis = Verification{ { Property::Kind::NoOverflow, {} } };
-        SYMSALA_CHECK_THROWS_AS( f.run(), exc::Unsupported );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.run() );
+    } );
+}
 
-        f.config.analysis = Coverage{ Coverage::Kind::Branches, {} };
-        SYMSALA_CHECK_THROWS_AS( f.run(), exc::Unsupported );
+SYMSALA_TEST( error_call_coverage_initializer_can_relocate_constant_pointers )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        ExecutorFixture f( bits );
 
-        f.config.analysis = Verification{};
-        SYMSALA_CHECK_EQUAL( f.run(), exec::RunResult::Exhausted );
+        const auto init = f.function( sala::Program::static_initializer_name() );
+        const auto main = f.function( "main", { 4 } );
+        f.program.set_entry_function( main );
+        const auto pointer = f.constant( 0, pointer_bytes( bits ) );
+        const auto value = f.constant( 42, 4 );
+
+        f.emit( init, 0, Opcode::ADDRESS, "cc", { pointer, value } );
+        f.emit( init, 0, Opcode::RET );
+        f.emit( main, 0, Opcode::LOAD, "lc", { 0, pointer } );
+        const auto good = f.expect_equal( main, 0,
+            { 0, Descriptor::LOCAL }, 42, 4 );
+        f.emit( main, good, Opcode::RET );
+
+        const auto run_result = f.run();
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = run_result,
+            .expected = exec::RunResult::Exhausted,
+        } );
+        f.check_completed();
+    } );
+}
+
+SYMSALA_TEST( error_call_coverage_analysis_owns_a_snapshot_of_the_request_and_result )
+{
+    ExecutorFixture f;
+
+    const auto main = f.function();
+    const auto target = f.function( "reach_error" );
+
+    f.emit( target, 0, Opcode::__INVALID__ );
+    f.emit( main, 0, Opcode::CALL, "f", { target } );
+    f.cover_error_call();
+    f.executor = make_ptr< exec::Executor >( Program( f.program ), f.config );
+    exec::Executor independent( Program( f.program ), f.config );
+
+    const auto &analysis = f.executor->analysis();
+
+    SYMSALA_CHECK( !analysis.has_result() );
+    SYMSALA_CHECK( !analysis.coverage_hit() );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        analysis.result() );
+
+    const auto run_result = f.run();
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = run_result,
+        .expected = AnalysisResult::Covered,
+    } );
+    SYMSALA_CHECK( analysis.has_result() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.result(),
+        .expected = AnalysisResult::Covered,
+    } );
+    SYMSALA_CHECK( analysis.coverage_hit() );
+    SYMSALA_CHECK( !independent.analysis().has_result() );
+    SYMSALA_CHECK( !independent.analysis().coverage_hit() );
+
+    f.cover_error_call( "other" );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.request().coverage().target,
+        .expected = "reach_error",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.result(),
+        .expected = AnalysisResult::Covered,
     } );
 
-    subtest( "confirmed_coverage_wins_over_incomplete_paths", []
-    {
-        ExecStatistics _stats;
-        exec::StateManager states( _stats );
-        states.set_status( states.create( mem::State{} ), exec::State::Status::Incomplete );
-        states.set_status( states.create( mem::State{} ), exec::State::Status::Covered );
-        SYMSALA_CHECK_EQUAL( exec::result( states ), exec::RunResult::Covered );
+    const auto run_result_2 = f.run();
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = run_result_2,
+        .expected = AnalysisResult::Incomplete,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.request().coverage().target,
+        .expected = "other",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.result(),
+        .expected = AnalysisResult::Incomplete,
+    } );
+    SYMSALA_CHECK( !analysis.coverage_hit() );
+
+    f.config.analysis = Coverage{ Coverage::Kind::Branches, {} };
+    SYMSALA_CHECK_THROWS_AS( exc::Unsupported,
+        f.run() );
+    SYMSALA_CHECK( !analysis.has_result() );
+    SYMSALA_CHECK( !analysis.coverage_hit() );
+}
+
+SYMSALA_TEST( error_call_coverage_confirmed_hit_remains_covered_when_analysis_finishes )
+{
+    Analysis analysis( Coverage{ Coverage::Kind::ErrorCall, "reach_error" } );
+    analysis.cover( CoverageHit{ 1, 2, { 3, 4, 5 } } );
+    analysis.finish( AnalysisResult::Incomplete );
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.result(),
+        .expected = AnalysisResult::Covered,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.coverage_hit()->state,
+        .expected = 1u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.coverage_hit()->target,
+        .expected = 2u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = analysis.coverage_hit()->location.instr,
+        .expected = 5u,
+    } );
+
+    analysis.reset( Verification{} );
+    SYMSALA_CHECK( !analysis.has_result() );
+    SYMSALA_CHECK( !analysis.coverage_hit() );
+    SYMSALA_CHECK( !analysis.covers_call( "reach_error" ) );
+}
+
+SYMSALA_TEST( error_call_coverage_initialization_failure_records_incomplete_analysis )
+{
+    ExecutorFixture f;
+
+    const auto main = f.function( "main", {}, { 2 } );
+    f.emit( main, 0, Opcode::RET );
+
+    const auto run_result = f.run();
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = run_result,
+        .expected = exec::RunResult::Incomplete,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.executor->analysis().result(),
+        .expected = AnalysisResult::Incomplete,
+    } );
+    SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
+}
+
+SYMSALA_TEST( error_call_coverage_unsupported_analysis_is_not_silently_ignored )
+{
+    ExecutorFixture f;
+
+    const auto main = f.function();
+    f.emit( main, 0, Opcode::RET );
+
+    f.config.analysis = Verification{ { Property::Kind::NoOverflow, {} } };
+    SYMSALA_CHECK_THROWS_AS( exc::Unsupported, f.run() );
+
+    f.config.analysis = Coverage{ Coverage::Kind::Branches, {} };
+    SYMSALA_CHECK_THROWS_AS( exc::Unsupported, f.run() );
+
+    f.config.analysis = Verification{};
+
+    const auto run_result = f.run();
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = run_result,
+        .expected = exec::RunResult::Exhausted,
+    } );
+}
+
+SYMSALA_TEST( error_call_coverage_confirmed_coverage_wins_over_incomplete_paths )
+{
+    ExecStatistics _stats;
+    exec::StateManager states( _stats );
+    states.set_status( states.create( mem::State{} ), exec::State::Status::Incomplete );
+    states.set_status( states.create( mem::State{} ), exec::State::Status::Covered );
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = exec::result( states ),
+        .expected = exec::RunResult::Covered,
     } );
 }
 

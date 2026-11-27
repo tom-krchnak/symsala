@@ -10,25 +10,45 @@ namespace sala::sym::test
 struct MemoryStepFixture : EvaluatorFixture
 {
     explicit MemoryStepFixture( unsigned bits = 64, il< il< u8 > > constants = {} )
-        : EvaluatorFixture( { bits / 8, 4 }, constants, bits )
+        : EvaluatorFixture( { test::pointer_bytes( bits ), 4 }, constants, bits )
     {}
 
     mem::LoadSpec load_spec()
     {
-        return { .access = { .value_bits = 32, .byte_extent = 4 },
-            .enable = ctx.bool_val( true ) };
+        return
+        {
+            .access =
+            {
+                .value_bits = 32,
+                .byte_extent = 4
+            },
+            .enable = ctx.bool_val( true )
+        };
     }
 
     mem::StoreSpec store_spec()
     {
-        return { .access = { .value_bits = 32, .byte_extent = 4,
-            .kind = mem::AccessKind::Write }, .enable = ctx.bool_val( true ) };
+        return
+        {
+            .access =
+            {
+                .value_bits = 32,
+                .byte_extent = 4,
+                .kind = mem::AccessKind::Write
+            },
+            .enable = ctx.bool_val( true )
+        };
     }
 
     Expr allocate( mem::InitialContents contents = mem::InitialContents::Zero )
     {
-        return memory->allocate( *state, mem::AllocRequest{
-            .size = value( 4, program.num_cpu_bits() ), .contents = contents } );
+        mem::AllocRequest request
+        {
+            .size = value( 4, program.num_cpu_bits() ),
+            .contents = contents
+        };
+
+        return memory->allocate( *state, request );
     }
 
     void loaded( exec::State &success, Expr value )
@@ -48,9 +68,10 @@ struct MemoryStepFixture : EvaluatorFixture
     {
         failure.path_cond.add( guard );
         states.set_status( failure, error.is_incomplete()
-            ? exec::State::Status::Incomplete : exec::State::Status::Error );
-        failure.terminal = exec::Terminal{ std::move( guard ), failure.frame().loc,
-            std::move( error ) };
+            ? exec::State::Status::Incomplete
+            : exec::State::Status::Error );
+        failure.terminal = exec::Terminal{ std::move( guard ),
+            failure.frame().loc, std::move( error ) };
         failures.push_back( &failure );
     }
 
@@ -77,18 +98,12 @@ struct MemoryStepFixture : EvaluatorFixture
     void record( exec::MemoryOutcomes< T > arms, Success &&success )
     {
         for ( auto &arm : arms )
+        {
             if ( arm.result.has_value() )
                 success( *arm.state, std::move( arm.result.value() ) );
             else
                 failed( *arm.state, std::move( arm.result.error() ), arm.guard );
-    }
-
-    bool feasible( const exec::State &state )
-    {
-        const auto result = queries.may_be_true( ctx.bool_val( true ),
-            state.path_cond.constraints() );
-        SYMSALA_CHECK( result.has_value() );
-        return result.value();
+        }
     }
 
     Expr peek( const exec::State &state, const Expr &address, u64 bytes )

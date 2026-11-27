@@ -9,7 +9,7 @@ namespace sala::sym::test
 struct StackEvaluatorFixture : EvaluatorFixture
 {
     explicit StackEvaluatorFixture( unsigned bits )
-        : EvaluatorFixture( { bits / 8 }, {}, bits )
+        : EvaluatorFixture( { test::pointer_bytes( bits ) }, {}, bits )
     {}
 
     exec::eval::Outcomes step()

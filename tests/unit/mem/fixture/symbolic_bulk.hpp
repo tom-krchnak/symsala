@@ -15,13 +15,14 @@ struct SymbolicBulkFixture : SymbolicPointerFixture
     mem::StorageByte byte_at( const mem::State &source, const Expr &index )
     {
         auto copy = memory.fork( source );
-        return mem::memory_data( copy ).storage.read( index );
+        return storage( copy ).read( index );
     }
 
     template< typename Check >
-    void successes( const mem::Memory::Step< Unit > &step, Check check )
+    void check_successes( const mem::Memory::Step< Unit > &step, Check check )
     {
         check_partition( step );
+
         for ( u64 i = 0; i < step.size(); ++i )
         {
             if ( !step[ i ].is_success() )

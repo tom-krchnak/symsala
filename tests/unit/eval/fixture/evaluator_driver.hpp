@@ -20,10 +20,16 @@ struct EvaluatorDriver
     {
         program = Program( source );
         auto outcomes = evaluator.step( state );
-        SYMSALA_CHECK_EQUAL( outcomes.size(), 1u );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = outcomes.size(),
+            .expected = 1u,
+        } );
 
         auto &outcome = outcomes.front();
-        SYMSALA_CHECK( outcome.state == &state );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = outcome.state,
+            .expected = &state,
+        } );
 
         if ( outcome.is_error() )
             throw ERROR( outcome.error().error.reason() );
@@ -35,14 +41,22 @@ struct EvaluatorDriver
     {
         program = Program( source );
         auto outcomes = evaluator.step( state );
-        SYMSALA_CHECK_EQUAL( outcomes.size(), 1u );
-        SYMSALA_CHECK( outcomes.front().state == &state );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = outcomes.size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = outcomes.front().state,
+            .expected = &state,
+        } );
 
         SYMSALA_CHECK( outcomes.front().is_error() );
         const auto &failure = outcomes.front().error();
 
-        SYMSALA_CHECK_EQUAL( failure.error.incomplete().kind,
-            mem::IncompleteKind::Unsupported );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = failure.error.incomplete().kind,
+            .expected = mem::IncompleteKind::Unsupported,
+        } );
     }
 
     const sala::Program &source;

@@ -4,6 +4,7 @@
 #include "exec/query/queries.hpp"
 #include "smt/context.hpp"
 #include "smt/error.hpp"
+#include "utils/string.hpp"
 
 
 namespace sala::sym::test
@@ -115,13 +116,17 @@ struct FaultSolver final : smt::backend::Solver
         faults.hit( QueryStage::Check );
         ++faults.checks;
         forced_unknown = faults.unknown || faults.unknown_at == faults.checks;
-        return forced_unknown ? smt::SolverStatus::UNKNOWN : solver->check();
+        return forced_unknown
+            ? smt::SolverStatus::UNKNOWN
+            : solver->check();
     }
 
     std::string reason_unknown() const override
     {
         faults.hit( QueryStage::ReasonUnknown );
-        return forced_unknown ? faults.reason : solver->reason_unknown();
+        return forced_unknown
+            ? faults.reason
+            : solver->reason_unknown();
     }
 
     ptr< smt::backend::Model > model() const override
@@ -250,14 +255,17 @@ struct FaultProvider final : smt::backend::Provider
 struct QueryFailureFixture
 {
     template< typename T >
-    void failure( const exec::QueryResult< T > &result, exec::QueryFailureKind kind )
+    void check_failure( const exec::QueryResult< T > &result, exec::QueryFailureKind kind )
     {
         SYMSALA_CHECK( result.is_failure() );
-        SYMSALA_CHECK_EQUAL( result.failure().kind, kind );
-        SYMSALA_CHECK( result.failure().reason.find( faults.reason ) != std::string::npos );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = result.failure().kind,
+            .expected = kind,
+        } );
+        SYMSALA_CHECK( util::contains( result.failure().reason, faults.reason ) );
     }
 
-    void recovered()
+    void check_recovered()
     {
         faults.unknown = false;
         const auto result = queries.may_be_true( ctx.bool_val( true ) );

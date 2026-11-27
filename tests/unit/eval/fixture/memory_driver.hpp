@@ -15,7 +15,10 @@ struct MemoryDriver : exec::MemoryAccess
     template< typename T >
     static T value( exec::MemoryOutcomes< T > arms )
     {
-        SYMSALA_CHECK_EQUAL( arms.size(), 1u );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = 1u,
+        } );
         auto &result = arms.front().result;
         if ( !result.has_value() )
             throw ERROR( result.error().reason() );

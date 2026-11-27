@@ -10,7 +10,7 @@ struct AllocationPolicyFixture : EvaluatorFixture
 {
     explicit AllocationPolicyFixture( unsigned bits,
         AllocFail policy = AllocFail::MayFail )
-        : EvaluatorFixture( { bits / 8, 4 }, {}, bits )
+        : EvaluatorFixture( { test::pointer_bytes( bits ), 4 }, {}, bits )
     {
         config.alloc_failure = policy;
     }
@@ -33,14 +33,6 @@ struct AllocationPolicyFixture : EvaluatorFixture
         return access.reallocate( *state, address, size );
     }
 
-    bool feasible( const exec::State &state )
-    {
-        const auto query = queries.may_be_true( ctx.TRUE,
-            state.path_cond.constraints() );
-
-        SYMSALA_CHECK( query.has_value() );
-        return query.value();
-    }
 };
 
 } // namespace sala::sym::test

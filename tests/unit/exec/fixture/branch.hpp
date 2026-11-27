@@ -19,15 +19,6 @@ struct BranchFixture : EvaluatorFixture
         return transitions.apply( *state, branch );
     }
 
-    bool feasible( const exec::State &state )
-    {
-        const auto result = queries.may_be_true( ctx.bool_val( true ),
-            state.path_cond.constraints() );
-
-        SYMSALA_CHECK( result.has_value() );
-        return result.value();
-    }
-
     bool proves( const exec::State &state, const Expr &predicate )
     {
         const auto &constraints = state.path_cond.constraints();

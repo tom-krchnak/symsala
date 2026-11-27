@@ -1,379 +1,542 @@
 #include "framework.hpp"
+#include "fixture/helpers.hpp"
 #include "fixture/queries.hpp"
 
 #include <array>
 
-
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( execution_queries )
+SYMSALA_TEST( execution_queries_tuples_share_one_model_and_keep_unconstrained_inputs )
 {
-    subtest( "tuples_share_one_model_and_keep_unconstrained_inputs", []
-    {
-        QueriesFixture f;
+    QueriesFixture f;
 
-        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 32 ) );
-        const auto y = f.ctx.fresh( "y", f.ctx.bv_sort( 32 ) );
-        const auto unused = f.ctx.fresh( "unused", f.ctx.bv_sort( 32 ) );
-        const std::array terms{ x, y, unused };
-        const std::array constraints{ x + y == f.ctx.bv_val( 42, 32 ) };
-        const auto result = f.queries.get_values( terms, constraints );
-        SYMSALA_CHECK( result.has_value() );
-        SYMSALA_CHECK_EQUAL( result.value().size(), 3u );
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 32 ) );
+    const auto y = f.ctx.fresh( "y", f.ctx.bv_sort( 32 ) );
+    const auto unused = f.ctx.fresh( "unused", f.ctx.bv_sort( 32 ) );
+    const std::array terms{ x, y, unused };
+    const std::array constraints{ x + y == f.ctx.bv_val( 42, 32 ) };
+    const auto result = f.queries.get_values( terms, constraints );
 
-        const auto xv = *result.value()[ 0 ].numeral_u64();
-        const auto yv = *result.value()[ 1 ].numeral_u64();
-        SYMSALA_CHECK_EQUAL( static_cast< u32 >( xv + yv ), 42u );
-        SYMSALA_CHECK( result.value()[ 2 ].numeral_u64().has_value() );
-        SYMSALA_CHECK_EQUAL( f._stats.solver.queries, Statistics::enabled ? 1u : 0u );
-
-        const auto empty = f.queries.get_values( {} );
-        SYMSALA_CHECK( empty.has_value() && empty.value().empty() );
-
-        const std::array impossible{ f.ctx.bool_val( false ) };
-        SYMSALA_CHECK( f.queries.get_values( {}, impossible ).is_unsat() );
-
-        const std::array invalid{ Expr{} };
-        SYMSALA_CHECK_THROWS_AS( f.queries.get_values( invalid ), exc::Error );
+    SYMSALA_CHECK( result.has_value() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = result.value().size(),
+        .expected = 3u,
     } );
 
-    subtest( "statistics_count_queries_without_double_counting_must", []
-    {
-        QueriesFixture f;
-        const auto yes = f.ctx.bool_val( true );
-        const auto no = f.ctx.bool_val( false );
-        const auto value = f.ctx.bv_val( 7, 8 );
-        const std::array impossible{ no };
+    const auto xv = *result.value()[ 0 ].numeral_u64();
+    const auto yv = *result.value()[ 1 ].numeral_u64();
 
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.may_be_true( no ) ) );
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true( yes ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( no ) ) );
-        SYMSALA_CHECK( f.queries.get_value( value ).has_value() );
-        SYMSALA_CHECK( f.queries.get_value( value, impossible ).is_unsat() );
-
-        const u64 expected = Statistics::enabled ? 3 : 0;
-        const auto &stats = f._stats.solver;
-        SYMSALA_CHECK_EQUAL( stats.queries, 2 * expected );
-        SYMSALA_CHECK_EQUAL( stats.sat, expected );
-        SYMSALA_CHECK_EQUAL( stats.unsat, expected );
-        SYMSALA_CHECK_EQUAL( stats.unknown, 0u );
-        SYMSALA_CHECK_EQUAL( stats.timeouts, 0u );
-        SYMSALA_CHECK_EQUAL( stats.unsupported, 0u );
-        SYMSALA_CHECK_EQUAL( stats.failures, 0u );
-        if constexpr ( Statistics::enabled )
-            SYMSALA_CHECK( stats.time_ns > 0 );
-        else
-            SYMSALA_CHECK_EQUAL( stats.time_ns, 0u );
-
-        f._stats = {};
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
-        SYMSALA_CHECK_EQUAL( stats.queries, Statistics::enabled ? 1u : 0u );
-        SYMSALA_CHECK_EQUAL( stats.unsat, 0u );
-        SYMSALA_CHECK_EQUAL( f._stats.exec.states, 0u );
-        SYMSALA_CHECK_EQUAL( f._stats.eval.instructions, 0u );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = static_cast< u32 >( xv + yv ),
+        .expected = 42u,
+    } );
+    SYMSALA_CHECK( result.value()[ 2 ].numeral_u64().has_value() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f._stats.solver.queries,
+        .expected = statistics_count( 1 ),
     } );
 
-    subtest( "result_accessors_distinguish_false_unsat_and_failure", []
-    {
-        exec::QueryResult< bool > answer = false;
-        const auto &constant_answer = answer;
-        SYMSALA_CHECK( answer.has_value() );
-        SYMSALA_CHECK( !answer.is_unsat() && !answer.is_failure() );
-        SYMSALA_CHECK( !constant_answer.value() );
-        answer.value() = true;
-        SYMSALA_CHECK( constant_answer.value() );
-        SYMSALA_CHECK_THROWS_AS( answer.failure(), exc::Error );
-        SYMSALA_CHECK_THROWS_AS( constant_answer.failure(), exc::Error );
+    const auto empty = f.queries.get_values( {} );
 
-        exec::QueryResult< bool > unsat = exec::QueryUnsatisfiable{};
-        const auto &constant_unsat = unsat;
-        SYMSALA_CHECK( unsat.is_unsat() );
-        SYMSALA_CHECK( !unsat.has_value() && !unsat.is_failure() );
-        SYMSALA_CHECK_THROWS_AS( unsat.value(), exc::Error );
-        SYMSALA_CHECK_THROWS_AS( constant_unsat.value(), exc::Error );
-        SYMSALA_CHECK_THROWS_AS( unsat.failure(), exc::Error );
+    SYMSALA_CHECK( empty.has_value() && empty.value().empty() );
 
-        exec::QueryResult< bool > failure = exec::QueryFailure{
-            exec::QueryFailureKind::Timeout, "timeout" };
-        const auto &constant_failure = failure;
-        SYMSALA_CHECK( failure.is_failure() );
-        SYMSALA_CHECK( !failure.has_value() && !failure.is_unsat() );
-        SYMSALA_CHECK_EQUAL( constant_failure.failure().kind,
-            exec::QueryFailureKind::Timeout );
-        SYMSALA_CHECK_EQUAL( failure.failure().reason, "timeout" );
-        SYMSALA_CHECK_THROWS_AS( failure.value(), exc::Error );
-        SYMSALA_CHECK_THROWS_AS( constant_failure.value(), exc::Error );
+    const std::array impossible{ f.ctx.bool_val( false ) };
+    SYMSALA_CHECK( f.queries.get_values( {}, impossible ).is_unsat() );
+
+    const std::array invalid{ Expr{} };
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        f.queries.get_values( invalid ) );
+}
+
+SYMSALA_TEST( execution_queries_statistics_count_queries_without_double_counting_must )
+{
+    QueriesFixture f;
+
+    const auto yes = f.ctx.bool_val( true );
+    const auto no = f.ctx.bool_val( false );
+    const auto value = f.ctx.bv_val( 7, 8 );
+    const std::array impossible{ no };
+
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.may_be_true( no ) ) );
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true( yes ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.must_be_true( no ) ) );
+    SYMSALA_CHECK( f.queries.get_value( value ).has_value() );
+    SYMSALA_CHECK( f.queries.get_value( value, impossible ).is_unsat() );
+
+    const u64 expected = statistics_count( 3 );
+    const auto &stats = f._stats.solver;
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.queries,
+        .expected = 2 * expected,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.sat,
+        .expected = expected,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.unsat,
+        .expected = expected,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.unknown,
+        .expected = 0u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.timeouts,
+        .expected = 0u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.unsupported,
+        .expected = 0u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.failures,
+        .expected = 0u,
     } );
 
-    subtest( "literal_conditions", []
+    if constexpr ( Statistics::enabled )
+        SYMSALA_CHECK( stats.time_ns > 0 );
+    else
     {
-        QueriesFixture f;
-        const auto yes = f.ctx.bool_val( true );
-        const auto no = f.ctx.bool_val( false );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = stats.time_ns,
+            .expected = 0u,
+        } );
+    }
 
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.may_be_true( no ) ) );
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true( yes ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( no ) ) );
-        SYMSALA_CHECK( &f.queries.expr_ctx() == &f.ctx );
+    f._stats = {};
+
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.queries,
+        .expected = statistics_count( 1 ),
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = stats.unsat,
+        .expected = 0u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f._stats.exec.states,
+        .expected = 0u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f._stats.eval.instructions,
+        .expected = 0u,
+    } );
+}
+
+SYMSALA_TEST( execution_queries_result_accessors_distinguish_false_unsat_and_failure )
+{
+    exec::QueryResult< bool > answer = false;
+    const auto &constant_answer = answer;
+
+    SYMSALA_CHECK( answer.has_value() );
+    SYMSALA_CHECK( !answer.is_unsat() && !answer.is_failure() );
+    SYMSALA_CHECK( !constant_answer.value() );
+    answer.value() = true;
+    SYMSALA_CHECK( constant_answer.value() );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        answer.failure() );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        constant_answer.failure() );
+
+    exec::QueryResult< bool > unsat = exec::QueryUnsatisfiable{};
+    const auto &constant_unsat = unsat;
+
+    SYMSALA_CHECK( unsat.is_unsat() );
+    SYMSALA_CHECK( !unsat.has_value() && !unsat.is_failure() );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        unsat.value() );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        constant_unsat.value() );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        unsat.failure() );
+
+    exec::QueryResult< bool > failure = exec::QueryFailure{
+        exec::QueryFailureKind::Timeout, "timeout" };
+    const auto &constant_failure = failure;
+
+    SYMSALA_CHECK( failure.is_failure() );
+    SYMSALA_CHECK( !failure.has_value() && !failure.is_unsat() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = constant_failure.failure().kind,
+        .expected = exec::QueryFailureKind::Timeout,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = failure.failure().reason,
+        .expected = "timeout",
+    } );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        failure.value() );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        constant_failure.value() );
+}
+
+SYMSALA_TEST( execution_queries_literal_conditions )
+{
+    QueriesFixture f;
+
+    const auto yes = f.ctx.bool_val( true );
+    const auto no = f.ctx.bool_val( false );
+
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.may_be_true( no ) ) );
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true( yes ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.must_be_true( no ) ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = &f.queries.expr_ctx(),
+        .expected = &f.ctx,
+    } );
+}
+
+SYMSALA_TEST( execution_queries_unconstrained_boolean_may_be_either_value )
+{
+    QueriesFixture f;
+
+    const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
+
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( a ) ) );
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( !a ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.must_be_true( a ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.must_be_true( !a ) ) );
+}
+
+SYMSALA_TEST( execution_queries_queries_respect_the_path_without_adding_facts_to_it )
+{
+    QueriesFixture f;
+
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
+    const auto seven = x == f.ctx.bv_val( 7, 8 );
+    const auto nine = x == f.ctx.bv_val( 9, 8 );
+    f.path.add( seven );
+    const auto &constraints = f.path.constraints();
+
+
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( seven, constraints ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.may_be_true( nine, constraints ) ) );
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true( seven, constraints ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.must_be_true( nine, constraints ) ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = constraints.size(),
+        .expected = 1u,
+    } );
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = constraints[ 0 ],
+        .expected = seven,
+    } );
+}
+
+SYMSALA_TEST( execution_queries_sibling_and_empty_assumptions_replace_previous_queries )
+{
+    QueriesFixture f;
+
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
+    const auto seven = x == f.ctx.bv_val( 7, 8 );
+    const auto nine = x == f.ctx.bv_val( 9, 8 );
+    const std::array first{ seven };
+    const std::array second{ nine };
+
+    for ( unsigned i = 0; i < 3; ++i )
+    {
+        SYMSALA_CHECK( f.answer( f.queries.must_be_true( seven, first ) ) );
+        SYMSALA_CHECK( f.answer( f.queries.must_be_true( nine, second ) ) );
+        SYMSALA_CHECK( !f.answer( f.queries.may_be_true( nine, first ) ) );
+        SYMSALA_CHECK( f.answer( f.queries.may_be_true( nine ) ) );
+        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( seven ) ) );
+    }
+}
+
+SYMSALA_TEST( execution_queries_query_local_assumptions_do_not_become_path_constraints )
+{
+    QueriesFixture f;
+
+    const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
+    const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );
+    f.path.add( a );
+    const auto &constraints = f.path.constraints();
+    const std::array local{ a, b };
+
+
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true( b, local ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.must_be_true( b, constraints ) ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = constraints.size(),
+        .expected = 1u,
+    } );
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = constraints[ 0 ],
+        .expected = a,
+    } );
+}
+
+SYMSALA_TEST( execution_queries_contradictory_assumptions_keep_may_and_must_semantics )
+{
+    QueriesFixture f;
+
+    const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
+    const std::array impossible{ a, !a };
+    const auto yes = f.ctx.bool_val( true );
+    const auto no = f.ctx.bool_val( false );
+
+    SYMSALA_CHECK( !f.answer( f.queries.may_be_true( yes, impossible ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.may_be_true( a, impossible ) ) );
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true( no, impossible ) ) );
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, impossible ) ) );
+    SYMSALA_CHECK( f.queries.get_value( a, impossible ).is_unsat() );
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
+}
+
+SYMSALA_TEST( execution_queries_literal_false_assumption_is_not_skipped )
+{
+    QueriesFixture f;
+
+    const std::array impossible{ f.ctx.bool_val( false ) };
+    const auto value = f.ctx.bv_val( 7, 8 );
+
+    SYMSALA_CHECK( !f.answer( f.queries.may_be_true(
+        f.ctx.bool_val( true ), impossible ) ) );
+    SYMSALA_CHECK( f.queries.get_value( value, impossible ).is_unsat() );
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = f.value( f.queries.get_value( value ) ),
+        .expected = value,
+    } );
+}
+
+SYMSALA_TEST( execution_queries_model_values_respect_correlated_assumptions )
+{
+    QueriesFixture f;
+
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
+    const auto y = f.ctx.fresh( "y", f.ctx.bv_sort( 8 ) );
+    const auto sum = x + f.ctx.bv_val( 1, 8 );
+    const std::array assumptions{ x == f.ctx.bv_val( 7, 8 ), y == sum };
+    const auto value = f.value( f.queries.get_value( y, assumptions ) );
+
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = value,
+        .expected = f.ctx.bv_val( 8, 8 ),
+    } );
+}
+
+SYMSALA_TEST( execution_queries_returned_values_survive_later_queries_and_service_destruction )
+{
+    QueriesFixture f;
+
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
+    Expr first;
+    {
+        exec::Queries queries( f.solvers, f._stats.solver );
+        const std::array seven{ x == f.ctx.bv_val( 7, 8 ) };
+        const std::array nine{ x == f.ctx.bv_val( 9, 8 ) };
+        first = f.value( queries.get_value( x, seven ) );
+        const auto second = f.value( queries.get_value( x, nine ) );
+
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = second,
+            .expected = f.ctx.bv_val( 9, 8 ),
+        } );
+    }
+
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = first,
+        .expected = f.ctx.bv_val( 7, 8 ),
+    } );
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = first,
+        .expected = f.ctx.bv_val( 7, 8 ),
+    } );
+}
+
+SYMSALA_TEST( execution_queries_boolean_and_wide_bitvector_values )
+{
+    QueriesFixture f;
+
+    const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
+    const std::array assumptions{ a };
+
+    SYMSALA_CHECK( f.value( f.queries.get_value( a, assumptions ) ).is_true() );
+
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 128 ) );
+    const auto expected = shl( f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( 100, 128 ) );
+    const std::array wide{ x == expected };
+    const auto value = f.value( f.queries.get_value( x, wide ) );
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = value.width(),
+        .expected = 128u,
+    } );
+    SYMSALA_CHECK( value.is_numeral() );
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = value,
+        .expected = expected,
+    } );
+}
+
+SYMSALA_TEST( execution_queries_one_model_value_is_not_a_uniqueness_proof )
+{
+    QueriesFixture f;
+
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
+    const auto sampled = f.value( f.queries.get_value( x ) );
+    const auto equals_sample = x == sampled;
+
+    SYMSALA_CHECK( sampled.is_numeral() );
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( equals_sample ) ) );
+    SYMSALA_CHECK( !f.answer( f.queries.must_be_true( equals_sample ) ) );
+
+    const std::array fixed{ x == f.ctx.bv_val( 7, 8 ) };
+    const auto unique = f.value( f.queries.get_value( x, fixed ) );
+
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true(
+        x == unique, fixed ) ) );
+}
+
+SYMSALA_TEST( execution_queries_typed_model_evaluation_rejects_programmer_sort_mistakes )
+{
+    QueriesFixture f;
+
+    auto solver = f.solvers.create();
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = solver.check(),
+        .expected = smt::SolverStatus::SAT,
     } );
 
-    subtest( "unconstrained_boolean_may_be_either_value", []
-    {
-        QueriesFixture f;
-        const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
+    auto model = solver.model();
 
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( a ) ) );
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( !a ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( a ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( !a ) ) );
+    SYMSALA_CHECK( model.eval_bool( f.ctx.bool_val( true ) ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = model.eval_bv( f.ctx.bv_val( 7, 8 ) ),
+        .expected = "7",
     } );
+    SYMSALA_CHECK_THROWS_AS( exc::Assert,
+        model.eval_bool( f.ctx.bv_val( 7, 8 ) ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Assert,
+        model.eval_bv( f.ctx.bool_val( true ) ) );
+}
 
-    subtest( "queries_respect_the_path_without_adding_facts_to_it", []
-    {
-        QueriesFixture f;
-        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
-        const auto seven = x == f.ctx.bv_val( 7, 8 );
-        const auto nine = x == f.ctx.bv_val( 9, 8 );
-        f.path.add( seven );
+SYMSALA_TEST( execution_queries_independent_services_and_native_sessions_do_not_share_assertions )
+{
+    QueriesFixture f;
 
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( seven, f.path.constraints() ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.may_be_true( nine, f.path.constraints() ) ) );
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true( seven, f.path.constraints() ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( nine, f.path.constraints() ) ) );
-        SYMSALA_CHECK_EQUAL( f.path.constraints().size(), 1u );
-        SYMSALA_CHECK_EXPR( f.solvers, f.path.constraints()[ 0 ], seven );
+    SolverStatistics _stats;
+    exec::Queries other( f.solvers, _stats );
+    auto solver = f.solvers.create();
+    const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
+    const std::array first{ a };
+    const std::array second{ !a };
+    solver.add( !a );
+
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, first ) ) );
+    SYMSALA_CHECK( f.answer( other.must_be_true( !a, second ) ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = solver.check(),
+        .expected = smt::SolverStatus::SAT,
     } );
+    SYMSALA_CHECK( !solver.model().eval_bool( a ) );
+    SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, first ) ) );
+}
 
-    subtest( "sibling_and_empty_assumptions_replace_previous_queries", []
+SYMSALA_TEST( execution_queries_native_model_snapshots_survive_moves_and_session_destruction )
+{
+    QueriesFixture f;
+
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
+    const auto make_model = [ & ]( u64 value )
     {
-        QueriesFixture f;
-        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
-        const auto seven = x == f.ctx.bv_val( 7, 8 );
-        const auto nine = x == f.ctx.bv_val( 9, 8 );
-        const std::array first{ seven };
-        const std::array second{ nine };
-
-        for ( unsigned i = 0; i < 3; ++i )
-        {
-            SYMSALA_CHECK( f.answer( f.queries.must_be_true( seven, first ) ) );
-            SYMSALA_CHECK( f.answer( f.queries.must_be_true( nine, second ) ) );
-            SYMSALA_CHECK( !f.answer( f.queries.may_be_true( nine, first ) ) );
-            SYMSALA_CHECK( f.answer( f.queries.may_be_true( nine ) ) );
-            SYMSALA_CHECK( !f.answer( f.queries.must_be_true( seven ) ) );
-        }
-    } );
-
-    subtest( "query_local_assumptions_do_not_become_path_constraints", []
-    {
-        QueriesFixture f;
-        const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
-        const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );
-        f.path.add( a );
-        const std::array local{ a, b };
-
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true( b, local ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( b, f.path.constraints() ) ) );
-        SYMSALA_CHECK_EQUAL( f.path.constraints().size(), 1u );
-        SYMSALA_CHECK_EXPR( f.solvers, f.path.constraints()[ 0 ], a );
-    } );
-
-    subtest( "contradictory_assumptions_keep_may_and_must_semantics", []
-    {
-        QueriesFixture f;
-        const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
-        const std::array impossible{ a, !a };
-        const auto yes = f.ctx.bool_val( true );
-        const auto no = f.ctx.bool_val( false );
-
-        SYMSALA_CHECK( !f.answer( f.queries.may_be_true( yes, impossible ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.may_be_true( a, impossible ) ) );
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true( no, impossible ) ) );
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, impossible ) ) );
-        SYMSALA_CHECK( f.queries.get_value( a, impossible ).is_unsat() );
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
-    } );
-
-    subtest( "literal_false_assumption_is_not_skipped", []
-    {
-        QueriesFixture f;
-        const std::array impossible{ f.ctx.bool_val( false ) };
-        const auto value = f.ctx.bv_val( 7, 8 );
-
-        SYMSALA_CHECK( !f.answer( f.queries.may_be_true(
-            f.ctx.bool_val( true ), impossible ) ) );
-        SYMSALA_CHECK( f.queries.get_value( value, impossible ).is_unsat() );
-        SYMSALA_CHECK_EXPR( f.solvers, f.value( f.queries.get_value( value ) ), value );
-    } );
-
-    subtest( "model_values_respect_correlated_assumptions", []
-    {
-        QueriesFixture f;
-        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
-        const auto y = f.ctx.fresh( "y", f.ctx.bv_sort( 8 ) );
-        const auto sum = x + f.ctx.bv_val( 1, 8 );
-        const std::array assumptions{ x == f.ctx.bv_val( 7, 8 ), y == sum };
-        const auto value = f.value( f.queries.get_value( y, assumptions ) );
-
-        SYMSALA_CHECK_EXPR( f.solvers, value, f.ctx.bv_val( 8, 8 ) );
-    } );
-
-    subtest( "returned_values_survive_later_queries_and_service_destruction", []
-    {
-        QueriesFixture f;
-        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
-        Expr first;
-        {
-            exec::Queries queries( f.solvers, f._stats.solver );
-            const std::array seven{ x == f.ctx.bv_val( 7, 8 ) };
-            const std::array nine{ x == f.ctx.bv_val( 9, 8 ) };
-            first = f.value( queries.get_value( x, seven ) );
-            const auto second = f.value( queries.get_value( x, nine ) );
-            SYMSALA_CHECK_EXPR( f.solvers, second, f.ctx.bv_val( 9, 8 ) );
-        }
-        SYMSALA_CHECK_EXPR( f.solvers, first, f.ctx.bv_val( 7, 8 ) );
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
-        SYMSALA_CHECK_EXPR( f.solvers, first, f.ctx.bv_val( 7, 8 ) );
-    } );
-
-    subtest( "boolean_and_wide_bitvector_values", []
-    {
-        QueriesFixture f;
-        const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
-        const std::array assumptions{ a };
-        SYMSALA_CHECK( f.value( f.queries.get_value( a, assumptions ) ).is_true() );
-
-        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 128 ) );
-        const auto expected = shl( f.ctx.bv_val( 1, 128 ), f.ctx.bv_val( 100, 128 ) );
-        const std::array wide{ x == expected };
-        const auto value = f.value( f.queries.get_value( x, wide ) );
-
-        SYMSALA_CHECK_EQUAL( value.width(), 128u );
-        SYMSALA_CHECK( value.is_numeral() );
-        SYMSALA_CHECK_EXPR( f.solvers, value, expected );
-    } );
-
-    subtest( "one_model_value_is_not_a_uniqueness_proof", []
-    {
-        QueriesFixture f;
-        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
-        const auto sampled = f.value( f.queries.get_value( x ) );
-        const auto equals_sample = x == sampled;
-
-        SYMSALA_CHECK( sampled.is_numeral() );
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( equals_sample ) ) );
-        SYMSALA_CHECK( !f.answer( f.queries.must_be_true( equals_sample ) ) );
-
-        const std::array fixed{ x == f.ctx.bv_val( 7, 8 ) };
-        const auto unique = f.value( f.queries.get_value( x, fixed ) );
-
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true(
-            x == unique, fixed ) ) );
-    } );
-
-    subtest( "typed_model_evaluation_rejects_programmer_sort_mistakes", []
-    {
-        QueriesFixture f;
         auto solver = f.solvers.create();
-        SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
+        solver.add( x == f.ctx.bv_val( value, 8 ) );
+        const std::array terms{ x };
+        solver.prepare_model_terms( terms );
 
-        auto model = solver.model();
-        SYMSALA_CHECK( model.eval_bool( f.ctx.bool_val( true ) ) );
-        SYMSALA_CHECK_EQUAL( model.eval_bv( f.ctx.bv_val( 7, 8 ) ), "7" );
-        SYMSALA_CHECK_THROWS_AS( model.eval_bool( f.ctx.bv_val( 7, 8 ) ), exc::Assert );
-        SYMSALA_CHECK_THROWS_AS( model.eval_bv( f.ctx.bool_val( true ) ), exc::Assert );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = solver.check(),
+            .expected = smt::SolverStatus::SAT,
+        } );
+
+        return solver.model();
+    };
+
+    auto first = make_model( 7 );
+    auto moved = std::move( first );
+    auto assigned = make_model( 9 );
+
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = assigned.eval( x ),
+        .expected = f.ctx.bv_val( 9, 8 ),
     } );
-
-    subtest( "independent_services_and_native_sessions_do_not_share_assertions", []
-    {
-        QueriesFixture f;
-        SolverStatistics _stats;
-        exec::Queries other( f.solvers, _stats );
-        auto solver = f.solvers.create();
-        const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
-        const std::array first{ a };
-        const std::array second{ !a };
-        solver.add( !a );
-
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, first ) ) );
-        SYMSALA_CHECK( f.answer( other.must_be_true( !a, second ) ) );
-        SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
-        SYMSALA_CHECK( !solver.model().eval_bool( a ) );
-        SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, first ) ) );
+    assigned = std::move( moved );
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = assigned.eval( x ),
+        .expected = f.ctx.bv_val( 7, 8 ),
     } );
-
-    subtest( "native_model_snapshots_survive_moves_and_session_destruction", []
-    {
-        QueriesFixture f;
-        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 8 ) );
-        const auto make_model = [ & ]( u64 value )
-        {
-            auto solver = f.solvers.create();
-            solver.add( x == f.ctx.bv_val( value, 8 ) );
-            const std::array terms{ x };
-            solver.prepare_model_terms( terms );
-
-            SYMSALA_CHECK_EQUAL( solver.check(), smt::SolverStatus::SAT );
-            return solver.model();
-        };
-
-        auto first = make_model( 7 );
-        auto moved = std::move( first );
-        auto assigned = make_model( 9 );
-
-        SYMSALA_CHECK_EXPR( f.solvers, assigned.eval( x ), f.ctx.bv_val( 9, 8 ) );
-        assigned = std::move( moved );
-        SYMSALA_CHECK_EXPR( f.solvers, assigned.eval( x ), f.ctx.bv_val( 7, 8 ) );
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
-        SYMSALA_CHECK_EXPR( f.solvers, assigned.eval( x ), f.ctx.bv_val( 7, 8 ) );
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = assigned.eval( x ),
+        .expected = f.ctx.bv_val( 7, 8 ),
     } );
+}
 
-    subtest( "invalid_or_foreign_conditions_are_caller_errors", []
+SYMSALA_TEST( execution_queries_invalid_or_foreign_conditions_are_caller_errors )
+{
+    QueriesFixture f;
+    smt::Context other( smt::ProviderKind::Z3 );
+
+    for ( const auto &condition : { Expr{}, f.ctx.bv_val( 1, 1 ),
+        other.terms().bool_val( false ) } )
     {
-        QueriesFixture f;
-        smt::Context other( smt::ProviderKind::Z3 );
-        for ( const auto &condition : { Expr{}, f.ctx.bv_val( 1, 1 ),
-            other.terms().bool_val( false ) } )
-        {
-            SYMSALA_CHECK_THROWS_AS( f.queries.may_be_true( condition ), exc::Error );
-            SYMSALA_CHECK_THROWS_AS( f.queries.must_be_true( condition ), exc::Error );
-        }
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.queries.may_be_true( condition ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.queries.must_be_true( condition ) );
+    }
 
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
-    } );
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
+}
 
-    subtest( "invalid_assumptions_are_checked_even_for_literal_conditions", []
+SYMSALA_TEST( execution_queries_invalid_assumptions_are_checked_even_for_literal_conditions )
+{
+    QueriesFixture f;
+    smt::Context other( smt::ProviderKind::Z3 );
+
+    for ( const auto &assumption : { Expr{}, f.ctx.bv_val( 0, 8 ),
+        other.terms().bool_val( true ) } )
     {
-        QueriesFixture f;
-        smt::Context other( smt::ProviderKind::Z3 );
-        for ( const auto &assumption : { Expr{}, f.ctx.bv_val( 0, 8 ),
-            other.terms().bool_val( true ) } )
-        {
-            const std::array invalid{ assumption };
-            SYMSALA_CHECK_THROWS_AS( f.queries.may_be_true(
-                f.ctx.bool_val( false ), invalid ), exc::Error );
-            SYMSALA_CHECK_THROWS_AS( f.queries.must_be_true(
-                f.ctx.bool_val( true ), invalid ), exc::Error );
-            SYMSALA_CHECK_THROWS_AS( f.queries.get_value(
-                f.ctx.bv_val( 7, 8 ), invalid ), exc::Error );
-        }
+        const std::array invalid{ assumption };
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.queries.may_be_true(
+                f.ctx.bool_val( false ), invalid ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.queries.must_be_true(
+                f.ctx.bool_val( true ), invalid ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.queries.get_value(
+                f.ctx.bv_val( 7, 8 ), invalid ) );
+    }
 
-        SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
-    } );
+    SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
+}
 
-    subtest( "invalid_or_foreign_value_terms_are_caller_errors", []
-    {
-        QueriesFixture f;
-        smt::Context other( smt::ProviderKind::Z3 );
+SYMSALA_TEST( execution_queries_invalid_or_foreign_value_terms_are_caller_errors )
+{
+    QueriesFixture f;
 
-        SYMSALA_CHECK_THROWS_AS( f.queries.get_value( Expr{} ), exc::Error );
-        SYMSALA_CHECK_THROWS_AS( f.queries.get_value(
-            other.terms().bv_val( 7, 8 ) ), exc::Error );
+    smt::Context other( smt::ProviderKind::Z3 );
 
-        const auto expected = f.ctx.bv_val( 9, 8 );
-        SYMSALA_CHECK_EXPR( f.solvers, f.value( f.queries.get_value( expected ) ), expected );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        f.queries.get_value( Expr{} ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        f.queries.get_value( other.terms().bv_val( 7, 8 ) ) );
+
+    const auto expected = f.ctx.bv_val( 9, 8 );
+
+    SYMSALA_CHECK_EXPR( f.solvers, {
+        .actual = f.value( f.queries.get_value( expected ) ),
+        .expected = expected,
     } );
 }
 

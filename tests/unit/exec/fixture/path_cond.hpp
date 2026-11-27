@@ -2,6 +2,7 @@
 
 #include "exec/path_cond.hpp"
 #include "smt/context.hpp"
+#include "fixture/solver.hpp"
 
 
 namespace sala::sym::test
@@ -11,10 +12,7 @@ struct PathCondFixture
 {
     smt::SolverStatus check( const exec::PathCond &constraints )
     {
-        auto solver = solvers.create();
-        for ( const auto &constraint : constraints )
-            solver.add( constraint );
-
+        auto solver = solver_with_path( solvers, constraints.constraints() );
         return solver.check();
     }
 

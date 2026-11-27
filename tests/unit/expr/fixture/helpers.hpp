@@ -17,9 +17,9 @@ struct ExprHelpersFixture
     Expr bv( u64 value, u32 width = 8 ) { return ctx.bv_val( value, width ); }
     Expr symbolic() { return ctx.fresh( "value", ctx.bv_sort( 8 ) ); }
 
-    void check( const Expr &actual, const Expr &expected )
+    void check( ExprComparison comparison )
     {
-        SYMSALA_CHECK_EXPR( solvers, actual, expected );
+        SYMSALA_CHECK_EXPR( solvers, comparison );
     }
 };
 

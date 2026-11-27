@@ -8,7 +8,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( operand_descriptors )
+SYMSALA_TEST( operand_descriptors_name )
 {
     constexpr std::array cases =
     {
@@ -23,6 +23,7 @@ SYMSALA_TEST( operand_descriptors )
         subtest( name, [ = ]
         {
             EvaluatorFixture f( { 2, 2 }, { { 5, 0 }, { 0x67, 0x45 } } );
+
             f.set_local( 1, 0x1234 );
 
             if ( descriptor == Descriptor::PARAMETER )
@@ -47,8 +48,14 @@ SYMSALA_TEST( operand_descriptors )
             const auto actual = f.evaluate( 0 );
             const auto expected = f.value( source + 5, 16 );
 
-            SYMSALA_CHECK_EQUAL( actual.width(), 16u );
-            SYMSALA_CHECK_EXPR( f.solvers, actual, expected );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = actual.width(),
+                .expected = 16u,
+            } );
+            SYMSALA_CHECK_EXPR( f.solvers, {
+                .actual = actual,
+                .expected = expected,
+            } );
         } );
     }
 }

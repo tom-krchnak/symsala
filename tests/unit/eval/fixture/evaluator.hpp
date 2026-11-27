@@ -4,6 +4,9 @@
 #include "eval/fixture/evaluator_driver.hpp"
 #include "eval/fixture/memory_driver.hpp"
 #include "exec/query/queries.hpp"
+#include "fixture/helpers.hpp"
+#include "fixture/memory_inspection.hpp"
+#include "fixture/solver.hpp"
 
 #include <initializer_list>
 
@@ -11,8 +14,26 @@
 namespace sala::sym::test
 {
 
-struct EvaluatorFixture
+template< typename T >
+bool result_is( const exec::eval::Result &result )
 {
+    return std::holds_alternative< T >( result );
+}
+
+struct EvaluatorFixture : MemoryInspection
+{
+    u64 pointer_bytes() const { return test::pointer_bytes( config.layout.ptr_bits ); }
+
+    Expr symbolic_pointer( std::string_view name = "address" )
+    {
+        return test::symbolic_pointer( ctx, config.layout, name );
+    }
+
+    bool feasible( const exec::State &state )
+    {
+        return test::feasible( queries, state );
+    }
+
     using Opcode     = sala::Instruction::Opcode;
     using Modifier   = sala::Instruction::Modifier;
     using Descriptor = sala::Instruction::Descriptor;
@@ -217,8 +238,11 @@ struct EvaluatorFixture
     {
         const auto instr = state->frame().loc.instr;
         const auto result = evaluator->step( *state );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Advance >( result ) );
-        SYMSALA_CHECK_EQUAL( state->frame().loc.instr, instr );
+        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = state->frame().loc.instr,
+            .expected = instr,
+        } );
         return memory->load( *state, local( destination ), bytes( destination ) );
     }
 
@@ -242,11 +266,17 @@ struct EvaluatorFixture
 
 private:
 
-    Expr allocate( u64 size, mem::StorageDuration duration = mem::StorageDuration::Heap,
+    Expr allocate( u64 size,
+        mem::StorageDuration duration = mem::StorageDuration::Heap,
         opt< mem::ScopeId > scope = {} )
     {
         const auto size_bv = ctx.bv_val( size, program.num_cpu_bits() );
-        mem::AllocRequest request{ .size = size_bv, .duration = duration, .scope = scope };
+        mem::AllocRequest request
+        {
+            .size = size_bv,
+            .duration = duration,
+            .scope = scope
+        };
 
         return memory->allocate( *state, request );
     }
@@ -257,12 +287,6 @@ private:
         return function.local_variables().at( index ).num_bytes();
     }
 };
-
-template< typename T >
-bool result_is( const exec::eval::Result &result )
-{
-    return std::holds_alternative< T >( result );
-}
 
 template< typename T >
 const T &result_as( const exec::eval::Result &result )

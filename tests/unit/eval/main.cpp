@@ -5,19 +5,11 @@ int main()
     using namespace sala::sym::test;
 
     for ( const auto &test : registry() )
-    {
-        try
-        {
-            test.run();
-        }
-        catch ( const std::exception &error )
-        {
-            ++failed;
-            std::cerr << "FAIL " << test.name << ": " << error.what() << '\n';
-        }
-    }
+        subtest( test.name, test.run );
 
-    std::cout << passed << " subtests passed, " << failed << " failed\n";
+    std::cout << passed << " test cases passed, " << failed << " failed\n";
 
-    return failed || passed == 0 ? 1 : 0;
+    return failed || passed == 0
+        ? 1
+        : 0;
 }

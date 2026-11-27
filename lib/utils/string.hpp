@@ -27,6 +27,11 @@ inline bool is_valid_identifier( std::string_view str )
         && std::all_of( str.begin() + 1, str.end(), rest );
 }
 
+inline bool contains( std::string_view str, std::string_view sub )
+{
+    return str.find( sub ) != str.npos;
+}
+
 inline bool contains( std::string_view str, char sub )
 {
     return str.find( sub ) != str.npos;

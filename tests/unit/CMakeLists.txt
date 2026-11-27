@@ -23,6 +23,7 @@ add_subdirectory(expr)
 add_subdirectory(mem)
 add_subdirectory(search)
 add_subdirectory(tools)
+add_subdirectory(utils)
 
 add_custom_target(symsala-unit-tests
     DEPENDS
@@ -64,4 +65,5 @@ add_custom_target(symsala-unit-tests
         search-astar-test
 
         symsala-output-test
+        utils-string-test
 )

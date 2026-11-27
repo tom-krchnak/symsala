@@ -34,6 +34,13 @@ bool run( const Options &opts )
 
     ExecConfig config;
     config.layout.ptr_bits = program.num_cpu_bits();
+
+    if ( !opts.alloc_failure.empty() )
+    {
+        config.alloc_failure = opts.alloc_failure == "may-fail"
+            ? AllocFail::MayFail : AllocFail::Never;
+    }
+
     if ( !opts.property.empty() )
         config.analysis = PropertyFile().load( opts.property );
 

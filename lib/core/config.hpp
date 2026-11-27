@@ -22,12 +22,20 @@ struct SolverConfig
     smt::ProviderKind provider = smt::ProviderKind::Z3;
 };
 
+enum class AllocFail
+{
+    Never,
+    MayFail,
+};
+
 struct ExecConfig
 {
     TargetLayout layout;
 
     SearchConfig search;
     SolverConfig solver;
+
+    AllocFail alloc_failure = AllocFail::Never;
 
     output::Config output;
 
@@ -47,6 +55,10 @@ inline const ExecConfig &verify_config(
     if ( !config.analysis.empty() && !config.analysis.cover_error_call() )
         throw UNSUPPORTED( "requested analysis" );
 
+    if ( config.alloc_failure != AllocFail::Never
+            && config.alloc_failure != AllocFail::MayFail )
+        throw UNSUPPORTED( "allocation-failure policy" );
+
     const auto &output = config.output;
 
     if ( output.enabled )
@@ -63,6 +75,9 @@ inline const ExecConfig &verify_config(
 
     if ( output.generate_tests )
     {
+        if ( config.alloc_failure == AllocFail::MayFail )
+            throw UNSUPPORTED( "allocation-failure choices cannot be replayed in generated tests" );
+
         if (  !output.enabled )
             throw ERROR( "test generation requires output" );
 

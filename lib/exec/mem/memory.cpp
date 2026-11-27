@@ -10,7 +10,8 @@ namespace sala::sym::exec
 
 MemoryAccess::MemoryAccess( const Program &program, const ExecConfig &config,
         Expr::Context &context, StateManager &states, Queries &queries )
-    : _memory( make_memory( program, config, context ) )
+    : _config( config )
+    , _memory( make_memory( program, config, context ) )
     , _states( states )
     , _queries( queries )
 {
@@ -107,6 +108,73 @@ MemoryOutcomes< Unit > MemoryAccess::fill( State &state, const Expr &dst,
     return select( state, std::move( step ) );
 }
 
+mem::Memory::Step< Expr > MemoryAccess::allocation_policy(
+    const State &state, mem::Memory::Step< Expr > step )
+{
+    if ( _config.alloc_failure == AllocFail::Never )
+        return step;
+
+    auto eligible = ctx().FALSE;
+    std::vector< u64 > alloc_outcomes;
+
+    for ( u64 i = 0; i < step.size(); ++i )
+    {
+        constexpr auto resource_limit = mem::IncompleteKind::ResourceLimit;
+
+        const auto &arm = step[ i ];
+        const bool allocates = arm.is_success()
+            ? !( arm.value() == null_ptr() ).simplify().is_true()
+            : arm.is_incomplete() && arm.incomplete().kind == resource_limit;
+
+        if ( allocates )
+        {
+            alloc_outcomes.push_back( i );
+            eligible = ( eligible || arm.guard ).simplify();
+        }
+    }
+
+    if ( eligible.is_false() )
+        return step;
+
+    const auto failed = ctx().fresh( "heap_alloc_failed", ctx().bool_sort() );
+    for ( const auto index : alloc_outcomes )
+        step[ index ].guard = ( !failed && step[ index ].guard ).simplify();
+
+    step.add_success( ( failed && eligible ).simplify(),
+        fork( state.mem ), null_ptr() );
+
+    return step;
+}
+
+MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
+    const mem::AllocRequest &request )
+{
+    ASSERT( request.duration == mem::StorageDuration::Heap && !request.scope,
+        "runtime heap allocation must not have a stack scope" );
+
+    using Step = mem::Memory::Step< Expr >;
+    using AllocStep = mem::Memory::Step< mem::Allocation >;
+
+    auto allocated = _memory->allocate( fork( state.mem ), request );
+
+    auto pointer = []( AllocStep::Outcome &arm ) -> Step
+    {
+        if ( arm.is_success() )
+        {
+            return Step::success( std::move( arm.guard ),
+                std::move( arm.state() ), std::move( arm.value().base ) );
+        }
+
+        return Step::failure( std::move( arm.guard ), arm.error() );
+    };
+
+    Step step = pointer( allocated[ 0 ] );
+    for ( u64 i = 1; i < allocated.size(); ++i )
+        step.add( pointer( allocated[ i ] ) );
+
+    return select( state, allocation_policy( state, std::move( step ) ) );
+}
+
 MemoryOutcomes< mem::Allocation > MemoryAccess::allocate(
     State &state, const mem::AllocRequest &request )
 {
@@ -143,7 +211,7 @@ MemoryOutcomes< Expr > MemoryAccess::reallocate( State &state,
     const Expr &address, const Expr &extent )
 {
     auto step = _memory->reallocate( fork( state.mem ), address, extent );
-    return select( state, std::move( step ) );
+    return select( state, allocation_policy( state, std::move( step ) ) );
 }
 
 MemoryOutcomes< Unit > MemoryAccess::symbolize( State &state,

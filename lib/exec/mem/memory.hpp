@@ -45,6 +45,7 @@ struct MemoryAccess
     void retire_frame( State & );
     MemoryOutcomes< Unit > restore_stack( State &, const Expr &token );
 
+    MemoryOutcomes< Expr > allocate_heap( State &, const mem::AllocRequest & );
     MemoryOutcomes< mem::Allocation > allocate( State &, const mem::AllocRequest & );
     MemoryOutcomes< mem::Allocation > allocate( State &,
         const mem::AllocRequest &, const Expr &overflow );
@@ -72,6 +73,7 @@ struct MemoryAccess
 
 private:
 
+    const ExecConfig &_config;
     ptr< mem::Memory > _memory;
     StateManager &_states;
     Queries &_queries;
@@ -79,6 +81,8 @@ private:
 
     template< typename T >
     MemoryOutcomes< T > select( State &, mem::Memory::Step< T > );
+
+    mem::Memory::Step< Expr > allocation_policy( const State &, mem::Memory::Step< Expr > );
 
     mem::LoadSpec load_spec( u64 bytes ) const;
     mem::StoreSpec store_spec( u64 bytes ) const;

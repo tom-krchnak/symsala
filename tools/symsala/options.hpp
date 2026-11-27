@@ -16,6 +16,7 @@ inline const char *usage()
         "  --generate-tests     Publish concrete error-call tests immediately\n"
         "  --source file.c      Original C source for generated test metadata\n"
         "  --data-model model   LP64 or ILP32 (required with --generate-tests)\n"
+        "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
         "  --verbose            Print execution details and enabled statistics\n"
         "  --help               Show this help and exit\n";
 }
@@ -26,6 +27,8 @@ struct Options
     std::string property;
     std::string output_dir;
     std::string source;
+    std::string alloc_failure;
+
     unsigned data_bits = 0;
 
     bool generate_tests = false;
@@ -72,6 +75,12 @@ inline Options parse_options( int argc, char **argv )
                 throw ERROR( "--data-model expects LP64 or ILP32" );
 
             opts.data_bits = model == "LP64" ? 64 : 32;
+        }
+        else if ( arg == "--allocation-failure" )
+        {
+            value( opts.alloc_failure );
+            if ( opts.alloc_failure != "never" && opts.alloc_failure != "may-fail" )
+                throw ERROR( "--allocation-failure expects never or may-fail" );
         }
         else if ( arg == "--generate-tests" )
             opts.generate_tests = true;

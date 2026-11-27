@@ -269,6 +269,23 @@ void Evaluator::allocate( State &state, const Instr &instr,
     if ( operand_size( state, instr, 0 ) != _memory.layout().ptr_bits / 8 )
         throw UNSUPPORTED( "allocation destination must have pointer width" );
 
+    if ( request.duration == mem::StorageDuration::Heap )
+    {
+        ASSERT( overflow.is_false(),
+            "heap allocation overflow must be handled before allocation" );
+
+        for ( auto &outcome : _memory.allocate_heap( state, request ) )
+        {
+            if ( auto *pointer = take_success( outcome, out ) )
+            {
+                on_state( *outcome.state, _ctx, out, [ & ]()
+                    { write( *outcome.state, instr, *pointer, out ); } );
+            }
+        }
+
+        return;
+    }
+
     if ( request.duration == mem::StorageDuration::Stack )
         request.scope = state.new_scope();
 

@@ -22,6 +22,18 @@ SYMSALA_TEST( cli_output )
         SYMSALA_CHECK( options( { "program.json", "--verbose" } ).verbose );
     } );
 
+    subtest( "allocation_failure_policy_options", []
+    {
+        SYMSALA_CHECK( options( { "program.json" } ).alloc_failure.empty() );
+        for ( const auto policy : { "never", "may-fail" } )
+            SYMSALA_CHECK_EQUAL( options( { "--allocation-failure", policy,
+                "program.json" } ).alloc_failure, policy );
+        SYMSALA_CHECK_THROWS_AS( options( { "program.json", "--allocation-failure" } ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( options( { "--allocation-failure", "invalid", "program.json" } ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( options( { "--allocation-failure", "never",
+            "--allocation-failure", "may-fail", "program.json" } ), exc::Error );
+    } );
+
     subtest( "generation_options_are_explicit_and_checked", []
     {
         const auto parsed = options( { "--generate-tests", "--source", "task.c",

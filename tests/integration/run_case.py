@@ -159,7 +159,7 @@ def run_case(args):
     execute([tools / "sala2sala", "--input", raw, "--output", optimized],
         work, "sala2sala", args.timeout, deadline)
 
-    stdout, stderr = execute([executor, "--property", prop, "--generate-tests",
+    stdout, stderr = execute([executor, "--search", args.search, "--property", prop, "--generate-tests",
         "--source", local_source, "--data-model", "LP64", "--output-dir", run,
         optimized, ], work, "executor", args.timeout, deadline)
 
@@ -209,6 +209,7 @@ def main():
     prop.add_argument("--property", type=Path)
     prop.add_argument("--target")
     parser.add_argument("--expect", choices=RESULTS, required=True)
+    parser.add_argument("--search", choices=("dfs", "astar"), default="dfs")
     parser.add_argument("--stderr-contains")
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--testcoca-timeout", type=float, default=120)

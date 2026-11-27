@@ -48,6 +48,7 @@ private:
 
     void write( State &, const Instr &, const Expr &, Outcomes & );
     void load( State &, const Instr &, const Expr &, Outcomes & );
+    void allocate( State &, const Instr &, const Expr &, Outcomes & );
 
     Expr quotient( const Expr &, const Expr &, Expr::Op );
     Expr conversion( const State &, const Instr &, const Expr &, Opcode );

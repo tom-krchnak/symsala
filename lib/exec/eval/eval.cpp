@@ -41,6 +41,7 @@ Inputs inputs( const Instr &instr )
 
         case Opcode::LOAD:
         case Opcode::COPY:
+        case Opcode::MALLOC:
             return { 1, 2 };
 
         case Opcode::FREE:
@@ -256,6 +257,29 @@ void Evaluator::load( State &state, const Instr &instr,
     }
 }
 
+void Evaluator::allocate( State &state, const Instr &instr,
+    const Expr &size, Outcomes &out )
+{
+    if ( operand_size( state, instr, 0 ) != _memory.layout().ptr_bits / 8 )
+        throw UNSUPPORTED( "allocation destination must have pointer width" );
+
+    const mem::AllocRequest request
+    {
+        .size = size,
+        .duration = mem::StorageDuration::Heap
+    };
+    auto outcomes = _memory.allocate( state, request );
+
+    for ( auto &outcome : outcomes )
+    {
+        if ( auto *allocation = take_success( outcome, out ) )
+        {
+            on_state( *outcome.state, _ctx, out, [ & ]()
+                { write( *outcome.state, instr, allocation->base, out ); } );
+        }
+    }
+}
+
 Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
 {
     check_widths( lhs, rhs );
@@ -382,6 +406,7 @@ void Evaluator::evaluate( State &state,
         case Opcode::ADDRESS: return save( operand_address( state, instr, 1 ) );
         case Opcode::COPY:    return save( v[ 0 ] );
         case Opcode::LOAD:    return load( state, instr, v[ 0 ], out );
+        case Opcode::MALLOC:  return allocate( state, instr, v[ 0 ], out );
         case Opcode::STORE:
         {
             const auto size = operand_size( state, instr, 1 );

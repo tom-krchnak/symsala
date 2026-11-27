@@ -5,4 +5,6 @@ target_sources(symsala-lib
         types.hpp
 
         dfs.hpp
+        target_distances.hpp
+        target_distances.cpp
 )

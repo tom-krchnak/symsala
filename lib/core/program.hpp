@@ -92,6 +92,11 @@ struct Program
         return instr( loc.func, loc.block, loc.instr );
     }
 
+    const auto &functions() const
+    {
+        return _program.functions();
+    }
+
     const auto &constants() const
     {
         return _program.constants();

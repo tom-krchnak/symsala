@@ -1,5 +1,5 @@
 #include "framework.hpp"
-#include "fixture/memory.hpp"
+#include "fixture/symbolic_pointer.hpp"
 #include "eval/fixture/evaluator.hpp"
 
 #include <array>
@@ -154,15 +154,20 @@ SYMSALA_TEST( symbolize )
             SYMSALA_CHECK_EQUAL( f.load( readonly, 4 ).numeral_u64(), 0u );
         } );
 
-        subtest( prefix + "symbolize_rejects_symbolic_or_malformed_ranges", [ = ]
+        subtest( prefix + "symbolize_guards_symbolic_and_rejects_malformed_ranges", [ = ]
         {
-            MemoryFixture f( bits );
+            SymbolicPointerFixture f( bits );
             const auto address = f.allocate( 4 );
             const auto symbolic = f.ctx.fresh( "range_address", f.ctx.bv_sort( bits ) );
             const auto boolean = f.ctx.bool_val( false );
 
-            f.incomplete( f.memory.symbolize( std::move( f.state ), symbolic, f.pointer( 1 ) ) );
-            f.incomplete( f.memory.symbolize( std::move( f.state ), address, symbolic ) );
+            auto write = f.memory.symbolize( f.memory.fork( f.state ), symbolic, f.pointer( 1 ) );
+            f.check_partition( write );
+            f.equivalent( f.success_guard( write ), f.inside( symbolic, address, 4 ) );
+
+            auto sized = f.memory.symbolize( f.memory.fork( f.state ), address, symbolic );
+            f.check_partition( sized );
+            f.equivalent( f.success_guard( sized ), ule( symbolic, f.pointer( 4 ) ) );
             f.incomplete( f.memory.symbolize( std::move( f.state ), address, boolean ) );
             f.incomplete( f.memory.symbolize( std::move( f.state ), boolean, f.pointer( 0 ) ) );
             f.incomplete( f.memory.symbolize( std::move( f.state ),

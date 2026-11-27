@@ -54,6 +54,7 @@ add_custom_target(symsala-unit-tests
         mem-copy-test
         mem-access-test
         mem-symbolic-pointer-test
+        mem-symbolic-bulk-test
         mem-fill-test
         mem-symbolize-test
         mem-reallocate-test

@@ -61,6 +61,17 @@ struct ArrayStorage
         _initialized = std::move( initialized );
     }
 
+    void symbolize( const Expr &start, const Expr &length )
+    {
+        auto &ctx = _bytes.ctx();
+        const auto fresh = ctx.fresh( "memory_bytes", _bytes.sort() );
+        auto bytes = ctx.range_copy( _bytes, fresh, length, start, start );
+        auto initialized = ctx.range_fill( _initialized, start, length, ctx.TRUE );
+
+        _bytes = std::move( bytes );
+        _initialized = std::move( initialized );
+    }
+
     void copy( u64 destination, u64 source, u64 length )
     {
         auto &ctx = _bytes.ctx();

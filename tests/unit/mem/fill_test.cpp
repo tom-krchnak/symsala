@@ -1,5 +1,5 @@
 #include "framework.hpp"
-#include "fixture/memory.hpp"
+#include "fixture/symbolic_pointer.hpp"
 #include "eval/fixture/evaluator.hpp"
 
 
@@ -147,15 +147,20 @@ SYMSALA_TEST( fill )
             f.fill( writeonly, byte, 4 );
         } );
 
-        subtest( prefix + "symbolic_fill_address_or_extent_is_unsupported", [ = ]
+        subtest( prefix + "symbolic_fill_address_or_extent_has_guarded_success", [ = ]
         {
-            MemoryFixture f( bits );
+            SymbolicPointerFixture f( bits );
             const auto address = f.allocate( 4 );
             const auto symbolic = f.ctx.fresh( "fill_address", f.ctx.bv_sort( bits ) );
             const auto byte = f.ctx.bv_val( 1, 8 );
 
-            f.incomplete( f.memory.fill( std::move( f.state ), symbolic, byte, f.pointer( 1 ) ) );
-            f.incomplete( f.memory.fill( std::move( f.state ), address, byte, symbolic ) );
+            auto write = f.memory.fill( f.memory.fork( f.state ), symbolic, byte, f.pointer( 1 ) );
+            f.check_partition( write );
+            f.equivalent( f.success_guard( write ), f.inside( symbolic, address, 4 ) );
+
+            auto sized = f.memory.fill( f.memory.fork( f.state ), address, byte, symbolic );
+            f.check_partition( sized );
+            f.equivalent( f.success_guard( sized ), ule( symbolic, f.pointer( 4 ) ) );
 
             SYMSALA_CHECK_EQUAL( f.load( address, 4 ).numeral_u64(), 0u );
         } );

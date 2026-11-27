@@ -12,6 +12,26 @@ inline Memory::Step< Unit > symbolize( Expr::Context &ctx, TargetLayout layout,
 {
     using Step = Memory::Step< Unit >;
     auto guard = ctx.bool_val( true );
+
+    check_expr( ctx, dst );
+    check_expr( ctx, extent );
+
+    const auto &view = memory_data( std::as_const( state ) );
+
+    if ( !concrete( dst ) || !concrete( extent ) || view.allocator.is_symbolic() )
+    {
+        const auto checked = check_bulk_range( ctx, layout, view, dst, extent, AccessKind::Write );
+        if ( !checked.has_value() )
+            return Step::failure( guard, checked.error() );
+
+        return update_bulk( std::move( state ), checked.value(), extent,
+            [ & ]( ByteStorage &storage )
+            {
+                storage.promote();
+                storage.array().symbolize( dst, extent );
+            } );
+    }
+
     auto &data = memory_data( state );
     const auto checked = check_write_range( ctx, layout, data, dst, extent );
 

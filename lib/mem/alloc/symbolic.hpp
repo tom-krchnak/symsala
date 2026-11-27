@@ -51,7 +51,10 @@ struct SymbolicAllocator
         Expr next_address, ObjectId next_object );
 
     AllocResult allocate( const AllocRequest & );
+
     AllocationAccess check_access( const Expr &ptr, u64 extent, AccessKind ) const;
+    AllocationAccess check_access( const Expr &ptr, const Expr &extent, AccessKind ) const;
+
     Expr deallocate( const Expr &ptr );
     void retire_scope( ScopeId );
 

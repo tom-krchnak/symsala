@@ -4,6 +4,7 @@
 #include "mem/memory.hpp"
 #include "mem/data.hpp"
 
+#include <algorithm>
 #include <limits>
 
 namespace sala::sym::mem::ops
@@ -172,6 +173,58 @@ inline Access check_access( const Data &data, TargetLayout layout,
     }
 
     return ScalarAccess{ address, std::move( allocation ) };
+}
+
+using BulkAccess = util::expected< AllocationAccess, mem::Error >;
+
+inline BulkAccess check_bulk_range( Expr::Context &ctx, TargetLayout layout,
+    const Data &data, const Expr &pointer, const Expr &extent, AccessKind kind )
+{
+    check_expr( ctx, pointer );
+    check_expr( ctx, extent );
+
+    if ( !pointer.is_bv() || pointer.width() != layout.ptr_bits )
+        return util::unexpected{ Unsupported( "invalid range pointer width or sort" ) };
+    if ( !extent.is_bv() )
+        return util::unexpected{ Unsupported( "range extent must be a bitvector" ) };
+
+    if ( data.allocator.is_symbolic() )
+        return data.allocator.symbolic().check_access( pointer, extent, kind );
+
+    auto view = data.allocator;
+    view.promote( ctx, layout );
+
+    return view.symbolic().check_access( pointer, extent, kind );
+}
+
+// Keep a distinct unchanged zero-length arm. Only the nonempty successful arm
+// receives the update; allocation guards exclude every failed range.
+template< typename Update >
+inline Memory::Step< Unit > update_bulk( State &&state,
+    const AllocationAccess &access, const Expr &extent, Update update )
+{
+    using Step = Memory::Step< Unit >;
+    auto &ctx = extent.ctx();
+
+    const auto enabled = ( extent != ctx.bv_zero( extent.width() ) ).simplify();
+    if ( enabled.is_false() )
+        return Step::success( ctx.TRUE, std::move( state ), Unit{} );
+
+    if ( enabled.is_true() && access.valid.is_false() )
+        return guard_access( Step::success( ctx.TRUE, State( state ), Unit{} ), access, enabled );
+
+    State empty;
+    if ( !enabled.is_true() )
+        empty = state;
+
+    if ( !access.valid.is_false() )
+        update( memory_data( state ).storage );
+
+    auto step = Step::success( enabled, std::move( state ), Unit{} );
+    if ( !enabled.is_true() )
+        step.add_success( ( !enabled ).simplify(), std::move( empty ), Unit{} );
+
+    return guard_access( std::move( step ), access, enabled );
 }
 
 struct WriteRange

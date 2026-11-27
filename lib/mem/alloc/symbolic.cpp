@@ -2,6 +2,7 @@
 
 #include "expr/context.hpp"
 
+#include <algorithm>
 #include <limits>
 
 
@@ -94,13 +95,24 @@ SymbolicAllocator::allocate( const AllocRequest &request )
 AllocationAccess SymbolicAllocator::check_access( const Expr &ptr,
     u64 extent, AccessKind kind ) const
 {
+    const auto width = extent <= _layout.max() ? _layout.ptr_bits : 64;
+    return check_access( ptr, _ctx->bv_val( extent, width ), kind );
+}
+
+AllocationAccess SymbolicAllocator::check_access( const Expr &ptr,
+    const Expr &extent, AccessKind kind ) const
+{
     check_pointer( ptr );
+    ASSERT( extent.valid() && &extent.ctx() == _ctx && extent.is_bv() );
+
     auto &ctx = *_ctx;
-    const auto bits = _layout.ptr_bits + 1;
-    const auto address = zext( ptr, 1 );
-    const auto literal = ptr.simplify().numeral_u64();
-    const bool wraps = literal && extent != 0
-        && extent - 1 > _layout.max() - *literal;
+    const auto maximum = std::max( _layout.ptr_bits, extent.width() );
+    ASSERT( maximum < std::numeric_limits< u32 >::max() );
+
+    const auto bits = maximum + 1;
+    const auto address = zext( ptr, bits - _layout.ptr_bits );
+    const auto length = zext( extent, bits - extent.width() );
+    const auto empty_access = extent == ctx.bv_zero( extent.width() );
 
     auto nonempty = ctx.bool_val( false );
     auto bounded = nonempty;
@@ -109,8 +121,8 @@ AllocationAccess SymbolicAllocator::check_access( const Expr &ptr,
 
     for ( const auto &allocation : _allocations )
     {
-        const auto base = zext( allocation.base, 1 );
-        const auto size = zext( allocation.size, 1 );
+        const auto base = zext( allocation.base, bits - _layout.ptr_bits );
+        const auto size = zext( allocation.size, bits - _layout.ptr_bits );
         const auto offset = address - base;
 
         const auto empty = size == ctx.bv_zero( bits );
@@ -119,9 +131,7 @@ AllocationAccess SymbolicAllocator::check_access( const Expr &ptr,
         const auto within = allocation.present
             && uge( address, base ) && ult( offset, reserved );
         const auto accessible = within && !empty;
-        const auto fits = extent == 0 || extent > _layout.max() || wraps
-            ? ctx.bool_val( false )
-            : ule( ctx.bv_val( extent, bits ), size - offset );
+        const auto fits = !empty_access && ule( length, size - offset );
 
         const auto in_bounds = accessible && fits;
         const auto live = in_bounds && allocation.alive;
@@ -146,15 +156,11 @@ AllocationAccess SymbolicAllocator::check_access( const Expr &ptr,
                 { std::move( guard ), std::move( fault ) } );
     };
 
-    if ( extent == 0 )
-    {
-        add( ctx.bool_val( true ), InvalidAccess( "empty scalar memory access" ) );
-        return result;
-    }
-
-    add( !nonempty,
+    add( empty_access,
+        InvalidAccess( "empty scalar memory access" ) );
+    add( !empty_access && !nonempty,
         InvalidAccess( "address does not belong to a nonempty allocation" ) );
-    add( nonempty && !bounded,
+    add( !empty_access && nonempty && !bounded,
         OutOfBounds( "access crosses allocation boundary" ) );
     add( bounded && !alive,
         UseAfterLifetime( "access to a retired allocation" ) );

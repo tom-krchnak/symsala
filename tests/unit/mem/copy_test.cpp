@@ -1,5 +1,5 @@
 #include "framework.hpp"
-#include "fixture/memory.hpp"
+#include "fixture/symbolic_pointer.hpp"
 #include "eval/fixture/evaluator.hpp"
 
 
@@ -259,20 +259,29 @@ SYMSALA_TEST( copy )
             SYMSALA_CHECK_EQUAL( f.load( live, 4 ).numeral_u64(), 0u );
         } );
 
-        subtest( prefix + "symbolic_address_or_length_is_explicitly_unsupported", [ = ]
+        subtest( prefix + "symbolic_address_or_length_has_guarded_success", [ = ]
         {
-            MemoryFixture f( bits );
+            SymbolicPointerFixture f( bits );
             const auto src = f.allocate( 4 );
             const auto dst = f.allocate( 4 );
             const auto symbolic = f.ctx.fresh( "copy_pointer", f.ctx.bv_sort( bits ) );
             const auto length = f.ctx.fresh( "copy_length", f.ctx.bv_sort( bits ) );
 
-            f.incomplete( f.memory.copy( std::move( f.state ),
-                dst, symbolic, f.pointer( 1 ), mem::OverlapPolicy::Allow ) );
-            f.incomplete( f.memory.copy( std::move( f.state ),
-                symbolic, src, f.pointer( 1 ), mem::OverlapPolicy::Allow ) );
-            f.incomplete( f.memory.copy( std::move( f.state ),
-                dst, src, length, mem::OverlapPolicy::Allow ) );
+            auto read = f.memory.copy( f.memory.fork( f.state ),
+                dst, symbolic, f.pointer( 1 ), mem::OverlapPolicy::Allow );
+            f.check_partition( read );
+            f.equivalent( f.success_guard( read ),
+                f.inside( symbolic, src, 4 ) || f.inside( symbolic, dst, 4 ) );
+
+            auto write = f.memory.copy( f.memory.fork( f.state ),
+                symbolic, src, f.pointer( 1 ), mem::OverlapPolicy::Allow );
+            f.check_partition( write );
+            f.equivalent( f.success_guard( write ), f.success_guard( read ) );
+
+            auto sized = f.memory.copy( f.memory.fork( f.state ),
+                dst, src, length, mem::OverlapPolicy::Allow );
+            f.check_partition( sized );
+            f.equivalent( f.success_guard( sized ), ule( length, f.pointer( 4 ) ) );
 
             SYMSALA_CHECK_EQUAL( f.load( dst, 4 ).numeral_u64(), 0u );
         } );

@@ -3,6 +3,8 @@
 #include "search/types.hpp"
 #include "exec/state.hpp"
 
+#include <string_view>
+
 
 namespace sala::sym
 {
@@ -21,7 +23,8 @@ struct Searcher
 };
 
 
-ptr< Searcher > make_searcher( const SearchConfig &config );
+ptr< Searcher > make_searcher( const SearchConfig &config,
+    const Program &program, std::string_view target );
 
 } // namespace sala::sym
 

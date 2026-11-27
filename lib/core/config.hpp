@@ -55,6 +55,15 @@ inline const ExecConfig &verify_config(
     if ( !config.analysis.empty() && !config.analysis.cover_error_call() )
         throw UNSUPPORTED( "requested analysis" );
 
+    if ( config.search.strategy == search::Strategy::AStar )
+    {
+        if ( !config.analysis.cover_error_call() )
+            throw UNSUPPORTED( "A* search requires an error-call coverage" );
+
+        if ( config.analysis.coverage().target.empty() )
+            throw UNSUPPORTED( "A* search requires a coverage target" );
+    }
+
     if ( config.alloc_failure != AllocFail::Never
             && config.alloc_failure != AllocFail::MayFail )
         throw UNSUPPORTED( "allocation-failure policy" );

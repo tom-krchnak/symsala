@@ -2,17 +2,26 @@
 
 #include "core/config.hpp"
 #include "search/dfs.hpp"
+#include "search/astar.hpp"
 
 
 namespace sala::sym
 {
 
-ptr< Searcher > make_searcher( const SearchConfig &config )
+ptr< Searcher > make_searcher( const SearchConfig &config,
+    const Program &program, std::string_view target )
 {
     switch ( config.strategy )
     {
         case search::Strategy::DFS:
+        {
             return make_ptr< search::DFS >();
+        }
+        case search::Strategy::AStar:
+        {
+            ASSERT( !target.empty(), "A* search requires a target" );
+            return make_ptr< search::AStar >( program, target );
+        }
     }
 
     UNREACHABLE();

@@ -137,6 +137,7 @@ struct State
     {}
 
     u32 id;
+    u64 depth = 0;
 
     Status status() const
     {

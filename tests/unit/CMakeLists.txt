@@ -21,6 +21,7 @@ add_subdirectory(eval)
 add_subdirectory(exec)
 add_subdirectory(expr)
 add_subdirectory(mem)
+add_subdirectory(search)
 add_subdirectory(tools)
 
 add_custom_target(symsala-unit-tests
@@ -58,6 +59,8 @@ add_custom_target(symsala-unit-tests
         mem-reallocate-test
         mem-array-storage-test
         mem-symbolic-allocator-test
+
+        search-astar-test
 
         symsala-output-test
 )

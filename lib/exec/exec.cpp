@@ -134,7 +134,11 @@ void Executor::attempt( State &state, Action &&action )
 
 void Executor::init()
 {
-    _search = make_searcher( _config.search );
+    const auto target = _analysis.request().cover_error_call()
+        ? _analysis.request().coverage().target : "";
+
+    _search = make_searcher( _config.search, _program, target );
+
     init_program();
 }
 

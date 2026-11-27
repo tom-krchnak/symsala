@@ -575,6 +575,9 @@ void Evaluator::evaluate( State &state,
 
 Outcomes Evaluator::step( State &state )
 {
+    ASSERT( state.depth != std::numeric_limits< u64 >::max() );
+    ++state.depth;
+
     if constexpr ( Statistics::enabled )
         ++_stats.instructions;
 

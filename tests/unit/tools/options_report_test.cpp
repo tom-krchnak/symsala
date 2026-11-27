@@ -22,6 +22,16 @@ SYMSALA_TEST( cli_output )
         SYMSALA_CHECK( options( { "program.json", "--verbose" } ).verbose );
     } );
 
+    subtest( "search_strategy_options", []
+    {
+        SYMSALA_CHECK( options( { "program.json" } ).search.empty() );
+        for ( const auto strategy : { "dfs", "astar" } )
+            SYMSALA_CHECK_EQUAL( options( { "--search", strategy, "program.json" } ).search, strategy );
+        SYMSALA_CHECK_THROWS_AS( options( { "program.json", "--search" } ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( options( { "--search", "invalid", "program.json" } ), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( options( { "--search", "dfs", "--search", "astar", "program.json" } ), exc::Error );
+    } );
+
     subtest( "allocation_failure_policy_options", []
     {
         SYMSALA_CHECK( options( { "program.json" } ).alloc_failure.empty() );

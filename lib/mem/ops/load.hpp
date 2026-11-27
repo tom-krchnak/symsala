@@ -32,7 +32,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     if ( enable.is_false() )
         return Step::success( guard, std::move( state ), *spec.fallback );
 
-    const auto &data = memory_data( state );
+    auto &data = memory_data( state );
     const auto checked = check_access( data, layout, pointer, spec.access, AccessKind::Read );
 
     if ( !checked.has_value() )
@@ -55,7 +55,9 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
 
     for ( u64 i = spec.access.byte_extent; i > 0; --i )
     {
-        auto cell = data.storage.read( address + i - 1 );
+        auto cell = address
+            ? data.storage.read( *address + i - 1 )
+            : data.storage.read( pointer + ctx.bv_val( i - 1, layout.ptr_bits ) );
         initialized = ( initialized && cell.initialized ).simplify();
 
         if ( initialized.is_false() )

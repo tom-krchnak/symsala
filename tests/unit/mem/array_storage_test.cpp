@@ -409,8 +409,25 @@ SYMSALA_TEST( array_backed_memory_operations )
                 mem::FaultKind::UseAfterLifetime );
             f.fault( f.memory.load( f.memory.fork( f.state ), f.pointer( 0 ), f.load_spec( 1 ) ),
                 mem::FaultKind::InvalidAccess );
-            f.incomplete( f.memory.load( f.memory.fork( f.state ),
-                f.symbolic_pointer(), f.load_spec( 1 ) ) );
+            const auto pointer = f.symbolic_pointer();
+            const auto guarded = f.memory.load( f.memory.fork( f.state ),
+                pointer, f.load_spec( 1 ) );
+
+            auto retired = f.ctx.FALSE;
+            auto invalid = f.ctx.FALSE;
+            for ( u64 i = 0; i < guarded.size(); ++i )
+            {
+                SYMSALA_CHECK( guarded[ i ].is_fault() );
+                if ( guarded[ i ].fault().kind == mem::FaultKind::UseAfterLifetime )
+                    retired = retired || guarded[ i ].guard;
+                else if ( guarded[ i ].fault().kind == mem::FaultKind::InvalidAccess )
+                    invalid = invalid || guarded[ i ].guard;
+                else
+                    SYMSALA_CHECK_EXPR( f.solvers, guarded[ i ].guard, f.ctx.FALSE );
+            }
+
+            SYMSALA_CHECK_EXPR( f.solvers, retired, pointer == stack );
+            SYMSALA_CHECK_EXPR( f.solvers, invalid, pointer != stack );
 
             mem::AllocRequest request{ .size = f.pointer( 2 ),
                 .contents = mem::InitialContents::Zero,

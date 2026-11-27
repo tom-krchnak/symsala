@@ -54,11 +54,18 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
     for ( u64 i = 0; i < spec.access.byte_extent; ++i )
     {
         auto byte = extract( stored, i * 8 + 7, i * 8 ).simplify();
-        const auto native = byte.numeral_u64();
-        if ( native )
-            data.storage.write( address + i, static_cast< u8 >( *native ) );
+        if ( address )
+        {
+            if ( const auto native = byte.numeral_u64() )
+                data.storage.write( *address + i, static_cast< u8 >( *native ) );
+            else
+                data.storage.write( *address + i, std::move( byte ) );
+        }
         else
-            data.storage.write( address + i, std::move( byte ) );
+        {
+            data.storage.write( pointer + ctx.bv_val( i, layout.ptr_bits ),
+                { std::move( byte ), ctx.TRUE } );
+        }
     }
 
     auto step = Step::success( enable, std::move( state ), Unit{} );

@@ -100,10 +100,11 @@ SYMSALA_TEST( guarded_memory_steps )
             }
         } );
 
-        subtest( prefix + "unsupported_address_keeps_the_disabled_load_path", [ = ]
+        subtest( prefix + "symbolic_null_address_keeps_the_disabled_load_path", [ = ]
         {
             MemoryStepFixture f( bits );
             const auto address = f.ctx.fresh( "address", f.ctx.bv_sort( bits ) );
+            f.state->path_cond.add( address == f.value( 0, bits ) );
             auto spec = f.load_spec();
             spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
             spec.fallback = f.value( 42, 32 );
@@ -111,10 +112,80 @@ SYMSALA_TEST( guarded_memory_steps )
 
             SYMSALA_CHECK_EQUAL( f.successes.size(), 1u );
             SYMSALA_CHECK_EQUAL( f.failures.size(), 1u );
-            const auto &error = f.failures[ 0 ]->terminal->error.incomplete();
-            SYMSALA_CHECK_EQUAL( error.kind, mem::IncompleteKind::Unsupported );
+            const auto &error = f.failures[ 0 ]->terminal->error.fault();
+            SYMSALA_CHECK_EQUAL( error.kind, mem::FaultKind::InvalidAccess );
             SYMSALA_CHECK_EQUAL( f.values[ 0 ].numeral_u64(), 42u );
             SYMSALA_CHECK_EQUAL( f.failures[ 0 ]->frame().loc.instr, 0u );
+        } );
+
+        subtest( prefix + "symbolic_load_keeps_valid_null_and_retired_alternatives", [ = ]
+        {
+            MemoryStepFixture f( bits );
+            const auto live = f.allocate();
+            const auto dead = f.allocate();
+            f.memory->deallocate( *f.state, dead );
+            const auto choice = f.ctx.fresh( "alias", f.ctx.bv_sort( 8 ) );
+            const auto pointer = ite( choice == f.value( 0, 8 ), live,
+                ite( choice == f.value( 1, 8 ), f.value( 0, bits ), dead ) );
+            f.load( pointer, f.load_spec() );
+
+            SYMSALA_CHECK_EQUAL( f.successes.size(), 1u );
+            SYMSALA_CHECK_EQUAL( f.failures.size(), 2u );
+            SYMSALA_CHECK_EQUAL( f.values[ 0 ].numeral_u64(), 0u );
+            SYMSALA_CHECK_EQUAL( f.successes[ 0 ]->frame().loc.instr, 1u );
+
+            unsigned nulls = 0;
+            unsigned retired = 0;
+            for ( const auto *state : f.failures )
+            {
+                SYMSALA_CHECK( f.feasible( *state ) );
+                SYMSALA_CHECK_EQUAL( state->frame().loc.instr, 0u );
+                const auto kind = state->terminal->error.fault().kind;
+                if ( kind == mem::FaultKind::InvalidAccess )
+                    ++nulls;
+                else
+                {
+                    ++retired;
+                    SYMSALA_CHECK_EQUAL( kind, mem::FaultKind::UseAfterLifetime );
+                }
+
+                SYMSALA_CHECK( mem::memory_data( state->mem ).storage.is_pages() );
+            }
+
+            SYMSALA_CHECK_EQUAL( nulls, 1u );
+            SYMSALA_CHECK_EQUAL( retired, 1u );
+        } );
+
+        subtest( prefix + "conditional_symbolic_store_preserves_both_successes_and_fault_snapshot", [ = ]
+        {
+            MemoryStepFixture f( bits );
+            const auto live = f.allocate();
+            const auto dead = f.allocate();
+            f.memory->deallocate( *f.state, dead );
+            const auto choose = f.ctx.fresh( "valid_store_alias", f.ctx.bool_sort() );
+            const auto pointer = ite( choose, live, dead );
+            auto spec = f.store_spec();
+            spec.enable = f.ctx.fresh( "store_enabled", f.ctx.bool_sort() );
+            f.store( pointer, f.value( 7, 32 ), spec );
+
+            SYMSALA_CHECK_EQUAL( f.successes.size(), 2u );
+            SYMSALA_CHECK_EQUAL( f.failures.size(), 1u );
+
+            for ( auto *state : f.successes )
+            {
+                SYMSALA_CHECK_EQUAL( state->frame().loc.instr, 1u );
+
+                const auto value = f.peek( *state, live, 4 );
+                const auto expected = ite( spec.enable, f.value( 7, 32 ), f.value( 0, 32 ) );
+                const auto proven = f.queries.must_be_true( value == expected, state->path_cond.constraints() );
+                SYMSALA_CHECK( proven.has_value() && proven.value() );
+            }
+
+            const auto &failed = *f.failures[ 0 ];
+            SYMSALA_CHECK_EQUAL( failed.terminal->error.fault().kind, mem::FaultKind::UseAfterLifetime );
+            SYMSALA_CHECK_EQUAL( failed.frame().loc.instr, 0u );
+            SYMSALA_CHECK_EQUAL( f.peek( failed, live, 4 ).numeral_u64(), 0u );
+            SYMSALA_CHECK( mem::memory_data( failed.mem ).storage.is_pages() );
         } );
 
         subtest( prefix + "store_bounds_failure_does_not_mutate_either_path", [ = ]

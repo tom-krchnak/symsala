@@ -43,7 +43,7 @@ inline Memory::Step< T > disabled_or_failure( State &&state,
 
 struct ScalarAccess
 {
-    u64 address;
+    opt< u64 > address;
     AllocationAccess allocation;
 };
 
@@ -131,20 +131,47 @@ inline Access check_access( const Data &data, TargetLayout layout,
         return util::unexpected{ Unsupported( "access alignment must be a power of two" ) };
 
     const auto address = concrete( pointer );
-    if ( !address )
-        return util::unexpected{ Unsupported( "symbolic memory address" ) };
-
-    if ( *address % spec.alignment )
+    if ( address && *address % spec.alignment )
         return util::unexpected{ Misaligned( "misaligned memory access" ) };
 
-    if ( data.allocator.is_symbolic() )
-        return ScalarAccess{ *address,
-            data.allocator.symbolic().check_access( pointer, spec.byte_extent, kind ) };
+    auto &ctx = pointer.ctx();
+    auto &alloc = data.allocator;
 
-    if ( const auto fault = data.allocator.check_access( *address, spec.byte_extent, kind ) )
-        return util::unexpected{ *fault };
+    if ( address && alloc.is_concrete() )
+    {
+        if ( const auto fault = alloc.check_access( *address, spec.byte_extent, kind ) )
+            return util::unexpected{ *fault };
 
-    return ScalarAccess{ *address, { pointer.ctx().bool_val( true ), {} } };
+        return ScalarAccess{ address, { ctx.TRUE, {} } };
+    }
+
+    auto allocation = [ & ]()
+    {
+        if ( alloc.is_symbolic() )
+            return alloc.symbolic().check_access( pointer, spec.byte_extent, kind );
+
+        auto view = alloc;
+        view.promote( ctx, layout );
+
+        return view.symbolic().check_access( pointer, spec.byte_extent, kind );
+    }();
+
+    if ( !address && spec.alignment != 1 )
+    {
+        const auto mask = ctx.bv_val( spec.alignment - 1, layout.ptr_bits );
+        const auto zero = ctx.bv_zero( layout.ptr_bits );
+        const auto aligned = ( ( pointer & mask ) == zero ).simplify();
+
+        allocation.valid = ( aligned && allocation.valid ).simplify();
+
+        for ( auto &fault : allocation.faults )
+            fault.guard = ( aligned && fault.guard ).simplify();
+
+        allocation.faults.push_back( { ( !aligned ).simplify(),
+            Misaligned( "misaligned memory access" ) } );
+    }
+
+    return ScalarAccess{ address, std::move( allocation ) };
 }
 
 struct WriteRange

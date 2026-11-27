@@ -186,14 +186,15 @@ SYMSALA_TEST( memory_access )
                 mem::FaultKind::OutOfBounds );
         } );
 
-        subtest( prefix + "symbolic_scalar_addresses_remain_unsupported", [ = ]
+        subtest( prefix + "symbolic_addresses_without_allocations_are_invalid", [ = ]
         {
             MemoryFixture f( bits );
             const auto symbolic = f.ctx.fresh( "address", f.ctx.bv_sort( bits ) );
 
-            f.incomplete( f.memory.load( std::move( f.state ), symbolic, f.load_spec( 4 ) ) );
-            f.incomplete( f.memory.store( std::move( f.state ), symbolic,
-                f.ctx.bv_val( 1, 32 ), f.store_spec( 4 ) ) );
+            f.fault( f.memory.load( f.memory.fork( f.state ), symbolic,
+                f.load_spec( 4 ) ), mem::FaultKind::InvalidAccess );
+            f.fault( f.memory.store( f.memory.fork( f.state ), symbolic,
+                f.ctx.bv_val( 1, 32 ), f.store_spec( 4 ) ), mem::FaultKind::InvalidAccess );
 
         } );
 
@@ -585,8 +586,7 @@ SYMSALA_TEST( memory_access )
 
             for ( const auto &pointer : { address, symbolic } )
             {
-                load_spec.access.byte_order = pointer.is_numeral()
-                    ? ByteOrder::Big : ByteOrder::Little;
+                load_spec.access.byte_order = ByteOrder::Big;
                 store_spec.access.byte_order = load_spec.access.byte_order;
                 auto loaded = f.memory.load( f.memory.fork( f.state ), pointer, load_spec );
                 auto stored = f.memory.store( f.memory.fork( f.state ), pointer,

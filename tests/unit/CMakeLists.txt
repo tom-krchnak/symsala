@@ -28,6 +28,7 @@ add_subdirectory(utils)
 add_custom_target(symsala-unit-tests
     DEPENDS
         core-program-test
+        core-framework-test
         eval-arithmetic-test
         eval-conversion-test
         eval-control-test
@@ -54,6 +55,7 @@ add_custom_target(symsala-unit-tests
         mem-retire-test
         mem-copy-test
         mem-access-test
+        mem-fixture-helpers-test
         mem-symbolic-pointer-test
         mem-symbolic-bulk-test
         mem-fill-test

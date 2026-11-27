@@ -60,10 +60,8 @@ private:
         {
             const auto &outcome = step[ i ];
             Case arm{ outcome.guard, i, {} };
-            if ( outcome.is_fault() )
-                arm.error = outcome.fault();
-            else if ( outcome.is_incomplete() )
-                arm.error = outcome.incomplete();
+            if ( outcome.is_error() )
+                arm.error = outcome.error();
 
             cases.push_back( std::move( arm ) );
         }

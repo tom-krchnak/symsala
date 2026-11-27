@@ -22,16 +22,13 @@ struct EvaluatorDriver
         auto outcomes = evaluator.step( state );
         SYMSALA_CHECK_EQUAL( outcomes.size(), 1u );
 
-        auto &[ child, result ] = outcomes.front();
-        SYMSALA_CHECK( child == &state );
+        auto &outcome = outcomes.front();
+        SYMSALA_CHECK( outcome.state == &state );
 
-        if ( auto *error = std::get_if< exec::eval::GuardedError >( &result ) )
-        {
-            auto visitor = []( const auto &failure ) { return failure.reason; };
-            throw ERROR( std::visit( visitor, error->error ) );
-        }
+        if ( outcome.is_error() )
+            throw ERROR( outcome.error().error.reason() );
 
-        return std::move( result );
+        return std::move( outcome.result );
     }
 
     void check_unsupported( exec::State &state )
@@ -41,10 +38,10 @@ struct EvaluatorDriver
         SYMSALA_CHECK_EQUAL( outcomes.size(), 1u );
         SYMSALA_CHECK( outcomes.front().state == &state );
 
-        const auto &failure = std::get< exec::eval::GuardedError >(
-            outcomes.front().result );
+        SYMSALA_CHECK( outcomes.front().is_error() );
+        const auto &failure = outcomes.front().error();
 
-        SYMSALA_CHECK_EQUAL( std::get< mem::Incomplete >( failure.error ).kind,
+        SYMSALA_CHECK_EQUAL( failure.error.incomplete().kind,
             mem::IncompleteKind::Unsupported );
     }
 

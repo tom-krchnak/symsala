@@ -6,6 +6,7 @@
 
 #include <initializer_list>
 #include <string_view>
+#include <type_traits>
 
 
 namespace sala::sym::test
@@ -205,9 +206,15 @@ struct ExecutorFixture
         const auto &terminal = state().terminal;
         SYMSALA_CHECK( terminal.has_value() );
         SYMSALA_CHECK( terminal->guard.valid() && terminal->guard.is_bool() );
-        const auto *error = std::get_if< Error >( &terminal->error );
-        SYMSALA_CHECK( error );
-        return *error;
+        if constexpr ( std::is_same_v< Error, exec::ProgramError > )
+            return terminal->error.program_error();
+        else if constexpr ( std::is_same_v< Error, mem::Fault > )
+            return terminal->error.fault();
+        else
+        {
+            static_assert( std::is_same_v< Error, mem::Incomplete > );
+            return terminal->error.incomplete();
+        }
     }
 
     void completed() const

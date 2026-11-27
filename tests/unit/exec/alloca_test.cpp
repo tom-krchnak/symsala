@@ -263,8 +263,7 @@ SYMSALA_TEST( alloca_instruction )
                 if ( state.status() == exec::State::Status::Error )
                 {
                     ++success;
-                    SYMSALA_CHECK( std::holds_alternative<
-                        exec::ProgramError >( state.terminal->error ) );
+                    SYMSALA_CHECK( state.terminal->error.is_program_error() );
                     SYMSALA_CHECK_EQUAL( state.frame().dynamic_scopes.size(), 1u );
                     SYMSALA_CHECK_EQUAL( state.terminal->location->instr, 5u );
                     SYMSALA_CHECK( mem::memory_data( state.mem ).allocator.is_symbolic() );
@@ -272,7 +271,7 @@ SYMSALA_TEST( alloca_instruction )
                 else
                 {
                     SYMSALA_CHECK_EQUAL( state.status(), exec::State::Status::Incomplete );
-                    const auto &error = std::get< mem::Incomplete >( state.terminal->error );
+                    const auto &error = state.terminal->error.incomplete();
                     SYMSALA_CHECK_EQUAL( error.kind, mem::IncompleteKind::ResourceLimit );
 
                     if ( error.reason.find( "pointer width" ) != std::string::npos )

@@ -47,7 +47,7 @@ struct MemoryStepFixture : EvaluatorFixture
     void failed( exec::State &failure, exec::Terminal::Error error, Expr guard )
     {
         failure.path_cond.add( guard );
-        states.set_status( failure, std::holds_alternative< mem::Incomplete >( error )
+        states.set_status( failure, error.is_incomplete()
             ? exec::State::Status::Incomplete : exec::State::Status::Error );
         failure.terminal = exec::Terminal{ std::move( guard ), failure.frame().loc,
             std::move( error ) };

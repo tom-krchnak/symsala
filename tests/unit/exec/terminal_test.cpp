@@ -12,6 +12,51 @@ SYMSALA_TEST( terminal_results )
 {
     using Status = exec::State::Status;
 
+    subtest( "program_error_accessors", []
+    {
+        const exec::Terminal::Error error( exec::ProgramError{ "halt" } );
+        SYMSALA_CHECK( error.is_program_error() );
+        SYMSALA_CHECK( !error.is_fault() && !error.is_incomplete() );
+        SYMSALA_CHECK_EQUAL( error.program_error().reason, "halt" );
+        SYMSALA_CHECK( &error.reason() == &error.program_error().reason );
+        SYMSALA_CHECK_THROWS_AS( error.fault(), exc::Error );
+        SYMSALA_CHECK_THROWS_AS( error.incomplete(), exc::Error );
+    } );
+
+    subtest( "memory_fault_accessors_delegate_to_memory_error", []
+    {
+        for ( const auto &error : {
+            exec::Terminal::Error( mem::InvalidAccess( "bad pointer" ) ),
+            exec::Terminal::Error( mem::Error( mem::InvalidAccess( "bad pointer" ) ) ) } )
+        {
+            SYMSALA_CHECK( error.is_fault() );
+            SYMSALA_CHECK( !error.is_program_error() && !error.is_incomplete() );
+            SYMSALA_CHECK_EQUAL( error.fault().kind, mem::FaultKind::InvalidAccess );
+            SYMSALA_CHECK_EQUAL( error.reason(), "bad pointer" );
+            SYMSALA_CHECK( &error.reason() == &error.fault().reason );
+            SYMSALA_CHECK_THROWS_AS( error.program_error(), exc::Error );
+            SYMSALA_CHECK_THROWS_AS( error.incomplete(), exc::Error );
+        }
+    } );
+
+    subtest( "incomplete_accessors_and_copy_move_preserve_diagnostics", []
+    {
+        for ( const auto &error : {
+            exec::Terminal::Error( mem::ResourceLimit( "capacity" ) ),
+            exec::Terminal::Error( mem::Error( mem::ResourceLimit( "capacity" ) ) ) } )
+        {
+            auto copy = error;
+            const auto moved = std::move( copy );
+            SYMSALA_CHECK( moved.is_incomplete() );
+            SYMSALA_CHECK( !moved.is_program_error() && !moved.is_fault() );
+            SYMSALA_CHECK_EQUAL( moved.incomplete().kind, mem::IncompleteKind::ResourceLimit );
+            SYMSALA_CHECK_EQUAL( moved.reason(), "capacity" );
+            SYMSALA_CHECK( &moved.reason() == &moved.incomplete().reason );
+            SYMSALA_CHECK_THROWS_AS( moved.program_error(), exc::Error );
+            SYMSALA_CHECK_THROWS_AS( moved.fault(), exc::Error );
+        }
+    } );
+
     subtest( "execution_statistics_count_steps_and_reset_between_runs", []
     {
         ExecutorFixture f;

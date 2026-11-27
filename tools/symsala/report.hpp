@@ -53,10 +53,7 @@ inline bool report_result( std::ostream &out, std::ostream &err,
         if ( !terminal )
             continue;
 
-        std::visit( [ &err ]( const auto &error )
-        {
-            err << "Error: " << error.reason << '\n';
-        }, terminal->error );
+        err << "Error: " << terminal->error.reason() << '\n';
 
         success = false;
     }

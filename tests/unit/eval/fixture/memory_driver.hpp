@@ -18,10 +18,7 @@ struct MemoryDriver : exec::MemoryAccess
         SYMSALA_CHECK_EQUAL( arms.size(), 1u );
         auto &result = arms.front().result;
         if ( !result.has_value() )
-        {
-            auto visitor = []( const auto &error ) { return error.reason; };
-            throw ERROR( std::visit( visitor, result.error() ) );
-        }
+            throw ERROR( result.error().reason() );
 
         return std::move( result.value() );
     }

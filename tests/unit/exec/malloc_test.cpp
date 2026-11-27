@@ -172,7 +172,7 @@ SYMSALA_TEST( malloc_instruction )
                 {
                     ++incomplete;
                     SYMSALA_CHECK_EQUAL( state.status(), exec::State::Status::Incomplete );
-                    const auto &error = std::get< mem::Incomplete >( state.terminal->error );
+                    const auto &error = state.terminal->error.incomplete();
                     SYMSALA_CHECK_EQUAL( error.kind, mem::IncompleteKind::ResourceLimit );
                     SYMSALA_CHECK_EQUAL( state.terminal->location->instr, 4u );
                     SYMSALA_CHECK_EQUAL( state.frame().loc.instr, 4u );

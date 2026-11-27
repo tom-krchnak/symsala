@@ -89,7 +89,7 @@ SYMSALA_TEST( guarded_memory_steps )
                 SYMSALA_CHECK_EQUAL( f.failures.size(), 1u );
                 SYMSALA_CHECK( f.successes[ 0 ] == f.state );
                 const auto &failed = *f.failures[ 0 ];
-                SYMSALA_CHECK_EQUAL( std::get< mem::Fault >( failed.terminal->error ).kind, kind );
+                SYMSALA_CHECK_EQUAL( failed.terminal->error.fault().kind, kind );
                 SYMSALA_CHECK_EXPR( f.solvers, failed.terminal->guard, spec.enable );
                 SYMSALA_CHECK_EQUAL( failed.frame().loc.instr, 0u );
                 SYMSALA_CHECK( f.feasible( failed ) );
@@ -111,7 +111,7 @@ SYMSALA_TEST( guarded_memory_steps )
 
             SYMSALA_CHECK_EQUAL( f.successes.size(), 1u );
             SYMSALA_CHECK_EQUAL( f.failures.size(), 1u );
-            const auto &error = std::get< mem::Incomplete >( f.failures[ 0 ]->terminal->error );
+            const auto &error = f.failures[ 0 ]->terminal->error.incomplete();
             SYMSALA_CHECK_EQUAL( error.kind, mem::IncompleteKind::Unsupported );
             SYMSALA_CHECK_EQUAL( f.values[ 0 ].numeral_u64(), 42u );
             SYMSALA_CHECK_EQUAL( f.failures[ 0 ]->frame().loc.instr, 0u );
@@ -129,7 +129,7 @@ SYMSALA_TEST( guarded_memory_steps )
 
             SYMSALA_CHECK_EQUAL( f.successes.size(), 1u );
             SYMSALA_CHECK_EQUAL( f.failures.size(), 1u );
-            SYMSALA_CHECK_EQUAL( std::get< mem::Fault >( f.failures[ 0 ]->terminal->error ).kind,
+            SYMSALA_CHECK_EQUAL( f.failures[ 0 ]->terminal->error.fault().kind,
                 mem::FaultKind::OutOfBounds );
             for ( auto *state : { f.successes[ 0 ], f.failures[ 0 ] } )
                 SYMSALA_CHECK_EQUAL( f.peek( *state, address, 4 ).numeral_u64(), 17u );
@@ -258,7 +258,7 @@ SYMSALA_TEST( guarded_memory_steps )
 
             SYMSALA_CHECK_EQUAL( f.successes.size(), partial ? 1u : 0u );
             SYMSALA_CHECK_EQUAL( f.failures.size(), 1u );
-            const auto &error = std::get< mem::Incomplete >( f.failures[ 0 ]->terminal->error );
+            const auto &error = f.failures[ 0 ]->terminal->error.incomplete();
             SYMSALA_CHECK_EQUAL( error.kind, mem::IncompleteKind::SolverFailure );
             SYMSALA_CHECK( f.feasible( *f.failures[ 0 ] ) );
             SYMSALA_CHECK_EQUAL( f.failures[ 0 ]->frame().loc.instr, 0u );
@@ -320,7 +320,7 @@ SYMSALA_TEST( guarded_memory_steps )
         const auto arms = transitions.apply( state, std::move( step ) );
 
         SYMSALA_CHECK_EQUAL( arms.size(), 1u );
-        const auto &error = std::get< mem::Incomplete >( arms[ 0 ].result.error() );
+        const auto &error = arms[ 0 ].result.error().incomplete();
         SYMSALA_CHECK_EQUAL( error.kind, mem::IncompleteKind::SolverUnknown );
     } );
 
@@ -339,7 +339,7 @@ SYMSALA_TEST( guarded_memory_steps )
         const auto arms = transitions.apply( state, std::move( step ) );
 
         SYMSALA_CHECK_EQUAL( arms.size(), 2u );
-        const auto &error = std::get< mem::Incomplete >( arms[ 0 ].result.error() );
+        const auto &error = arms[ 0 ].result.error().incomplete();
         SYMSALA_CHECK_EQUAL( error.kind, mem::IncompleteKind::SolverTimeout );
         SYMSALA_CHECK_EQUAL( error.reason, "timeout" );
         SYMSALA_CHECK( arms[ 0 ].state != &state );

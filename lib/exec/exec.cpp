@@ -92,11 +92,6 @@ RunResult result( const StateManager &states )
     return RunResult::Exhausted;
 }
 
-static bool is_incomplete( const Terminal::Error &error )
-{
-    return std::holds_alternative< mem::Incomplete >( error );
-}
-
 void Executor::fail( State &state, Terminal::Error error, Expr guard )
 {
     ASSERT( state.status() == State::Status::Running, "state is already terminal" );
@@ -105,7 +100,7 @@ void Executor::fail( State &state, Terminal::Error error, Expr guard )
 
     const auto location = state.frames.empty()
         ? opt< ProgramLocation >{} : opt< ProgramLocation >{ state.frame().loc };
-    const auto status = is_incomplete( error )
+    const auto status = error.is_incomplete()
         ? State::Status::Incomplete : State::Status::Error;
 
     state.path_cond.add( guard );
@@ -187,8 +182,7 @@ T Executor::setup_result( MemoryOutcomes< T > arms )
     auto &arm = arms.front();
     if ( !arm.result.has_value() )
     {
-        const auto reason = std::visit( []( const auto &error )
-            { return error.reason; }, arm.result.error() );
+        const auto reason = arm.result.error().reason();
 
         fail( *arm.state, std::move( arm.result.error() ), std::move( arm.guard ) );
         throw EXEC_ERROR( "memory setup: ", reason );

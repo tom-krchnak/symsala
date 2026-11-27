@@ -1,5 +1,5 @@
 #include "framework.hpp"
-#include "fixture/malloc.hpp"
+#include "fixture/allocation.hpp"
 
 #include <limits>
 
@@ -18,7 +18,7 @@ SYMSALA_TEST( malloc_instruction )
 
         subtest( prefix + "allocate_store_load_and_free", [ = ]
         {
-            MallocFixture f( bits );
+            AllocationFixture f( bits );
             const auto main = f.function( "main", { ptr, 4 } );
             const auto saved = f.global( ptr );
             const auto size = f.constant( 4, ptr );
@@ -48,7 +48,7 @@ SYMSALA_TEST( malloc_instruction )
 
         subtest( prefix + "new_heap_bytes_are_uninitialized", [ = ]
         {
-            MallocFixture f( bits );
+            AllocationFixture f( bits );
             const auto main = f.function( "main", { ptr, 4 } );
             const auto size = f.constant( 4, ptr );
             f.emit( main, 0, Opcode::MALLOC, "lc", { 0, size } );
@@ -65,7 +65,7 @@ SYMSALA_TEST( malloc_instruction )
 
         subtest( prefix + "free_retires_the_returned_heap_object", [ = ]
         {
-            MallocFixture f( bits );
+            AllocationFixture f( bits );
             const auto main = f.function( "main", { ptr, 4 } );
             const auto size = f.constant( 4, ptr );
             const auto value = f.constant( 7, 4 );
@@ -82,7 +82,7 @@ SYMSALA_TEST( malloc_instruction )
 
         subtest( prefix + "zero_size_uses_existing_unique_freeable_object_semantics", [ = ]
         {
-            MallocFixture f( bits );
+            AllocationFixture f( bits );
             const auto main = f.function( "main", { ptr, ptr, 1 } );
             const auto zero = f.constant( 0, ptr );
             f.emit( main, 0, Opcode::MALLOC, "lc", { 0, zero } );
@@ -99,7 +99,7 @@ SYMSALA_TEST( malloc_instruction )
 
         subtest( prefix + "heap_allocation_survives_return_from_its_creator", [ = ]
         {
-            MallocFixture f( bits );
+            AllocationFixture f( bits );
             const auto main = f.function( "main", { ptr, ptr, 4 } );
             const auto factory = f.function( "factory", { ptr }, { ptr } );
             const auto size = f.constant( 4, ptr );
@@ -121,7 +121,7 @@ SYMSALA_TEST( malloc_instruction )
 
         subtest( prefix + "capacity_failure_does_not_write_null_or_advance", [ = ]
         {
-            MallocFixture f( bits );
+            AllocationFixture f( bits );
             const auto main = f.function( "main", { ptr } );
             const auto sentinel = f.constant( 42, ptr );
             const auto huge = f.constant( max, ptr );
@@ -139,7 +139,7 @@ SYMSALA_TEST( malloc_instruction )
 
         subtest( prefix + "symbolic_capacity_keeps_success_and_resource_failure", [ = ]
         {
-            MallocFixture f( bits );
+            AllocationFixture f( bits );
             const auto main = f.function( "main", { ptr, 4, ptr, ptr } );
             const auto nondet = f.function( "__VERIFIER_nondet_uint", {}, { ptr } );
             f.program.function_ref( nondet ).set_external( true );
@@ -187,7 +187,7 @@ SYMSALA_TEST( malloc_instruction )
 
         subtest( prefix + "uninitialized_size_faults_before_allocation", [ = ]
         {
-            MallocFixture f( bits );
+            AllocationFixture f( bits );
             const auto main = f.function( "main", { ptr, ptr } );
             f.emit( main, 0, Opcode::MALLOC, "ll", { 0, 1 } );
             f.emit( main, 0, Opcode::RET );
@@ -201,7 +201,7 @@ SYMSALA_TEST( malloc_instruction )
         {
             for ( const auto wrong_destination : { false, true } )
             {
-                MallocFixture f( bits );
+                AllocationFixture f( bits );
                 const auto main = f.function( "main", { wrong_destination ? 2u : ptr } );
                 const auto size = f.constant( 4, wrong_destination ? ptr : 2u );
                 f.emit( main, 0, Opcode::MALLOC, "lc", { 0, size } );

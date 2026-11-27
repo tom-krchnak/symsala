@@ -6,7 +6,7 @@
 namespace sala::sym::test
 {
 
-struct MallocFixture : ExecutorFixture
+struct AllocationFixture : ExecutorFixture
 {
     using ExecutorFixture::ExecutorFixture;
 

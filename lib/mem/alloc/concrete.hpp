@@ -5,7 +5,7 @@
 #include "mem/types.hpp"
 #include "utils/expected.hpp"
 
-#include <vector>
+#include "utils/chunked.hpp"
 
 
 namespace sala::sym::mem
@@ -45,7 +45,9 @@ struct ConcreteAllocator
 
 private:
 
-    std::vector< Allocation > _allocs;
+    util::Chunked< Allocation > _allocs;
+
+    std::size_t find_index( u64 address ) const;
 
     u64 _next_address = 1;
     ObjectId _next_object = 1;

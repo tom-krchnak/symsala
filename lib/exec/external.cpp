@@ -41,21 +41,52 @@ static opt< InputType > nondeterministic_type( std::string_view name )
     return {};
 }
 
-static void check_pointer_arguments( const sala::Function &function,
-    const eval::Call &call, u32 bits, u32 count )
+static void check_arguments( const sala::Function &function,
+    const eval::Call &call, view< u32 > widths )
 {
-    bool valid = function.parameters().size() == count && call.args.size() == count;
+    bool valid = function.parameters().size() == widths.size()
+        && call.args.size() == widths.size();
+
     if ( valid )
     {
-        for ( u32 i = 0; i < count; ++i )
+        for ( u32 i = 0; i < widths.size(); ++i )
         {
-            valid = valid && function.parameters()[ i ].num_bytes() == bits / 8
-                && call.args[ i ].is_bv() && call.args[ i ].width() == bits;
+            valid = valid && function.parameters()[ i ].num_bytes() == widths[ i ] / 8
+                && call.args[ i ].is_bv() && call.args[ i ].width() == widths[ i ];
         }
     }
 
     if ( !valid )
         throw UNSUPPORTED( function.name(), " signature" );
+}
+
+static void check_pointer_arguments( const sala::Function &function,
+    const eval::Call &call, u32 bits, u32 count )
+{
+    const std::vector< u32 > widths( count, bits );
+    check_arguments( function, call, widths );
+}
+
+static opt< ScanKind > scan_kind( std::string_view name )
+{
+    constexpr std::pair< std::string_view, ScanKind > kinds[] =
+    {
+        { "memcmp", ScanKind::Memcmp },
+        { "strlen", ScanKind::Strlen },
+        { "strchr", ScanKind::Strchr },
+        { "strrchr", ScanKind::Strrchr },
+        { "strcmp", ScanKind::Strcmp },
+        { "strncmp", ScanKind::Strncmp },
+        { "strstr", ScanKind::Strstr },
+    };
+
+    for ( const auto &[label, kind] : kinds )
+    {
+        if ( name == label )
+            return kind;
+    }
+
+    return {};
 }
 
 void Executor::external_call( State &state, eval::Call &call )
@@ -100,18 +131,36 @@ void Executor::external_call( State &state, eval::Call &call )
             request, overflow ), call.args[ 0 ] );
     }
 
-    if ( name == "memcmp" )
+    if ( const auto kind = scan_kind( name ) )
     {
-        check_pointer_arguments( _program.function( call.function ), call,
-            _memory.layout().ptr_bits, 4 );
+        const auto bits = _memory.layout().ptr_bits;
+        const bool character = *kind == ScanKind::Strchr || *kind == ScanKind::Strrchr;
+        const bool bounded = *kind == ScanKind::Memcmp || *kind == ScanKind::Strncmp;
+        const bool comparison = bounded || *kind == ScanKind::Strcmp;
+        std::vector< u32 > widths( *kind == ScanKind::Strlen ? 2 : bounded ? 4 : 3, bits );
 
-        state.comparison = CompareScan{
+        if ( character )
+            widths[ 2 ] = 32;
+
+        check_arguments( _program.function( call.function ), call, widths );
+
+        ExternalScan scan
+        {
+            .kind = *kind,
             .destination = call.args[ 0 ],
             .left = call.args[ 1 ],
-            .right = call.args[ 2 ],
-            .length = call.args[ 3 ],
-            .result = _ctx.bv_zero( 32 ),
+            .result = _ctx.bv_zero( comparison ? 32 : bits ),
         };
+
+        if ( character )
+            scan.character = call.args[ 2 ].extract( 7, 0 );
+        else if ( *kind != ScanKind::Strlen )
+            scan.right = call.args[ 2 ];
+
+        if ( bounded )
+            scan.length = call.args[ 3 ];
+
+        state.comparison = std::move( scan );
 
         State *successors[] = { &state };
         update_search( state, successors );

@@ -6,6 +6,8 @@ target_sources(symsala-lib
         exec.hpp
         external.cpp
         compare.cpp
+        strings.cpp
+        scan.hpp
         path_cond.hpp
         state.hpp
 

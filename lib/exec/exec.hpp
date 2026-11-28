@@ -112,9 +112,26 @@ private:
 
     void external_call( State &, eval::Call & );
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );
+    void external_step( State & );
     void compare_step( State & );
+    void compare_check( State & );
     void compare_read( State & );
     void compare_finish( State & );
+
+    void string_step( State & );
+    void substring_step( State & );
+    void substring_needle( State &, const Expr &needle );
+    void substring_match( State &, const Expr &needle, const Expr &byte );
+    void substring_mismatch( State &, const Expr &byte );
+    void scan_next( State &, bool matched = false );
+    void scan_finish( State &, u64 bytes, const Expr & );
+
+    template< typename False, typename True >
+    void scan_branch( State &, const Expr &, False &&, True && );
+
+    template< typename Action >
+    void scan_load( State &, const Expr &, u64 offset, Action && );
+
     void input( State &, eval::Call &, InputType );
     void generate_test( const State & );
 

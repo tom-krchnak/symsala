@@ -123,14 +123,28 @@ struct InputEvent
     std::string unsupported;
 };
 
-struct CompareScan
+enum class ScanKind
 {
+    Memcmp,
+    Strlen,
+    Strchr,
+    Strrchr,
+    Strcmp,
+    Strncmp,
+    Strstr,
+};
+
+struct ExternalScan
+{
+    ScanKind kind;
     Expr destination;
     Expr left;
     Expr right;
     Expr length;
+    Expr character;
     Expr result;
     u64 offset = 0;
+    u64 matched = 0;
 };
 
 struct State
@@ -169,7 +183,7 @@ struct State
     std::vector< Frame > frames;
 
     std::vector< InputEvent > inputs;
-    opt< CompareScan > comparison;
+    opt< ExternalScan > comparison;
 
 
     Frame &frame() { return frames.back(); }

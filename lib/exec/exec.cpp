@@ -349,7 +349,7 @@ void Executor::execute()
 
         if ( state.comparison )
         {
-            attempt( state, [ & ] { compare_step( state ); } );
+            attempt( state, [ & ] { external_step( state ); } );
             continue;
         }
 

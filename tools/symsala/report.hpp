@@ -19,6 +19,7 @@ inline void report_statistics( std::ostream &out, const Statistics &stats )
     out << "    states: " << stats.exec.states << '\n';
     out << "    running: " << stats.exec.running << '\n';
     out << "    completed: " << stats.exec.completed << '\n';
+    out << "    aborted: " << stats.exec.aborted << '\n';
     out << "    covered: " << stats.exec.covered << '\n';
     out << "    infeasible: " << stats.exec.infeasible << '\n';
     out << "    errors: " << stats.exec.errors << '\n';

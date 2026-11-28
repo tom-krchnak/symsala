@@ -358,7 +358,8 @@ SYMSALA_TEST( incomplete_priority )
 
     ExecStatistics _stats;
     exec::StateManager states( _stats );
-    for ( const auto status : { Status::Completed, Status::Error, Status::Infeasible } )
+    for ( const auto status : { Status::Completed, Status::Aborted,
+            Status::Error, Status::Infeasible } )
         states.set_status( states.create( mem::State{} ), status );
 
     SYMSALA_CHECK_EQUAL( {
@@ -417,8 +418,8 @@ SYMSALA_TEST( terminal_fork )
     exec::StateManager states( _stats );
     auto &state = states.create( mem::State{} );
 
-    for ( const auto status : { Status::Completed, Status::Error,
-        Status::Incomplete, Status::Infeasible } )
+    for ( const auto status : { Status::Completed, Status::Aborted,
+        Status::Error, Status::Incomplete, Status::Infeasible } )
     {
         states.set_status( state, status );
         SYMSALA_CHECK_THROWS_AS( exc::Error,

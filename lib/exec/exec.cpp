@@ -507,12 +507,7 @@ void Executor::handle( State &state, eval::Call &&call )
             return;
         }
 
-        if ( function.name() == "__VERIFIER_nondet_int" )
-            return input( state, call, InputType::Int );
-        if ( function.name() == "__VERIFIER_nondet_uint" )
-            return input( state, call, InputType::UInt );
-
-        throw UNSUPPORTED( "function call: ", function.name() );
+        return external_call( state, call );
     }
 
     const auto feasible = _queries.may_be_true(

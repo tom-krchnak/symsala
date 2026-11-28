@@ -125,6 +125,7 @@ struct State
     {
         Running,
         Completed,
+        Aborted,
         Covered,
         Infeasible,
         Error,
@@ -275,6 +276,7 @@ private:
         {
             case State::Status::Running:    return _stats.running;
             case State::Status::Completed:  return _stats.completed;
+            case State::Status::Aborted:    return _stats.aborted;
             case State::Status::Covered:    return _stats.covered;
             case State::Status::Infeasible: return _stats.infeasible;
             case State::Status::Error:      return _stats.errors;

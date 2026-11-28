@@ -109,6 +109,7 @@ private:
     void handle( State &, eval::Branch && );
     void handle( State &, eval::Call && );
 
+    void external_call( State &, eval::Call & );
     void input( State &, eval::Call &, InputType );
     void generate_test( const State & );
 

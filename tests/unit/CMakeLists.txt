@@ -39,6 +39,7 @@ add_custom_target(symsala-unit-tests
         exec-query-failures-test
         exec-executor-test
         exec-call-test
+        exec-external-test
         exec-malloc-test
         exec-alloca-test
         exec-stack-test

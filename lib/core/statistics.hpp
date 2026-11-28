@@ -11,6 +11,7 @@ struct ExecStatistics
     u64 states = 0;
     u64 running = 0;
     u64 completed = 0;
+    u64 aborted = 0;
     u64 covered = 0;
     u64 infeasible = 0;
     u64 errors = 0;

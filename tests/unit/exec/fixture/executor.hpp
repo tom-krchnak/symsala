@@ -190,6 +190,7 @@ struct ExecutorFixture : MemoryInspection
             {
                 case exec::State::Status::Running:    ++expected.running;    break;
                 case exec::State::Status::Completed:  ++expected.completed;  break;
+                case exec::State::Status::Aborted:    ++expected.aborted;    break;
                 case exec::State::Status::Covered:    ++expected.covered;    break;
                 case exec::State::Status::Infeasible: ++expected.infeasible; break;
                 case exec::State::Status::Error:      ++expected.errors;     break;
@@ -209,6 +210,10 @@ struct ExecutorFixture : MemoryInspection
         SYMSALA_CHECK_EQUAL( {
             .actual = actual.completed,
             .expected = expected.completed,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = actual.aborted,
+            .expected = expected.aborted,
         } );
         SYMSALA_CHECK_EQUAL( {
             .actual = actual.covered,

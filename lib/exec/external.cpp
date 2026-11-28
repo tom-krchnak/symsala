@@ -41,6 +41,23 @@ static opt< InputType > nondeterministic_type( std::string_view name )
     return {};
 }
 
+static void check_pointer_arguments( const sala::Function &function,
+    const eval::Call &call, u32 bits, u32 count )
+{
+    bool valid = function.parameters().size() == count && call.args.size() == count;
+    if ( valid )
+    {
+        for ( u32 i = 0; i < count; ++i )
+        {
+            valid = valid && function.parameters()[ i ].num_bytes() == bits / 8
+                && call.args[ i ].is_bv() && call.args[ i ].width() == bits;
+        }
+    }
+
+    if ( !valid )
+        throw UNSUPPORTED( function.name(), " signature" );
+}
+
 void Executor::external_call( State &state, eval::Call &call )
 {
     const auto &name = _program.function( call.function ).name();
@@ -61,18 +78,7 @@ void Executor::external_call( State &state, eval::Call &call )
     {
         const auto &function = _program.function( call.function );
         const auto bits = _memory.layout().ptr_bits;
-        bool valid = function.parameters().size() == 3 && call.args.size() == 3;
-        if ( valid )
-        {
-            for ( u32 i = 0; i < 3; ++i )
-            {
-                valid = valid && function.parameters()[ i ].num_bytes() == bits / 8
-                    && call.args[ i ].is_bv() && call.args[ i ].width() == bits;
-            }
-        }
-
-        if ( !valid )
-            throw UNSUPPORTED( name, " signature" );
+        check_pointer_arguments( function, call, bits, 3 );
 
         if ( name == "realloc" )
         {
@@ -92,6 +98,36 @@ void Executor::external_call( State &state, eval::Call &call )
 
         return external_pointer_result( _memory.allocate_heap( state,
             request, overflow ), call.args[ 0 ] );
+    }
+
+    if ( name == "__VERIFIER_nondet_memory" )
+    {
+        check_pointer_arguments( _program.function( call.function ), call,
+            _memory.layout().ptr_bits, 2 );
+
+        auto step = _memory.symbolize( state, call.args[ 0 ], call.args[ 1 ] );
+        for ( auto &outcome : step )
+        {
+            if ( !outcome.result.has_value() )
+            {
+                fail( *outcome.state, std::move( outcome.result.error() ),
+                    std::move( outcome.guard ) );
+                continue;
+            }
+
+            outcome.state->inputs.push_back( InputEvent
+            {
+                .type = {},
+                .width = 0,
+                .value = {},
+                .location = outcome.state->frame().loc,
+                .unsupported = name,
+            } );
+
+            handle( *outcome.state, eval::Advance{} );
+        }
+
+        return;
     }
 
     if ( const auto type = nondeterministic_type( name ) )

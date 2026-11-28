@@ -43,6 +43,7 @@ add_custom_target(symsala-unit-tests
         exec-external-test
         exec-external-heap-test
         exec-nondet-test
+        exec-nondet-memory-test
         exec-malloc-test
         exec-alloca-test
         exec-stack-test

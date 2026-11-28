@@ -448,6 +448,56 @@ SYMSALA_TEST( rejected_modifiers )
     } );
 }
 
+SYMSALA_TEST( conversion_validation )
+{
+    const std::array opcodes = { Opcode::F2I, Opcode::I2F };
+    const std::array modifiers = { Modifier::NONE, Modifier::FLOATING,
+        Modifier::FLOATING_UNORDERED };
+
+    for_subtests( combinations( pointer_widths, opcodes, modifiers ),
+        [ & ]( u32 pointer_bits, Opcode opcode, Modifier modifier )
+    {
+        EvaluatorFixture f( { 4, 4 }, {}, pointer_bits );
+
+        f.set_local( 0, 0 );
+        f.set_local( 1, 17 );
+        f.add_unary( opcode, 1, 0, modifier );
+
+        f.evaluator->check_unsupported( *f.state );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.memory->load( *f.state, f.local( 1 ), 4 ).numeral_u64(),
+            .expected = 17u,
+        } );
+    } );
+}
+
+SYMSALA_TEST( conversion_constant_destination )
+{
+    const std::array opcodes = { Opcode::F2I, Opcode::I2F };
+
+    for_subtests( combinations( pointer_widths, opcodes ),
+        [ & ]( u32 pointer_bits, Opcode opcode )
+    {
+        EvaluatorFixture f( {}, { { 55, 0, 0, 0 } }, pointer_bits );
+        const auto function = f.add_function( { 4 } );
+        f.enter( function );
+
+        f.set_local( 0, opcode == Opcode::F2I ? 0x3fc00000u : 1u );
+        f.add( opcode, { { 0, Descriptor::CONSTANT }, { 0, Descriptor::LOCAL } },
+            Modifier::SIGNED );
+
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.evaluator->step( *f.state ) );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.memory->load( *f.state,
+                f.state->constants[ 0 ], 4 ).numeral_u64(),
+            .expected = 55u,
+        } );
+    } );
+}
+
 SYMSALA_TEST( checked_source_loads )
 {
     const std::array missing = { 0u, 1u };

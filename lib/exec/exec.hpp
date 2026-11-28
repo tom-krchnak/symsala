@@ -109,6 +109,7 @@ private:
     void handle( State &, eval::Jump && );
     void handle( State &, eval::Branch && );
     void handle( State &, eval::Call && );
+    void handle( State &, eval::FloatToInt && );
 
     void external_call( State &, eval::Call & );
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );

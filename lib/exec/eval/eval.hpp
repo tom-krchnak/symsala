@@ -38,6 +38,7 @@ private:
 
     u64 operand_size( const State &, const Instr &, u64 ) const;
     Expr operand_address( const State &, const Instr &, u64 ) const;
+    Expr destination_address( const State &, const Instr & ) const;
 
     std::vector< OperandPath > read_operands( State &, const Instr &,
         u64 first, u64 end, Outcomes & );
@@ -58,6 +59,8 @@ private:
     Expr::Sort floating_sort( u32 width );
     Expr floating_arithmetic( Opcode, const Expr &, const Expr & );
     Expr floating_compare( const Instr &, const Expr &, const Expr & );
+    Expr integer_to_floating( const State &, const Instr &, const Expr & );
+    FloatToInt floating_to_integer( const State &, const Instr &, const Expr & );
 
     Expr quotient( const Expr &, const Expr &, Expr::Op );
     Expr conversion( const State &, const Instr &, const Expr &, Opcode );

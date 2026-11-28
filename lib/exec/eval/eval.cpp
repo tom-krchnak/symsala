@@ -126,6 +126,19 @@ Inputs inputs( const Instr &instr )
             return { 1, 2 };
         }
 
+        case Opcode::F2I:
+        case Opcode::I2F:
+        {
+            if ( instr.modifier() != Modifier::SIGNED
+                    && instr.modifier() != Modifier::UNSIGNED )
+            {
+                throw UNSUPPORTED( "integer/FP conversion requires"
+                    " signed or unsigned modifier" );
+            }
+
+            return { 1, 2 };
+        }
+
         case Opcode::P2I:
         case Opcode::I2P:
         {
@@ -254,15 +267,21 @@ void Evaluator::read_operand( const OperandPath &path, const Instr &instr,
     } );
 }
 
-void Evaluator::write( State &state, const Instr &instr,
-    const Expr &value, Outcomes &out )
+Expr Evaluator::destination_address( const State &state,
+    const Instr &instr ) const
 {
     const auto desc = instr.descriptors().at( 0 );
     if ( desc == Descriptor::FUNCTION || ( desc == Descriptor::CONSTANT
             && !_program.is_initializer( state.frame().loc.func ) ) )
         throw ERROR( "instruction destination is not writable" );
 
-    const auto address = operand_address( state, instr, 0 );
+    return operand_address( state, instr, 0 );
+}
+
+void Evaluator::write( State &state, const Instr &instr,
+    const Expr &value, Outcomes &out )
+{
+    const auto address = destination_address( state, instr );
     const auto size = operand_size( state, instr, 0 );
 
     finish( _memory.store( state, address, size, value ), out );
@@ -619,6 +638,11 @@ void Evaluator::evaluate( State &state,
         case Opcode::LESS_EQUAL:    return compare( sign ? sle : ule );
         case Opcode::GREATER:       return compare( sign ? sgt : ugt );
         case Opcode::GREATER_EQUAL: return compare( sign ? sge : uge );
+
+        case Opcode::I2F:
+            return save( integer_to_floating( state, instr, v[ 0 ] ) );
+        case Opcode::F2I:
+            return complete( floating_to_integer( state, instr, v[ 0 ] ) );
 
         case Opcode::EXTEND:
         case Opcode::TRUNCATE:

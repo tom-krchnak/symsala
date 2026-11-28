@@ -2,14 +2,15 @@ target_sources(symsala-lib
     PRIVATE
         branch.cpp
         branch.hpp
+        compare.cpp
+        conversion.cpp
         exec.cpp
         exec.hpp
         external.cpp
-        compare.cpp
+        path_cond.hpp
         strings.cpp
         string_copy.cpp
         scan.hpp
-        path_cond.hpp
         state.hpp
 
         query/queries.cpp

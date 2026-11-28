@@ -49,6 +49,7 @@ add_custom_target(symsala-unit-tests
         exec-compare-test
         exec-strings-test
         exec-string-copy-test
+        exec-floating-conversion-test
         exec-malloc-test
         exec-alloca-test
         exec-stack-test

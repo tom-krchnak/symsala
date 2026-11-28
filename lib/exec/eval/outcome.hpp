@@ -36,8 +36,16 @@ namespace sala::sym::exec::eval
         std::vector< Expr > args;
     };
 
+    struct FloatToInt
+    {
+        Expr destination;
+        u64 bytes;
+        Expr value;
+        Expr valid;
+    };
+
     using Result = std::variant<
-        Advance, Return, Halt, Jump, Branch, Call,
+        Advance, Return, Halt, Jump, Branch, Call, FloatToInt,
         GuardedError
     >;
 

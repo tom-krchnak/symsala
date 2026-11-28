@@ -82,7 +82,11 @@ private:
     template< typename T >
     MemoryOutcomes< T > select( State &, mem::Memory::Step< T > );
 
-    mem::Memory::Step< Expr > allocation_policy( const State &, mem::Memory::Step< Expr > );
+    mem::Memory::Step< Expr > allocation_policy(
+        const State &, mem::Memory::Step< Expr > );
+
+    Expr store_address( const State &, const Expr &,
+        const Expr &, const mem::StoreSpec & );
 
     mem::LoadSpec load_spec( u64 bytes ) const;
     mem::StoreSpec store_spec( u64 bytes ) const;

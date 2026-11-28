@@ -2,6 +2,7 @@
 #include "exec/mem/transition.hpp"
 #include "exec/query/queries.hpp"
 #include "expr/context.hpp"
+#include "smt/error.hpp"
 
 #include <limits>
 
@@ -80,10 +81,57 @@ MemoryOutcomes< Unit > MemoryAccess::store( State &state,
     return store( state, address, value, store_spec( bytes ) );
 }
 
+Expr MemoryAccess::store_address( const State &state, const Expr &address,
+    const Expr &value, const mem::StoreSpec &spec )
+{
+    const bool skip_probe = state.status() != State::Status::Running
+        || state.path_cond.constraints().empty()
+        || !address.valid() || &address.ctx() != &ctx() || !address.is_bv()
+        || address.width() != layout().ptr_bits || address.is_numeral()
+        || !value.valid() || &value.ctx() != &ctx() || !value.is_bv()
+        || ( spec.access.value_bits && value.width() != spec.access.value_bits )
+        || !spec.enable.valid()
+        || &spec.enable.ctx() != &ctx() || !spec.enable.is_bool();
+
+    if ( skip_probe )
+        return address;
+
+    try
+    {
+        if ( spec.enable.simplify().is_false() )
+            return address;
+
+        const auto simplified = address.simplify();
+        if ( simplified.is_numeral() )
+            return simplified;
+
+        const auto path = state.path_cond.constraints();
+        const auto candidate = _queries.get_value( simplified, path );
+        if ( !candidate.has_value() )
+            return address;
+
+        const auto &sample = candidate.value();
+        if ( !sample.valid() || &sample.ctx() != &ctx() || !sample.is_bv()
+            || sample.width() != layout().ptr_bits || !sample.is_numeral() )
+            return address;
+
+        const auto unique = _queries.must_be_true( simplified == sample, path );
+        if ( unique.has_value() && unique.value() )
+            return sample;
+    }
+    catch ( const smt::Unsupported & )
+    {}
+    catch ( const smt::BackendFailure & )
+    {}
+
+    return address;
+}
+
 MemoryOutcomes< Unit > MemoryAccess::store( State &state,
     const Expr &address, const Expr &value, const mem::StoreSpec &spec )
 {
-    auto step = _memory->store( fork( state.mem ), address, value, spec );
+    const auto destination = store_address( state, address, value, spec );
+    auto step = _memory->store( fork( state.mem ), destination, value, spec );
     return select( state, std::move( step ) );
 }
 

@@ -5,7 +5,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( array_expressions_array_sorts_and_select_store )
+SYMSALA_TEST( array_sorts_and_ops )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -76,7 +76,7 @@ SYMSALA_TEST( array_expressions_array_sorts_and_select_store )
     } );
 }
 
-SYMSALA_TEST( exact_array_ranges_symbolic_ranges )
+SYMSALA_TEST( exact_symbolic_ranges )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -187,7 +187,7 @@ SYMSALA_TEST( exact_array_ranges_symbolic_ranges )
     } );
 }
 
-SYMSALA_TEST( exact_array_ranges_range_storage_snapshot )
+SYMSALA_TEST( range_snapshots )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -265,7 +265,7 @@ SYMSALA_TEST( exact_array_ranges_range_storage_snapshot )
     } );
 }
 
-SYMSALA_TEST( storage_accessors_byte_kinds_and_checked_payload_accessors )
+SYMSALA_TEST( byte_accessors )
 {
     ArrayStorageFixture f( 64 );
 
@@ -323,7 +323,7 @@ SYMSALA_TEST( storage_accessors_byte_kinds_and_checked_payload_accessors )
         mem::Byte( Expr{} ) );
 }
 
-SYMSALA_TEST( storage_accessors_storage_kinds_and_checked_accessors )
+SYMSALA_TEST( storage_accessors )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -375,7 +375,7 @@ SYMSALA_TEST( storage_accessors_storage_kinds_and_checked_accessors )
     } );
 }
 
-SYMSALA_TEST( array_storage_promotion_preserves_native_symbolic_and_absent_bytes )
+SYMSALA_TEST( promotion )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -448,7 +448,7 @@ SYMSALA_TEST( array_storage_promotion_preserves_native_symbolic_and_absent_bytes
     } );
 }
 
-SYMSALA_TEST( array_storage_symbolic_read_promotes_but_simplified_concrete_read_does_not )
+SYMSALA_TEST( read_promotion )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -479,7 +479,7 @@ SYMSALA_TEST( array_storage_symbolic_read_promotes_but_simplified_concrete_read_
     } );
 }
 
-SYMSALA_TEST( array_storage_symbolic_write_and_array_forks_have_independent_roots )
+SYMSALA_TEST( forked_array_roots )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -531,7 +531,7 @@ SYMSALA_TEST( array_storage_symbolic_write_and_array_forks_have_independent_root
     } );
 }
 
-SYMSALA_TEST( array_storage_symbolic_initializedness_promotes_at_a_concrete_address )
+SYMSALA_TEST( symbolic_initializedness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -561,7 +561,7 @@ SYMSALA_TEST( array_storage_symbolic_initializedness_promotes_at_a_concrete_addr
     } );
 }
 
-SYMSALA_TEST( array_storage_copy_preserves_snapshot_values_and_initializedness )
+SYMSALA_TEST( copy_snapshots )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -598,7 +598,7 @@ SYMSALA_TEST( array_storage_copy_preserves_snapshot_values_and_initializedness )
     } );
 }
 
-SYMSALA_TEST( array_storage_invalid_inputs_do_not_promote_or_mutate_pages )
+SYMSALA_TEST( invalid_input_atomicity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -633,7 +633,7 @@ SYMSALA_TEST( array_storage_invalid_inputs_do_not_promote_or_mutate_pages )
     } );
 }
 
-SYMSALA_TEST( array_backed_memory_operations_concrete_operations_use_array_storage )
+SYMSALA_TEST( concrete_array_operations )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -729,7 +729,7 @@ SYMSALA_TEST( array_backed_memory_operations_concrete_operations_use_array_stora
     } );
 }
 
-SYMSALA_TEST( array_backed_memory_operations_array_allocations_and_low_bit_accesses )
+SYMSALA_TEST( array_allocation_and_low_bits )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -772,7 +772,7 @@ SYMSALA_TEST( array_backed_memory_operations_array_allocations_and_low_bit_acces
     } );
 }
 
-SYMSALA_TEST( array_backed_memory_operations_array_conditional_stores_preserve_forked_states )
+SYMSALA_TEST( conditional_array_stores )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -809,7 +809,7 @@ SYMSALA_TEST( array_backed_memory_operations_array_conditional_stores_preserve_f
     } );
 }
 
-SYMSALA_TEST( array_backed_memory_operations_loads_guard_symbolic_initializedness )
+SYMSALA_TEST( guarded_initializedness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -867,7 +867,7 @@ SYMSALA_TEST( array_backed_memory_operations_loads_guard_symbolic_initializednes
     } );
 }
 
-SYMSALA_TEST( array_backed_memory_operations_array_storage_does_not_bypass_allocator_checks )
+SYMSALA_TEST( allocator_validation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

@@ -93,7 +93,7 @@ void check_constrained( EvaluatorFixture &f, const Expr &result,
     } );
 }
 
-SYMSALA_TEST( arithmetic )
+SYMSALA_TEST( integer_ops )
 {
     for ( const auto bits : { 8u, 16u, 32u, 64u } )
     {
@@ -166,7 +166,7 @@ SYMSALA_TEST( arithmetic )
     }
 }
 
-SYMSALA_TEST( arithmetic_neg_not_yet_supported_neg_unsupported )
+SYMSALA_TEST( neg_unsupported )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -190,7 +190,7 @@ SYMSALA_TEST( arithmetic_neg_not_yet_supported_neg_unsupported )
     } );
 }
 
-SYMSALA_TEST( arithmetic_neg_not_yet_supported_neg_symbolic_unsupported )
+SYMSALA_TEST( symbolic_neg_unsupported )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -203,7 +203,7 @@ SYMSALA_TEST( arithmetic_neg_not_yet_supported_neg_symbolic_unsupported )
     } );
 }
 
-SYMSALA_TEST( arithmetic_wide_concrete_fallback )
+SYMSALA_TEST( wide_concrete_fallback )
 {
     EvaluatorFixture f{ { 16, 16, 16 } };
 
@@ -227,7 +227,7 @@ SYMSALA_TEST( arithmetic_wide_concrete_fallback )
     } );
 }
 
-SYMSALA_TEST( arithmetic_symbolic_add_u32_8_symbolic_carry_dependency )
+SYMSALA_TEST( symbolic_carry )
 {
     EvaluatorFixture f{ { 1, 1, 1 } };
 
@@ -251,7 +251,7 @@ SYMSALA_TEST( arithmetic_symbolic_add_u32_8_symbolic_carry_dependency )
     check_constrained( f, value, constraint, f.value( 0, 8 ) );
 }
 
-SYMSALA_TEST( arithmetic_symbolic_div )
+SYMSALA_TEST( symbolic_division )
 {
     for ( const auto modifier : { s_mod, u_mod } )
     {
@@ -285,7 +285,7 @@ SYMSALA_TEST( arithmetic_symbolic_div )
     }
 }
 
-SYMSALA_TEST( arithmetic_symbolic_rem_signed_16_symbolic_negative_dividend )
+SYMSALA_TEST( negative_symbolic_remainder )
 {
     EvaluatorFixture f{ { 2, 2, 2 } };
 
@@ -307,7 +307,7 @@ SYMSALA_TEST( arithmetic_symbolic_rem_signed_16_symbolic_negative_dividend )
     check_constrained( f, value, constraint, f.value( 0xffff, 16 ) );
 }
 
-SYMSALA_TEST( arithmetic_symbolic_shr )
+SYMSALA_TEST( symbolic_right_shift )
 {
     for ( const auto modifier : { s_mod, u_mod } )
     {
@@ -341,7 +341,7 @@ SYMSALA_TEST( arithmetic_symbolic_shr )
     }
 }
 
-SYMSALA_TEST( comparison )
+SYMSALA_TEST( integer_comparisons )
 {
     for ( const auto bits : { 8u, 16u, 32u, 64u } )
     {
@@ -380,7 +380,7 @@ SYMSALA_TEST( comparison )
     }
 }
 
-SYMSALA_TEST( comparison_less_signed_8_symbolic_high_bit )
+SYMSALA_TEST( signed_high_bit_comparison )
 {
     EvaluatorFixture f{ { 1, 1, 1 } };
 

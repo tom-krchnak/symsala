@@ -5,7 +5,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( symbolic_pointer_scalars_load_selects_all_valid_aliases_and_preserves_invalid_ones )
+SYMSALA_TEST( load_aliases )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -46,7 +46,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_load_selects_all_valid_aliases_and_preser
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_symbolic_store_updates_exact_bytes_and_preserves_parent )
+SYMSALA_TEST( store_aliases )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -97,20 +97,22 @@ SYMSALA_TEST( symbolic_pointer_scalars_symbolic_store_updates_exact_bytes_and_pr
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_initializedness_only_changes_at_the_selected_alias )
+SYMSALA_TEST( alias_initializedness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
         SymbolicPointerFixture f( bits );
 
-        const auto base = f.allocate( 2, mem::StorageDuration::Heap, mem::InitialContents::Uninitialized );
+        const auto base = f.allocate( 2, mem::StorageDuration::Heap,
+            mem::InitialContents::Uninitialized );
         const auto choose = f.ctx.fresh( "choose_alias", f.ctx.bool_sort() );
         const auto pointer = ite( choose, base, f.offset( base, 1 ) );
         f.install( f.memory.store( f.memory.fork( f.state ), pointer,
             f.ctx.bv_val( 127, 8 ), f.store_spec( 1 ) ) );
         const auto first = f.memory.load( f.memory.fork( f.state ), base, f.load_spec( 1 ) );
 
-        const auto second = f.memory.load( f.memory.fork( f.state ), f.offset( base, 1 ), f.load_spec( 1 ) );
+        const auto second = f.memory.load( f.memory.fork( f.state ),
+            f.offset( base, 1 ), f.load_spec( 1 ) );
 
         f.check_partition( first );
         f.check_partition( second );
@@ -133,7 +135,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_initializedness_only_changes_at_the_selec
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_permissions_and_retired_heap_and_stack_aliases )
+SYMSALA_TEST( permissions_and_lifetimes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -154,7 +156,8 @@ SYMSALA_TEST( symbolic_pointer_scalars_permissions_and_retired_heap_and_stack_al
 
         f.check_partition( load );
         f.check_partition( store );
-        const auto retired = f.inside( pointer, dead_heap, 4 ) || f.inside( pointer, dead_stack, 4 );
+        const auto retired = f.inside( pointer, dead_heap, 4 )
+            || f.inside( pointer, dead_stack, 4 );
 
         f.check_equivalent( {
             .actual = f.fault_guard( load, mem::FaultKind::UseAfterLifetime ),
@@ -183,7 +186,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_permissions_and_retired_heap_and_stack_al
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_symbolic_free_liveness_stays_correlated_with_pointer_aliases )
+SYMSALA_TEST( free_alias_liveness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -209,7 +212,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_symbolic_free_liveness_stays_correlated_w
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_symbolic_alignment_has_disjoint_priority_over_other_faults )
+SYMSALA_TEST( alignment_priority )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -249,7 +252,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_symbolic_alignment_has_disjoint_priority_
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_accesses_cannot_wrap_around_the_address_space )
+SYMSALA_TEST( address_wraparound )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -280,7 +283,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_accesses_cannot_wrap_around_the_address_s
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_disabled_symbolic_accesses_do_not_promote_or_mutate_storage )
+SYMSALA_TEST( disabled_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -319,7 +322,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_disabled_symbolic_accesses_do_not_promote
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_conditional_load_and_store_keep_disabled_and_fault_paths )
+SYMSALA_TEST( conditional_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -381,7 +384,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_conditional_load_and_store_keep_disabled_
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_low_bit_symbolic_accesses_keep_byte_initialization )
+SYMSALA_TEST( low_bit_initializedness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -423,7 +426,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_low_bit_symbolic_accesses_keep_byte_initi
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_symbolic_allocation_sizes_keep_exact_bounds_and_zero_size_faults )
+SYMSALA_TEST( allocation_size_bounds )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -450,7 +453,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_symbolic_allocation_sizes_keep_exact_boun
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_symbolic_allocation_bases_can_be_initialized_loaded_and_retired )
+SYMSALA_TEST( allocation_base_lifetime )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -484,7 +487,7 @@ SYMSALA_TEST( symbolic_pointer_scalars_symbolic_allocation_bases_can_be_initiali
     } );
 }
 
-SYMSALA_TEST( symbolic_pointer_scalars_symbolic_scalar_storage_does_not_disable_concrete_bulk_or_realloc )
+SYMSALA_TEST( concrete_operations_after_promotion )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

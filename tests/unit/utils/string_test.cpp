@@ -6,7 +6,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( string_helpers_contains_substrings_in_strings_and_views )
+SYMSALA_TEST( strings_and_views )
 {
     const std::string message = "prefix: details: suffix";
     const std::string needle = "details";
@@ -22,7 +22,7 @@ SYMSALA_TEST( string_helpers_contains_substrings_in_strings_and_views )
     SYMSALA_CHECK( util::contains( std::string( "temporary" ), "temp" ) );
 }
 
-SYMSALA_TEST( string_helpers_contains_empty_and_embedded_null_substrings )
+SYMSALA_TEST( empty_and_null_substrings )
 {
     using namespace std::string_view_literals;
     SYMSALA_CHECK( util::contains( "", "" ) );
@@ -33,7 +33,7 @@ SYMSALA_TEST( string_helpers_contains_empty_and_embedded_null_substrings )
     SYMSALA_CHECK( !util::contains( "a\0bc"sv, "ac"sv ) );
 }
 
-SYMSALA_TEST( string_helpers_contains_character_overload_is_preserved )
+SYMSALA_TEST( character_overload )
 {
     using namespace std::string_view_literals;
     SYMSALA_CHECK( util::contains( "abc", 'b' ) );

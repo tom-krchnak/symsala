@@ -7,7 +7,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( guarded_memory_steps_conditional_store_completes_each_state_once )
+SYMSALA_TEST( conditional_store )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -68,7 +68,7 @@ SYMSALA_TEST( guarded_memory_steps_conditional_store_completes_each_state_once )
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_conditional_initialized_load_returns_one_ite_value )
+SYMSALA_TEST( conditional_load )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -97,7 +97,7 @@ SYMSALA_TEST( guarded_memory_steps_conditional_initialized_load_returns_one_ite_
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_load_faults_preserve_a_disabled_fallback )
+SYMSALA_TEST( load_fault_fallback )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -171,7 +171,7 @@ SYMSALA_TEST( guarded_memory_steps_load_faults_preserve_a_disabled_fallback )
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_symbolic_null_address_keeps_the_disabled_load_path )
+SYMSALA_TEST( symbolic_null_fallback )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -210,7 +210,7 @@ SYMSALA_TEST( guarded_memory_steps_symbolic_null_address_keeps_the_disabled_load
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_symbolic_load_keeps_valid_null_and_retired_alternatives )
+SYMSALA_TEST( symbolic_load_outcomes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -277,7 +277,7 @@ SYMSALA_TEST( guarded_memory_steps_symbolic_load_keeps_valid_null_and_retired_al
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_conditional_symbolic_store_preserves_both_successes_and_fault_snapshot )
+SYMSALA_TEST( symbolic_store_snapshots )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -335,7 +335,7 @@ SYMSALA_TEST( guarded_memory_steps_conditional_symbolic_store_preserves_both_suc
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_store_bounds_failure_does_not_mutate_either_path )
+SYMSALA_TEST( store_bounds_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -371,7 +371,7 @@ SYMSALA_TEST( guarded_memory_steps_store_bounds_failure_does_not_mutate_either_p
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_path_constraints_discard_the_impossible_store_outcome )
+SYMSALA_TEST( store_path_pruning )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -405,7 +405,7 @@ SYMSALA_TEST( guarded_memory_steps_path_constraints_discard_the_impossible_store
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_path_constraints_prune_an_infeasible_fault )
+SYMSALA_TEST( fault_path_pruning )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -433,7 +433,7 @@ SYMSALA_TEST( guarded_memory_steps_path_constraints_prune_an_infeasible_fault )
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_disabled_accesses_skip_null_and_complete_once )
+SYMSALA_TEST( disabled_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -467,7 +467,7 @@ SYMSALA_TEST( guarded_memory_steps_disabled_accesses_skip_null_and_complete_once
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_more_than_two_successes_get_independent_completions )
+SYMSALA_TEST( multiple_successes )
 {
     MemoryStepFixture f;
 
@@ -503,7 +503,7 @@ SYMSALA_TEST( guarded_memory_steps_more_than_two_successes_get_independent_compl
     }
 }
 
-SYMSALA_TEST( guarded_memory_steps_every_outcome_is_installed_before_the_first_arm_is_used )
+SYMSALA_TEST( outcome_installation )
 {
     MemoryStepFixture f;
 
@@ -551,7 +551,7 @@ SYMSALA_TEST( guarded_memory_steps_every_outcome_is_installed_before_the_first_a
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_uncovered_outcomes )
+SYMSALA_TEST( uncovered_outcomes )
 {
     for ( const auto partial : { false, true } )
     {
@@ -594,7 +594,7 @@ SYMSALA_TEST( guarded_memory_steps_uncovered_outcomes )
     }
 }
 
-SYMSALA_TEST( guarded_memory_steps_an_infeasible_path_has_no_outcomes )
+SYMSALA_TEST( infeasible_path )
 {
     MemoryStepFixture f;
 
@@ -609,7 +609,7 @@ SYMSALA_TEST( guarded_memory_steps_an_infeasible_path_has_no_outcomes )
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_invalid_guards_and_foreign_query_services_are_caller_errors )
+SYMSALA_TEST( invalid_guards_and_services )
 {
     MemoryStepFixture f;
 
@@ -637,7 +637,7 @@ SYMSALA_TEST( guarded_memory_steps_invalid_guards_and_foreign_query_services_are
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_terminal_states_cannot_consume_another_step )
+SYMSALA_TEST( terminal_states )
 {
     MemoryStepFixture f;
 
@@ -651,7 +651,7 @@ SYMSALA_TEST( guarded_memory_steps_terminal_states_cannot_consume_another_step )
     SYMSALA_CHECK( f.successes.empty() && f.failures.empty() );
 }
 
-SYMSALA_TEST( guarded_memory_steps_an_unproved_success_becomes_incomplete_instead_of_returning_a_value )
+SYMSALA_TEST( unproved_success )
 {
     QueryFailureFixture f;
 
@@ -678,7 +678,7 @@ SYMSALA_TEST( guarded_memory_steps_an_unproved_success_becomes_incomplete_instea
     } );
 }
 
-SYMSALA_TEST( guarded_memory_steps_query_failure_preserves_the_sibling_without_reporting_an_unproved_fault )
+SYMSALA_TEST( query_failure_isolation )
 {
     QueryFailureFixture f;
 

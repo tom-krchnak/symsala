@@ -17,7 +17,7 @@ static_assert( std::is_const_v< decltype( Expr::Context::TRUE ) > );
 static_assert( std::is_const_v< decltype( Expr::Context::FALSE ) > );
 
 // Raw make() calls here deliberately provide reference constructions for the helpers.
-SYMSALA_TEST( expression_helpers_context_boolean_constants_preserve_value_and_owner )
+SYMSALA_TEST( boolean_constants )
 {
     ExprHelpersFixture f;
 
@@ -56,7 +56,7 @@ SYMSALA_TEST( expression_helpers_context_boolean_constants_preserve_value_and_ow
         f.ctx.TRUE && other.terms().TRUE );
 }
 
-SYMSALA_TEST( expression_helpers_context_bitvector_constants_preserve_width_and_owner )
+SYMSALA_TEST( bitvector_constants )
 {
     ExprHelpersFixture f;
 
@@ -106,7 +106,7 @@ SYMSALA_TEST( expression_helpers_context_bitvector_constants_preserve_width_and_
     }
 }
 
-SYMSALA_TEST( expression_helpers_bitvector_constants_reject_empty_widths_and_do_not_share_contexts )
+SYMSALA_TEST( bitvector_width_and_owner )
 {
     ExprHelpersFixture f;
 
@@ -123,7 +123,7 @@ SYMSALA_TEST( expression_helpers_bitvector_constants_reject_empty_widths_and_do_
         f.ctx.bv_zero( 8 ) + other.terms().bv_zero( 8 ) );
 }
 
-SYMSALA_TEST( expression_helpers_bitvector_arithmetic_operators )
+SYMSALA_TEST( arithmetic_operators )
 {
     ExprHelpersFixture f;
 
@@ -153,7 +153,7 @@ SYMSALA_TEST( expression_helpers_bitvector_arithmetic_operators )
     } );
 }
 
-SYMSALA_TEST( expression_helpers_explicit_signed_and_unsigned_division_and_remainder )
+SYMSALA_TEST( division_and_remainder )
 {
     ExprHelpersFixture f;
 
@@ -175,7 +175,7 @@ SYMSALA_TEST( expression_helpers_explicit_signed_and_unsigned_division_and_remai
     } );
 }
 
-SYMSALA_TEST( expression_helpers_signed_comparison_operator_defaults )
+SYMSALA_TEST( signed_comparison_defaults )
 {
     ExprHelpersFixture f;
 
@@ -217,7 +217,7 @@ SYMSALA_TEST( expression_helpers_signed_comparison_operator_defaults )
     } );
 }
 
-SYMSALA_TEST( expression_helpers_named_bitvector_helpers_preserve_operations )
+SYMSALA_TEST( named_bitvector_ops )
 {
     using Binary = Expr ( * )( const Expr &, const Expr & );
 
@@ -251,7 +251,7 @@ SYMSALA_TEST( expression_helpers_named_bitvector_helpers_preserve_operations )
     }
 }
 
-SYMSALA_TEST( expression_helpers_bitvector_boolean_operations_and_shifts )
+SYMSALA_TEST( bitwise_ops_and_shifts )
 {
     ExprHelpersFixture f;
 
@@ -285,7 +285,7 @@ SYMSALA_TEST( expression_helpers_bitvector_boolean_operations_and_shifts )
     } );
 }
 
-SYMSALA_TEST( expression_helpers_boolean_operators_and_implication )
+SYMSALA_TEST( boolean_operators )
 {
     ExprHelpersFixture f;
 
@@ -335,7 +335,7 @@ SYMSALA_TEST( expression_helpers_boolean_operators_and_implication )
     } );
 }
 
-SYMSALA_TEST( expression_helpers_equality_is_distinct_from_structural_identity )
+SYMSALA_TEST( equality_and_identity )
 {
     ExprHelpersFixture f;
 
@@ -362,7 +362,7 @@ SYMSALA_TEST( expression_helpers_equality_is_distinct_from_structural_identity )
     SYMSALA_CHECK( !a.identical( other.terms().bv_val( 0, 8 ) ) );
 }
 
-SYMSALA_TEST( expression_helpers_ite_arrays_and_different_width_concatenation )
+SYMSALA_TEST( ite_arrays_and_concat )
 {
     ExprHelpersFixture f;
 
@@ -396,7 +396,7 @@ SYMSALA_TEST( expression_helpers_ite_arrays_and_different_width_concatenation )
     } );
 }
 
-SYMSALA_TEST( expression_helpers_extensions_and_extraction )
+SYMSALA_TEST( extensions_and_extraction )
 {
     ExprHelpersFixture f;
 
@@ -426,7 +426,7 @@ SYMSALA_TEST( expression_helpers_extensions_and_extraction )
     } );
 }
 
-SYMSALA_TEST( expression_helpers_rejects_invalid_contexts_and_sort_mismatches )
+SYMSALA_TEST( invalid_contexts_and_sorts )
 {
     ExprHelpersFixture f;
 
@@ -453,7 +453,7 @@ SYMSALA_TEST( expression_helpers_rejects_invalid_contexts_and_sort_mismatches )
     SYMSALA_CHECK_THROWS_AS( exc::Error, a.extract( 2, 3 ) );
 }
 
-SYMSALA_TEST( expression_helpers_floating_helpers_validate_arguments_and_preserve_backend_unsupported )
+SYMSALA_TEST( floating_validation )
 {
     ExprHelpersFixture f;
 

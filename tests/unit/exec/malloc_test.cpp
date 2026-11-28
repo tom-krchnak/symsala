@@ -7,7 +7,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( malloc_instruction_allocate_store_load_and_free )
+SYMSALA_TEST( allocation_roundtrip )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -56,7 +56,7 @@ SYMSALA_TEST( malloc_instruction_allocate_store_load_and_free )
     } );
 }
 
-SYMSALA_TEST( malloc_instruction_new_heap_bytes_are_uninitialized )
+SYMSALA_TEST( uninitialized_bytes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -90,7 +90,7 @@ SYMSALA_TEST( malloc_instruction_new_heap_bytes_are_uninitialized )
     } );
 }
 
-SYMSALA_TEST( malloc_instruction_free_retires_the_returned_heap_object )
+SYMSALA_TEST( free_lifetime )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -123,7 +123,7 @@ SYMSALA_TEST( malloc_instruction_free_retires_the_returned_heap_object )
     } );
 }
 
-SYMSALA_TEST( malloc_instruction_zero_size_uses_existing_unique_freeable_object_semantics )
+SYMSALA_TEST( zero_size_objects )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -151,7 +151,7 @@ SYMSALA_TEST( malloc_instruction_zero_size_uses_existing_unique_freeable_object_
     } );
 }
 
-SYMSALA_TEST( malloc_instruction_heap_allocation_survives_return_from_its_creator )
+SYMSALA_TEST( heap_survives_return )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -184,7 +184,7 @@ SYMSALA_TEST( malloc_instruction_heap_allocation_survives_return_from_its_creato
     } );
 }
 
-SYMSALA_TEST( malloc_instruction_capacity_failure_does_not_write_null_or_advance )
+SYMSALA_TEST( capacity_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -224,7 +224,7 @@ SYMSALA_TEST( malloc_instruction_capacity_failure_does_not_write_null_or_advance
     } );
 }
 
-SYMSALA_TEST( malloc_instruction_symbolic_capacity_keeps_success_and_resource_failure )
+SYMSALA_TEST( symbolic_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -310,7 +310,7 @@ SYMSALA_TEST( malloc_instruction_symbolic_capacity_keeps_success_and_resource_fa
     } );
 }
 
-SYMSALA_TEST( malloc_instruction_uninitialized_size_faults_before_allocation )
+SYMSALA_TEST( uninitialized_size )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -337,7 +337,7 @@ SYMSALA_TEST( malloc_instruction_uninitialized_size_faults_before_allocation )
     } );
 }
 
-SYMSALA_TEST( malloc_instruction_malformed_operand_widths_are_not_narrowed )
+SYMSALA_TEST( operand_widths )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

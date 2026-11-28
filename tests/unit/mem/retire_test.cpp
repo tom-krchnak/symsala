@@ -9,7 +9,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( stack_scopes_retire_empty_or_unknown_scope )
+SYMSALA_TEST( empty_or_unknown_scope )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -32,7 +32,7 @@ SYMSALA_TEST( stack_scopes_retire_empty_or_unknown_scope )
     } );
 }
 
-SYMSALA_TEST( stack_scopes_retire_all_objects_in_one_scope )
+SYMSALA_TEST( whole_scope_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -67,7 +67,7 @@ SYMSALA_TEST( stack_scopes_retire_all_objects_in_one_scope )
     } );
 }
 
-SYMSALA_TEST( stack_scopes_interleaved_scopes_are_independent )
+SYMSALA_TEST( interleaved_scopes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -124,7 +124,7 @@ SYMSALA_TEST( stack_scopes_interleaved_scopes_are_independent )
     } );
 }
 
-SYMSALA_TEST( stack_scopes_heap_and_global_metadata_do_not_make_them_stack_objects )
+SYMSALA_TEST( non_stack_objects )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -162,7 +162,7 @@ SYMSALA_TEST( stack_scopes_heap_and_global_metadata_do_not_make_them_stack_objec
     } );
 }
 
-SYMSALA_TEST( stack_scopes_zero_size_stack_allocations_are_retired )
+SYMSALA_TEST( zero_size_objects )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -194,7 +194,7 @@ SYMSALA_TEST( stack_scopes_zero_size_stack_allocations_are_retired )
     } );
 }
 
-SYMSALA_TEST( stack_scopes_later_allocations_do_not_resurrect_old_scopes )
+SYMSALA_TEST( allocation_after_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -229,7 +229,7 @@ SYMSALA_TEST( stack_scopes_later_allocations_do_not_resurrect_old_scopes )
     } );
 }
 
-SYMSALA_TEST( stack_scopes_retirement_precedes_uninitialized_and_permission_faults )
+SYMSALA_TEST( fault_priority )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -261,7 +261,7 @@ SYMSALA_TEST( stack_scopes_retirement_precedes_uninitialized_and_permission_faul
     } );
 }
 
-SYMSALA_TEST( stack_scopes_maximum_extent_retirement_does_not_walk_bytes )
+SYMSALA_TEST( maximum_extent )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -292,7 +292,7 @@ SYMSALA_TEST( stack_scopes_maximum_extent_retirement_does_not_walk_bytes )
     } );
 }
 
-SYMSALA_TEST( stack_scopes_scope_retirement_is_path_local )
+SYMSALA_TEST( path_isolation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -337,7 +337,7 @@ SYMSALA_TEST( stack_scopes_scope_retirement_is_path_local )
     } );
 }
 
-SYMSALA_TEST( stack_scopes_frame_locals_and_parameter_slots_are_stack_allocations )
+SYMSALA_TEST( frame_slot_lifetimes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -371,7 +371,7 @@ SYMSALA_TEST( stack_scopes_frame_locals_and_parameter_slots_are_stack_allocation
     } );
 }
 
-SYMSALA_TEST( stack_scopes_return_retires_callee_storage_but_not_caller_storage )
+SYMSALA_TEST( callee_return )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -445,7 +445,7 @@ SYMSALA_TEST( stack_scopes_return_retires_callee_storage_but_not_caller_storage 
     } );
 }
 
-SYMSALA_TEST( stack_scopes_retire_frame_includes_dynamic_scopes_only_for_that_frame )
+SYMSALA_TEST( dynamic_frame_scopes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -498,7 +498,7 @@ SYMSALA_TEST( stack_scopes_retire_frame_includes_dynamic_scopes_only_for_that_fr
     } );
 }
 
-SYMSALA_TEST( stack_scopes_return_in_child_does_not_retire_parent_frame )
+SYMSALA_TEST( forked_return )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -542,7 +542,7 @@ SYMSALA_TEST( stack_scopes_return_in_child_does_not_retire_parent_frame )
     } );
 }
 
-SYMSALA_TEST( stack_scopes_unassigned_frame_scope_is_rejected_without_retiring_memory )
+SYMSALA_TEST( unassigned_frame_scope )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -568,7 +568,7 @@ SYMSALA_TEST( stack_scopes_unassigned_frame_scope_is_rejected_without_retiring_m
     } );
 }
 
-SYMSALA_TEST( stack_scopes_retire_last_frame_and_reject_missing_frames )
+SYMSALA_TEST( last_and_missing_frames )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

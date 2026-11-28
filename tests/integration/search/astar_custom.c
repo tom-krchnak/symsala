@@ -1,4 +1,5 @@
-// RUN: %symsala_case --search astar --source "%s" --work-dir "%t" --expect covered --target fail_here
+// RUN: %symsala_case --search astar --source "%s" --work-dir "%t" \
+// RUN:   --expect covered --target fail_here
 
 extern unsigned int __VERIFIER_nondet_uint(void);
 volatile unsigned int error_marker;

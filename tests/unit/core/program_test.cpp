@@ -10,7 +10,7 @@ namespace sala::sym::test
 static_assert( std::is_constructible_v< Program, sala::Program && > );
 SYMSALA_CHECK_TYPE( const sala::Function &, std::declval< Program >().entry() );
 
-SYMSALA_TEST( program_assertions_have_a_distinct_core_error_type )
+SYMSALA_TEST( assertion_error_type )
 {
     ASSERT( true );
     int evaluations = 0;
@@ -37,7 +37,7 @@ SYMSALA_TEST( program_assertions_have_a_distinct_core_error_type )
     }
 }
 
-SYMSALA_TEST( program_unreachable_reports_an_assertion_at_the_call_site )
+SYMSALA_TEST( unreachable_location )
 {
     SYMSALA_CHECK_THROWS_AS( exc::Assert,
         [] { UNREACHABLE(); }() );
@@ -54,7 +54,7 @@ SYMSALA_TEST( program_unreachable_reports_an_assertion_at_the_call_site )
     }
 }
 
-SYMSALA_TEST( program_owns_its_source_and_copies_are_independent )
+SYMSALA_TEST( source_ownership )
 {
     const auto build = []
     {
@@ -88,7 +88,7 @@ SYMSALA_TEST( program_owns_its_source_and_copies_are_independent )
     } );
 }
 
-SYMSALA_TEST( program_initializer_is_always_the_reserved_first_function )
+SYMSALA_TEST( reserved_initializer )
 {
     ProgramFixture f;
 
@@ -122,7 +122,7 @@ SYMSALA_TEST( program_initializer_is_always_the_reserved_first_function )
     } );
 }
 
-SYMSALA_TEST( program_nested_lookup_returns_native_read_only_objects )
+SYMSALA_TEST( readonly_lookup )
 {
     ProgramFixture f;
 
@@ -145,7 +145,7 @@ SYMSALA_TEST( program_nested_lookup_returns_native_read_only_objects )
     } );
 }
 
-SYMSALA_TEST( program_invalid_navigation_is_checked )
+SYMSALA_TEST( invalid_navigation )
 {
     ProgramFixture f;
 
@@ -169,7 +169,7 @@ SYMSALA_TEST( program_invalid_navigation_is_checked )
         program.entry() );
 }
 
-SYMSALA_TEST( program_constants_and_statics_are_owned_collections )
+SYMSALA_TEST( owned_collections )
 {
     ProgramFixture f;
 
@@ -187,7 +187,7 @@ SYMSALA_TEST( program_constants_and_statics_are_owned_collections )
     } );
 }
 
-SYMSALA_TEST( program_operand_size_handles_each_storage_descriptor )
+SYMSALA_TEST( operand_sizes )
 {
     static constexpr std::array descriptors =
     {
@@ -231,7 +231,7 @@ SYMSALA_TEST( program_operand_size_handles_each_storage_descriptor )
         program.operand_size( main, instr, 4 ) );
 }
 
-SYMSALA_TEST( program_operand_size_rejects_missing_operands_and_storage )
+SYMSALA_TEST( invalid_operands )
 {
     static constexpr std::array descriptors =
     {

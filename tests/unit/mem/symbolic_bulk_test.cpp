@@ -5,7 +5,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( symbolic_bulk_fill_validates_whole_ranges_and_preserves_other_bytes )
+SYMSALA_TEST( fill_whole_ranges )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -55,7 +55,7 @@ SYMSALA_TEST( symbolic_bulk_fill_validates_whole_ranges_and_preserves_other_byte
     } );
 }
 
-SYMSALA_TEST( symbolic_bulk_copy_symbolic_ranges_preserve_snapshot_and_initializedness )
+SYMSALA_TEST( copy_snapshots )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -121,7 +121,7 @@ SYMSALA_TEST( symbolic_bulk_copy_symbolic_ranges_preserve_snapshot_and_initializ
     } );
 }
 
-SYMSALA_TEST( symbolic_bulk_symbolize_uses_independent_bytes_and_fresh_invocations )
+SYMSALA_TEST( fresh_symbolic_bytes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -190,7 +190,7 @@ SYMSALA_TEST( symbolic_bulk_symbolize_uses_independent_bytes_and_fresh_invocatio
     } );
 }
 
-SYMSALA_TEST( symbolic_bulk_symbolic_allocation_metadata_and_bulk_faults )
+SYMSALA_TEST( allocation_metadata_faults )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -239,7 +239,7 @@ SYMSALA_TEST( symbolic_bulk_symbolic_allocation_metadata_and_bulk_faults )
     } );
 }
 
-SYMSALA_TEST( symbolic_bulk_copy_symbolic_bases_and_conditional_liveness )
+SYMSALA_TEST( copy_bases_and_liveness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -295,7 +295,7 @@ SYMSALA_TEST( symbolic_bulk_copy_symbolic_bases_and_conditional_liveness )
     } );
 }
 
-SYMSALA_TEST( symbolic_bulk_copy_permission_faults_follow_destination_then_source )
+SYMSALA_TEST( copy_permission_priority )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -333,7 +333,7 @@ SYMSALA_TEST( symbolic_bulk_copy_permission_faults_follow_destination_then_sourc
     } );
 }
 
-SYMSALA_TEST( symbolic_bulk_permissions_wraparound_and_zero_length )
+SYMSALA_TEST( permissions_and_boundaries )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

@@ -10,7 +10,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( deallocate_null_pointer_constructors_use_the_target_layout )
+SYMSALA_TEST( null_pointer_layout )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -61,7 +61,7 @@ SYMSALA_TEST( deallocate_null_pointer_constructors_use_the_target_layout )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_null_is_a_noop )
+SYMSALA_TEST( null_free )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -81,7 +81,7 @@ SYMSALA_TEST( deallocate_free_null_is_a_noop )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_retires_all_aliases )
+SYMSALA_TEST( alias_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -128,7 +128,7 @@ SYMSALA_TEST( deallocate_free_retires_all_aliases )
     } );
 }
 
-SYMSALA_TEST( deallocate_invalid_free_does_not_change_live_allocations )
+SYMSALA_TEST( invalid_free_atomicity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -164,7 +164,7 @@ SYMSALA_TEST( deallocate_invalid_free_does_not_change_live_allocations )
     } );
 }
 
-SYMSALA_TEST( deallocate_non_heap_allocations_cannot_be_freed )
+SYMSALA_TEST( non_heap_objects )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -191,7 +191,7 @@ SYMSALA_TEST( deallocate_non_heap_allocations_cannot_be_freed )
     } );
 }
 
-SYMSALA_TEST( deallocate_zero_size_heap_can_be_freed_once )
+SYMSALA_TEST( zero_size_heap )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -216,7 +216,7 @@ SYMSALA_TEST( deallocate_zero_size_heap_can_be_freed_once )
     } );
 }
 
-SYMSALA_TEST( deallocate_symbolic_and_malformed_free_addresses )
+SYMSALA_TEST( symbolic_and_malformed_addresses )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -274,7 +274,7 @@ SYMSALA_TEST( deallocate_symbolic_and_malformed_free_addresses )
     } );
 }
 
-SYMSALA_TEST( deallocate_invalid_or_foreign_expressions_are_rejected )
+SYMSALA_TEST( invalid_expressions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -292,7 +292,7 @@ SYMSALA_TEST( deallocate_invalid_or_foreign_expressions_are_rejected )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_does_not_follow_pointer_contents )
+SYMSALA_TEST( pointer_contents )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -320,7 +320,7 @@ SYMSALA_TEST( deallocate_free_does_not_follow_pointer_contents )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_does_not_reuse_or_resurrect_addresses )
+SYMSALA_TEST( address_reuse )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -346,7 +346,7 @@ SYMSALA_TEST( deallocate_free_does_not_reuse_or_resurrect_addresses )
     } );
 }
 
-SYMSALA_TEST( deallocate_freed_uninitialized_memory_reports_lifetime_fault )
+SYMSALA_TEST( uninitialized_lifetime_fault )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -366,7 +366,7 @@ SYMSALA_TEST( deallocate_freed_uninitialized_memory_reports_lifetime_fault )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_requires_no_read_or_write_permission )
+SYMSALA_TEST( permission_free )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -389,7 +389,7 @@ SYMSALA_TEST( deallocate_free_requires_no_read_or_write_permission )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_maximum_extent_does_not_walk_the_byte_range )
+SYMSALA_TEST( maximum_extent )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -420,7 +420,7 @@ SYMSALA_TEST( deallocate_free_maximum_extent_does_not_walk_the_byte_range )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_is_path_local )
+SYMSALA_TEST( path_isolation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -457,7 +457,7 @@ SYMSALA_TEST( deallocate_free_is_path_local )
     } );
 }
 
-SYMSALA_TEST( deallocate_one_past_pointer_can_be_the_next_allocation_base )
+SYMSALA_TEST( adjacent_bases )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -490,7 +490,7 @@ SYMSALA_TEST( deallocate_one_past_pointer_can_be_the_next_allocation_base )
     } );
 }
 
-SYMSALA_TEST( deallocate_alignment_padding_is_not_an_allocation )
+SYMSALA_TEST( alignment_padding )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -529,7 +529,7 @@ SYMSALA_TEST( deallocate_alignment_padding_is_not_an_allocation )
     } );
 }
 
-SYMSALA_TEST( deallocate_zero_size_free_at_last_address_does_not_reset_the_cursor )
+SYMSALA_TEST( zero_size_at_limit )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -572,7 +572,7 @@ SYMSALA_TEST( deallocate_zero_size_free_at_last_address_does_not_reset_the_curso
     } );
 }
 
-SYMSALA_TEST( deallocate_maximum_pointer_is_still_an_interior_pointer )
+SYMSALA_TEST( maximum_interior_pointer )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -598,7 +598,7 @@ SYMSALA_TEST( deallocate_maximum_pointer_is_still_an_interior_pointer )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_uses_pointer_width_arithmetic )
+SYMSALA_TEST( pointer_width_arithmetic )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -630,7 +630,7 @@ SYMSALA_TEST( deallocate_free_uses_pointer_width_arithmetic )
     } );
 }
 
-SYMSALA_TEST( deallocate_conditional_free_preserves_both_lifetime_possibilities )
+SYMSALA_TEST( conditional_lifetime )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -686,7 +686,7 @@ SYMSALA_TEST( deallocate_conditional_free_preserves_both_lifetime_possibilities 
     } );
 }
 
-SYMSALA_TEST( deallocate_free_does_not_truncate_wrong_width_addresses )
+SYMSALA_TEST( address_width )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -719,7 +719,7 @@ SYMSALA_TEST( deallocate_free_does_not_truncate_wrong_width_addresses )
     } );
 }
 
-SYMSALA_TEST( deallocate_disabled_access_does_not_resurrect_freed_memory )
+SYMSALA_TEST( disabled_access_after_free )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -762,7 +762,7 @@ SYMSALA_TEST( deallocate_disabled_access_does_not_resurrect_freed_memory )
     } );
 }
 
-SYMSALA_TEST( deallocate_forking_after_free_preserves_retirement )
+SYMSALA_TEST( fork_after_free )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -812,7 +812,7 @@ SYMSALA_TEST( deallocate_forking_after_free_preserves_retirement )
     } );
 }
 
-SYMSALA_TEST( deallocate_child_only_allocations_cannot_be_freed_in_parent )
+SYMSALA_TEST( child_only_objects )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -849,7 +849,7 @@ SYMSALA_TEST( deallocate_child_only_allocations_cannot_be_freed_in_parent )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_does_not_clear_a_shared_page )
+SYMSALA_TEST( shared_page_contents )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -883,7 +883,7 @@ SYMSALA_TEST( deallocate_free_does_not_clear_a_shared_page )
     } );
 }
 
-SYMSALA_TEST( deallocate_heap_base_need_not_have_pointer_alignment )
+SYMSALA_TEST( unaligned_heap_base )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -908,7 +908,7 @@ SYMSALA_TEST( deallocate_heap_base_need_not_have_pointer_alignment )
     } );
 }
 
-SYMSALA_TEST( deallocate_saved_pointer_value_outlives_its_storage )
+SYMSALA_TEST( saved_pointer_lifetime )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -932,7 +932,7 @@ SYMSALA_TEST( deallocate_saved_pointer_value_outlives_its_storage )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_instruction_applies_immediately )
+SYMSALA_TEST( free_instruction )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -965,7 +965,7 @@ SYMSALA_TEST( deallocate_free_instruction_applies_immediately )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_null_instruction_is_a_noop )
+SYMSALA_TEST( null_free_instruction )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -992,7 +992,7 @@ SYMSALA_TEST( deallocate_free_null_instruction_is_a_noop )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_operand )
+SYMSALA_TEST( free_operand )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1038,7 +1038,7 @@ SYMSALA_TEST( deallocate_free_operand )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_null_constant_does_not_free_constant_storage )
+SYMSALA_TEST( null_constant )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1060,7 +1060,7 @@ SYMSALA_TEST( deallocate_free_null_constant_does_not_free_constant_storage )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_non_heap_target_preserves_its_contents )
+SYMSALA_TEST( non_heap_instruction )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1095,7 +1095,7 @@ SYMSALA_TEST( deallocate_free_non_heap_target_preserves_its_contents )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_uninitialized_operand_can_be_retried )
+SYMSALA_TEST( uninitialized_operand_retry )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1126,7 +1126,7 @@ SYMSALA_TEST( deallocate_free_uninitialized_operand_can_be_retried )
     } );
 }
 
-SYMSALA_TEST( deallocate_free_symbolic_operand_does_not_choose_a_branch )
+SYMSALA_TEST( symbolic_operand )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1163,7 +1163,7 @@ SYMSALA_TEST( deallocate_free_symbolic_operand_does_not_choose_a_branch )
     } );
 }
 
-SYMSALA_TEST( deallocate_memoryaccess_failure_preserves_the_execution_state )
+SYMSALA_TEST( executor_failure_snapshot )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

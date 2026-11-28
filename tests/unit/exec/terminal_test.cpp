@@ -8,7 +8,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( terminal_results_program_error_accessors )
+SYMSALA_TEST( program_error_accessors )
 {
     using Status = exec::State::Status;
 
@@ -30,7 +30,7 @@ SYMSALA_TEST( terminal_results_program_error_accessors )
         error.incomplete() );
 }
 
-SYMSALA_TEST( terminal_results_memory_fault_accessors_delegate_to_memory_error )
+SYMSALA_TEST( memory_fault_accessors )
 {
     using Status = exec::State::Status;
 
@@ -59,7 +59,7 @@ SYMSALA_TEST( terminal_results_memory_fault_accessors_delegate_to_memory_error )
     }
 }
 
-SYMSALA_TEST( terminal_results_incomplete_accessors_and_copy_move_preserve_diagnostics )
+SYMSALA_TEST( incomplete_accessors )
 {
     using Status = exec::State::Status;
 
@@ -91,7 +91,7 @@ SYMSALA_TEST( terminal_results_incomplete_accessors_and_copy_move_preserve_diagn
     }
 }
 
-SYMSALA_TEST( terminal_results_execution_statistics_count_steps_and_reset_between_runs )
+SYMSALA_TEST( step_statistics )
 {
     using Status = exec::State::Status;
 
@@ -136,7 +136,7 @@ SYMSALA_TEST( terminal_results_execution_statistics_count_steps_and_reset_betwee
     }
 }
 
-SYMSALA_TEST( terminal_results_disabled_statistics_do_not_collect_states )
+SYMSALA_TEST( disabled_statistics )
 {
     using Status = exec::State::Status;
 
@@ -208,7 +208,7 @@ SYMSALA_TEST( terminal_results_disabled_statistics_do_not_collect_states )
     } );
 }
 
-SYMSALA_TEST( terminal_results_statistics_track_creation_forks_transitions_and_reset )
+SYMSALA_TEST( state_statistics )
 {
     using Status = exec::State::Status;
 
@@ -352,7 +352,7 @@ SYMSALA_TEST( terminal_results_statistics_track_creation_forks_transitions_and_r
     } );
 }
 
-SYMSALA_TEST( terminal_results_incomplete_paths_win_over_other_terminal_states )
+SYMSALA_TEST( incomplete_priority )
 {
     using Status = exec::State::Status;
 
@@ -384,7 +384,7 @@ SYMSALA_TEST( terminal_results_incomplete_paths_win_over_other_terminal_states )
     } );
 }
 
-SYMSALA_TEST( terminal_results_an_unprocessed_running_state_is_not_exhausted )
+SYMSALA_TEST( unprocessed_running_state )
 {
     using Status = exec::State::Status;
 
@@ -409,7 +409,7 @@ SYMSALA_TEST( terminal_results_an_unprocessed_running_state_is_not_exhausted )
     } );
 }
 
-SYMSALA_TEST( terminal_results_terminal_states_cannot_be_forked )
+SYMSALA_TEST( terminal_fork )
 {
     using Status = exec::State::Status;
 
@@ -440,7 +440,7 @@ SYMSALA_TEST( terminal_results_terminal_states_cannot_be_forked )
     SYMSALA_CHECK( !child.terminal );
 }
 
-SYMSALA_TEST( terminal_results_returned_root_is_completed_and_globals_remain_live )
+SYMSALA_TEST( root_return )
 {
     using Status = exec::State::Status;
 
@@ -479,7 +479,7 @@ SYMSALA_TEST( terminal_results_returned_root_is_completed_and_globals_remain_liv
     } );
 }
 
-SYMSALA_TEST( terminal_results_halt_is_a_program_error_not_completion )
+SYMSALA_TEST( halt_error )
 {
     using Status = exec::State::Status;
 
@@ -522,7 +522,7 @@ SYMSALA_TEST( terminal_results_halt_is_a_program_error_not_completion )
     } );
 }
 
-SYMSALA_TEST( terminal_results_memory_fault_preserves_kind_guard_location_and_memory )
+SYMSALA_TEST( fault_details )
 {
     using Status = exec::State::Status;
 
@@ -576,7 +576,7 @@ SYMSALA_TEST( terminal_results_memory_fault_preserves_kind_guard_location_and_me
     } );
 }
 
-SYMSALA_TEST( terminal_results_out_of_bounds_load_retains_the_fault_kind )
+SYMSALA_TEST( load_bounds )
 {
     using Status = exec::State::Status;
 
@@ -605,7 +605,7 @@ SYMSALA_TEST( terminal_results_out_of_bounds_load_retains_the_fault_kind )
     } );
 }
 
-SYMSALA_TEST( terminal_results_invalid_free_does_not_retire_the_stack_target )
+SYMSALA_TEST( invalid_free )
 {
     using Status = exec::State::Status;
 
@@ -639,7 +639,7 @@ SYMSALA_TEST( terminal_results_invalid_free_does_not_retire_the_stack_target )
     } );
 }
 
-SYMSALA_TEST( terminal_results_unsupported_instruction_retains_an_incomplete_state )
+SYMSALA_TEST( unsupported_instruction )
 {
     using Status = exec::State::Status;
 
@@ -674,7 +674,7 @@ SYMSALA_TEST( terminal_results_unsupported_instruction_retains_an_incomplete_sta
     } );
 }
 
-SYMSALA_TEST( terminal_results_unsupported_arithmetic_stops_before_advancing )
+SYMSALA_TEST( unsupported_arithmetic )
 {
     using Status = exec::State::Status;
 
@@ -709,7 +709,7 @@ SYMSALA_TEST( terminal_results_unsupported_arithmetic_stops_before_advancing )
     } );
 }
 
-SYMSALA_TEST( terminal_results_unsupported_external_call_does_not_enter_the_callee )
+SYMSALA_TEST( unsupported_call )
 {
     using Status = exec::State::Status;
 
@@ -745,7 +745,7 @@ SYMSALA_TEST( terminal_results_unsupported_external_call_does_not_enter_the_call
     } );
 }
 
-SYMSALA_TEST( terminal_results_startup_resource_failure_has_no_instruction_location )
+SYMSALA_TEST( startup_resource_failure )
 {
     using Status = exec::State::Status;
 
@@ -773,7 +773,7 @@ SYMSALA_TEST( terminal_results_startup_resource_failure_has_no_instruction_locat
     } );
 }
 
-SYMSALA_TEST( terminal_results_reset_discards_incomplete_status_and_reason )
+SYMSALA_TEST( reset_incomplete )
 {
     using Status = exec::State::Status;
 
@@ -827,7 +827,7 @@ SYMSALA_TEST( terminal_results_reset_discards_incomplete_status_and_reason )
     } );
 }
 
-SYMSALA_TEST( terminal_results_startup_failure_can_be_fixed_before_the_next_run )
+SYMSALA_TEST( startup_retry )
 {
     using Status = exec::State::Status;
 
@@ -870,7 +870,7 @@ SYMSALA_TEST( terminal_results_startup_failure_can_be_fixed_before_the_next_run 
     } );
 }
 
-SYMSALA_TEST( terminal_results_initializer_fault_prevents_entry_execution )
+SYMSALA_TEST( initializer_fault )
 {
     using Status = exec::State::Status;
 
@@ -906,7 +906,7 @@ SYMSALA_TEST( terminal_results_initializer_fault_prevents_entry_execution )
     } );
 }
 
-SYMSALA_TEST( terminal_results_initializer_incompleteness_is_not_hidden_by_entry_return )
+SYMSALA_TEST( incomplete_initializer )
 {
     using Status = exec::State::Status;
 
@@ -937,7 +937,7 @@ SYMSALA_TEST( terminal_results_initializer_incompleteness_is_not_hidden_by_entry
     } );
 }
 
-SYMSALA_TEST( terminal_results_invariant_errors_are_not_mislabeled_as_program_faults )
+SYMSALA_TEST( invariant_errors )
 {
     using Status = exec::State::Status;
 

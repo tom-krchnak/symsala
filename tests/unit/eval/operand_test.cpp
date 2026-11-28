@@ -8,7 +8,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( operand_descriptors_name )
+SYMSALA_TEST( descriptor_names )
 {
     constexpr std::array cases =
     {

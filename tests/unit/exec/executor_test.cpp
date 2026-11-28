@@ -7,7 +7,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( executor_startup_instruction_modifier_strings )
+SYMSALA_TEST( modifier_strings )
 {
     ExecutorFixture f;
 
@@ -41,7 +41,7 @@ SYMSALA_TEST( executor_startup_instruction_modifier_strings )
     }
 }
 
-SYMSALA_TEST( executor_startup_empty_entry_runs_and_restarts )
+SYMSALA_TEST( empty_entry_restart )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -66,7 +66,7 @@ SYMSALA_TEST( executor_startup_empty_entry_runs_and_restarts )
     } );
 }
 
-SYMSALA_TEST( executor_startup_entry_index_is_not_assumed_to_be_zero )
+SYMSALA_TEST( nonzero_entry_index )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -88,7 +88,7 @@ SYMSALA_TEST( executor_startup_entry_index_is_not_assumed_to_be_zero )
     } );
 }
 
-SYMSALA_TEST( executor_startup_constants_locals_and_instruction_advancement )
+SYMSALA_TEST( storage_and_advancement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -120,7 +120,7 @@ SYMSALA_TEST( executor_startup_constants_locals_and_instruction_advancement )
     } );
 }
 
-SYMSALA_TEST( executor_startup_jump_starts_at_the_first_destination_instruction )
+SYMSALA_TEST( jump_destination )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -149,7 +149,7 @@ SYMSALA_TEST( executor_startup_jump_starts_at_the_first_destination_instruction 
     } );
 }
 
-SYMSALA_TEST( executor_startup_initializer_runs_before_entry_and_preserves_statics )
+SYMSALA_TEST( initializer_statics )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -185,7 +185,7 @@ SYMSALA_TEST( executor_startup_initializer_runs_before_entry_and_preserves_stati
     } );
 }
 
-SYMSALA_TEST( executor_startup_empty_initializer_transfers_to_entry )
+SYMSALA_TEST( empty_initializer )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -203,7 +203,7 @@ SYMSALA_TEST( executor_startup_empty_initializer_transfers_to_entry )
     } );
 }
 
-SYMSALA_TEST( executor_startup_initializer_stack_is_retired_before_entry )
+SYMSALA_TEST( initializer_stack_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -238,7 +238,7 @@ SYMSALA_TEST( executor_startup_initializer_stack_is_retired_before_entry )
     } );
 }
 
-SYMSALA_TEST( executor_startup_entry_return_buffer_is_writable )
+SYMSALA_TEST( entry_return_buffer )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -269,7 +269,7 @@ SYMSALA_TEST( executor_startup_entry_return_buffer_is_writable )
     } );
 }
 
-SYMSALA_TEST( executor_startup_entry_arguments_are_created_after_initializer_teardown )
+SYMSALA_TEST( entry_argument_lifetime )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -305,7 +305,7 @@ SYMSALA_TEST( executor_startup_entry_arguments_are_created_after_initializer_tea
     } );
 }
 
-SYMSALA_TEST( executor_startup_main_abi_has_zero_argc_and_null_argv_sentinel )
+SYMSALA_TEST( main_abi )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -344,7 +344,7 @@ SYMSALA_TEST( executor_startup_main_abi_has_zero_argc_and_null_argv_sentinel )
     } );
 }
 
-SYMSALA_TEST( executor_startup_uninitialized_locals_fail_and_executor_can_restart )
+SYMSALA_TEST( uninitialized_local_restart )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -399,7 +399,7 @@ SYMSALA_TEST( executor_startup_uninitialized_locals_fail_and_executor_can_restar
     } );
 }
 
-SYMSALA_TEST( executor_startup_statics_need_initialization_before_reading )
+SYMSALA_TEST( uninitialized_statics )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -423,7 +423,7 @@ SYMSALA_TEST( executor_startup_statics_need_initialization_before_reading )
     } );
 }
 
-SYMSALA_TEST( executor_startup_malformed_entry_signatures_are_rejected )
+SYMSALA_TEST( invalid_entry_signature )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -452,7 +452,7 @@ SYMSALA_TEST( executor_startup_malformed_entry_signatures_are_rejected )
     } );
 }
 
-SYMSALA_TEST( executor_startup_external_entry_is_not_silently_executed )
+SYMSALA_TEST( external_entry )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -474,7 +474,7 @@ SYMSALA_TEST( executor_startup_external_entry_is_not_silently_executed )
     } );
 }
 
-SYMSALA_TEST( executor_startup_missing_entry_function_or_block_is_rejected )
+SYMSALA_TEST( missing_entry )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -493,7 +493,7 @@ SYMSALA_TEST( executor_startup_missing_entry_function_or_block_is_rejected )
     } );
 }
 
-SYMSALA_TEST( executor_startup_initializer_does_not_inherit_entry_arguments )
+SYMSALA_TEST( initializer_arguments )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -516,7 +516,7 @@ SYMSALA_TEST( executor_startup_initializer_does_not_inherit_entry_arguments )
     } );
 }
 
-SYMSALA_TEST( executor_startup_zero_size_storage_can_be_created_and_retired )
+SYMSALA_TEST( zero_size_storage )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -537,7 +537,7 @@ SYMSALA_TEST( executor_startup_zero_size_storage_can_be_created_and_retired )
     } );
 }
 
-SYMSALA_TEST( executor_startup_setup_memory_failure_stops_initialization )
+SYMSALA_TEST( setup_memory_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -571,7 +571,7 @@ SYMSALA_TEST( executor_startup_setup_memory_failure_stops_initialization )
     } );
 }
 
-SYMSALA_TEST( executor_startup_native_object_sizes_are_not_narrowed )
+SYMSALA_TEST( native_object_sizes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

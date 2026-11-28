@@ -8,7 +8,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( execution_query_failures_tuple_failures_do_not_return_partial_models )
+SYMSALA_TEST( atomic_tuple_failure )
 {
     for ( const auto stage : { QueryStage::PrepareTerms,
         QueryStage::Model, QueryStage::Eval } )
@@ -31,7 +31,7 @@ SYMSALA_TEST( execution_query_failures_tuple_failures_do_not_return_partial_mode
     f.check_failure( f.queries.get_values( {} ), exec::QueryFailureKind::Timeout );
 }
 
-SYMSALA_TEST( execution_query_failures_smt_exceptions_share_the_core_error_base )
+SYMSALA_TEST( smt_error_base )
 {
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         throw smt::BackendFailure( "backend failed" ) );
@@ -45,7 +45,7 @@ SYMSALA_TEST( execution_query_failures_smt_exceptions_share_the_core_error_base 
     SYMSALA_CHECK( util::contains( message, "SMT backend failure: backend failed" ) );
 }
 
-SYMSALA_TEST( execution_query_failures_failure_conversion_preserves_kind_and_reason )
+SYMSALA_TEST( failure_conversion )
 {
     using Kind = exec::QueryFailureKind;
     using Reason = mem::IncompleteKind;
@@ -81,7 +81,7 @@ SYMSALA_TEST( execution_query_failures_failure_conversion_preserves_kind_and_rea
     }
 }
 
-SYMSALA_TEST( execution_query_failures_unknown_status )
+SYMSALA_TEST( unknown_status )
 {
     for ( const auto &reason : { "unknown test", "timeout", "" } )
     {
@@ -146,7 +146,7 @@ SYMSALA_TEST( execution_query_failures_unknown_status )
     }
 }
 
-SYMSALA_TEST( execution_query_failures_backend_stages_recover_between_queries )
+SYMSALA_TEST( backend_recovery )
 {
     for ( const auto kind : { exec::QueryFailureKind::Unsupported,
         exec::QueryFailureKind::Failure } )
@@ -203,7 +203,7 @@ SYMSALA_TEST( execution_query_failures_backend_stages_recover_between_queries )
     }
 }
 
-SYMSALA_TEST( execution_query_failures_model_stages_preserve_statistics_and_recover )
+SYMSALA_TEST( model_recovery )
 {
     for ( const auto kind : { exec::QueryFailureKind::Unsupported,
         exec::QueryFailureKind::Failure } )
@@ -255,7 +255,7 @@ SYMSALA_TEST( execution_query_failures_model_stages_preserve_statistics_and_reco
     }
 }
 
-SYMSALA_TEST( execution_query_failures_must_query_negation )
+SYMSALA_TEST( must_negation )
 {
     for ( const auto kind : { exec::QueryFailureKind::Unsupported,
         exec::QueryFailureKind::Failure } )
@@ -278,7 +278,7 @@ SYMSALA_TEST( execution_query_failures_must_query_negation )
     }
 }
 
-SYMSALA_TEST( execution_query_failures_partially_added_assumptions_do_not_leak_after_failure )
+SYMSALA_TEST( partial_assumption_cleanup )
 {
     QueryFailureFixture f;
 
@@ -295,7 +295,7 @@ SYMSALA_TEST( execution_query_failures_partially_added_assumptions_do_not_leak_a
     SYMSALA_CHECK( result.has_value() && result.value() );
 }
 
-SYMSALA_TEST( execution_query_failures_context_rejects_an_empty_provider )
+SYMSALA_TEST( empty_provider )
 {
     auto empty = ptr< smt::backend::Provider >{};
 

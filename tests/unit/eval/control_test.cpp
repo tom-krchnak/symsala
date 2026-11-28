@@ -16,7 +16,7 @@ namespace Result = exec::eval;
 SYMSALA_CHECK_TYPE( const Result::GuardedError &,
     std::declval< const Result::Outcome & >().error() );
 
-SYMSALA_TEST( control_outcome_error_accessors )
+SYMSALA_TEST( outcome_errors )
 {
     EvaluatorFixture f;
 
@@ -36,7 +36,7 @@ SYMSALA_TEST( control_outcome_error_accessors )
 
 }
 
-SYMSALA_TEST( control_evaluator_updates_borrowed_statistics )
+SYMSALA_TEST( borrowed_statistics )
 {
     EvaluatorFixture f;
 
@@ -71,7 +71,7 @@ SYMSALA_TEST( control_evaluator_updates_borrowed_statistics )
 
 }
 
-SYMSALA_TEST( control_nop_pc )
+SYMSALA_TEST( nop_pc )
 {
     for ( const auto instr : { 0u, 1u } )
     {
@@ -99,7 +99,7 @@ SYMSALA_TEST( control_nop_pc )
 
 }
 
-SYMSALA_TEST( control_jump_defers_transfer_to_successor )
+SYMSALA_TEST( deferred_jump )
 {
     EvaluatorFixture f;
 
@@ -125,7 +125,7 @@ SYMSALA_TEST( control_jump_defers_transfer_to_successor )
 
 }
 
-SYMSALA_TEST( control_branch_boolean )
+SYMSALA_TEST( boolean_branch )
 {
     for ( const auto value : { u64( 0 ), u64( 1 ) } )
     {
@@ -171,7 +171,7 @@ SYMSALA_TEST( control_branch_boolean )
 
 }
 
-SYMSALA_TEST( control_branch_preserves_symbolic_condition )
+SYMSALA_TEST( symbolic_branch )
 {
     EvaluatorFixture f{ { 1 } };
 
@@ -207,7 +207,7 @@ SYMSALA_TEST( control_branch_preserves_symbolic_condition )
 
 }
 
-SYMSALA_TEST( control_call_preserves_mixed_width_argument_order )
+SYMSALA_TEST( mixed_width_arguments )
 {
     constexpr u64 v0 = 0x11;
     constexpr u64 v1 = 0x2233;
@@ -291,7 +291,7 @@ SYMSALA_TEST( control_call_preserves_mixed_width_argument_order )
 
 }
 
-SYMSALA_TEST( control_call_with_symbolic_argument_preserves_expression )
+SYMSALA_TEST( symbolic_argument )
 {
     EvaluatorFixture f{ { 1 } };
 
@@ -323,7 +323,7 @@ SYMSALA_TEST( control_call_with_symbolic_argument_preserves_expression )
 
 }
 
-SYMSALA_TEST( control_call_with_no_arguments )
+SYMSALA_TEST( no_arguments )
 {
     EvaluatorFixture f;
 
@@ -345,7 +345,7 @@ SYMSALA_TEST( control_call_with_no_arguments )
 
 }
 
-SYMSALA_TEST( control_call_argument )
+SYMSALA_TEST( call_argument )
 {
     constexpr std::array descriptors =
     {
@@ -412,7 +412,7 @@ SYMSALA_TEST( control_call_argument )
     }
 }
 
-SYMSALA_TEST( control_return_result )
+SYMSALA_TEST( return_result )
 {
 
     EvaluatorFixture f;
@@ -432,7 +432,7 @@ SYMSALA_TEST( control_return_result )
     } );
 }
 
-SYMSALA_TEST( control_halt_result )
+SYMSALA_TEST( halt_result )
 {
 
     EvaluatorFixture f;
@@ -448,7 +448,7 @@ SYMSALA_TEST( control_halt_result )
     } );
 }
 
-SYMSALA_TEST( branch_from_wide_comparison_value )
+SYMSALA_TEST( wide_comparison_branch )
 {
     for ( const auto bits : { 16u, 32u, 64u } )
     {
@@ -590,7 +590,7 @@ SYMSALA_TEST( active_frame_and_immediate_store )
     } );
 }
 
-SYMSALA_TEST( forked_frames_keep_independent_values_and_call_stacks )
+SYMSALA_TEST( independent_forked_frames )
 {
     EvaluatorFixture f{ { 8 } };
 

@@ -5,7 +5,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( path_condition_empty_path_has_no_constraints )
+SYMSALA_TEST( empty_path )
 {
     PathCondFixture f;
 
@@ -20,7 +20,7 @@ SYMSALA_TEST( path_condition_empty_path_has_no_constraints )
     } );
 }
 
-SYMSALA_TEST( path_condition_literal_true_is_not_stored )
+SYMSALA_TEST( ignored_true )
 {
     PathCondFixture f;
 
@@ -38,7 +38,7 @@ SYMSALA_TEST( path_condition_literal_true_is_not_stored )
     } );
 }
 
-SYMSALA_TEST( path_condition_constraints_keep_insertion_order )
+SYMSALA_TEST( insertion_order )
 {
     PathCondFixture f;
 
@@ -86,7 +86,7 @@ SYMSALA_TEST( path_condition_constraints_keep_insertion_order )
     } );
 }
 
-SYMSALA_TEST( path_condition_literal_false_is_retained )
+SYMSALA_TEST( retained_false )
 {
     PathCondFixture f;
 
@@ -104,7 +104,7 @@ SYMSALA_TEST( path_condition_literal_false_is_retained )
     } );
 }
 
-SYMSALA_TEST( path_condition_contradictory_constraints_are_not_discarded )
+SYMSALA_TEST( retained_contradictions )
 {
     PathCondFixture f;
 
@@ -130,7 +130,7 @@ SYMSALA_TEST( path_condition_contradictory_constraints_are_not_discarded )
     } );
 }
 
-SYMSALA_TEST( path_condition_copies_isolate_subsequent_constraints )
+SYMSALA_TEST( copy_isolation )
 {
     PathCondFixture f;
 
@@ -171,7 +171,7 @@ SYMSALA_TEST( path_condition_copies_isolate_subsequent_constraints )
     } );
 }
 
-SYMSALA_TEST( path_condition_assignment_replaces_contents_and_owner )
+SYMSALA_TEST( assignment )
 {
     PathCondFixture f;
 
@@ -205,7 +205,7 @@ SYMSALA_TEST( path_condition_assignment_replaces_contents_and_owner )
     } );
 }
 
-SYMSALA_TEST( path_condition_invalid_or_nonboolean_constraints_do_not_modify_the_path )
+SYMSALA_TEST( invalid_constraints )
 {
     PathCondFixture f;
 
@@ -232,7 +232,7 @@ SYMSALA_TEST( path_condition_invalid_or_nonboolean_constraints_do_not_modify_the
     } );
 }
 
-SYMSALA_TEST( path_condition_foreign_constraints_including_true_are_rejected )
+SYMSALA_TEST( foreign_constraints )
 {
     PathCondFixture f;
 
@@ -254,7 +254,7 @@ SYMSALA_TEST( path_condition_foreign_constraints_including_true_are_rejected )
     } );
 }
 
-SYMSALA_TEST( path_condition_ignored_true_still_binds_the_owner_after_copying )
+SYMSALA_TEST( true_binds_owner )
 {
     PathCondFixture f;
 
@@ -281,7 +281,7 @@ SYMSALA_TEST( path_condition_ignored_true_still_binds_the_owner_after_copying )
     } );
 }
 
-SYMSALA_TEST( path_condition_state_manager_forks_inherit_and_isolate_paths )
+SYMSALA_TEST( state_fork_isolation )
 {
     PathCondFixture f;
 

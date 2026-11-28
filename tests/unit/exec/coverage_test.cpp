@@ -5,7 +5,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( error_call_coverage_direct_target_call_is_coverage_not_error )
+SYMSALA_TEST( direct_target )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -61,7 +61,7 @@ SYMSALA_TEST( error_call_coverage_direct_target_call_is_coverage_not_error )
     } );
 }
 
-SYMSALA_TEST( error_call_coverage_custom_target_name )
+SYMSALA_TEST( custom_target )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -81,7 +81,7 @@ SYMSALA_TEST( error_call_coverage_custom_target_name )
     } );
 }
 
-SYMSALA_TEST( error_call_coverage_halt_is_not_coverage )
+SYMSALA_TEST( halt )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -102,7 +102,7 @@ SYMSALA_TEST( error_call_coverage_halt_is_not_coverage )
     } );
 }
 
-SYMSALA_TEST( error_call_coverage_unreached_target_is_not_coverage )
+SYMSALA_TEST( unreached_target )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -123,7 +123,7 @@ SYMSALA_TEST( error_call_coverage_unreached_target_is_not_coverage )
     } );
 }
 
-SYMSALA_TEST( error_call_coverage_entry_mismatch_is_rejected )
+SYMSALA_TEST( entry_mismatch )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -138,7 +138,7 @@ SYMSALA_TEST( error_call_coverage_entry_mismatch_is_rejected )
     } );
 }
 
-SYMSALA_TEST( error_call_coverage_initializer_can_relocate_constant_pointers )
+SYMSALA_TEST( initializer_relocations )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -167,7 +167,7 @@ SYMSALA_TEST( error_call_coverage_initializer_can_relocate_constant_pointers )
     } );
 }
 
-SYMSALA_TEST( error_call_coverage_analysis_owns_a_snapshot_of_the_request_and_result )
+SYMSALA_TEST( analysis_snapshots )
 {
     ExecutorFixture f;
 
@@ -235,7 +235,7 @@ SYMSALA_TEST( error_call_coverage_analysis_owns_a_snapshot_of_the_request_and_re
     SYMSALA_CHECK( !analysis.coverage_hit() );
 }
 
-SYMSALA_TEST( error_call_coverage_confirmed_hit_remains_covered_when_analysis_finishes )
+SYMSALA_TEST( confirmed_hit )
 {
     Analysis analysis( Coverage{ Coverage::Kind::ErrorCall, "reach_error" } );
     analysis.cover( CoverageHit{ 1, 2, { 3, 4, 5 } } );
@@ -264,7 +264,7 @@ SYMSALA_TEST( error_call_coverage_confirmed_hit_remains_covered_when_analysis_fi
     SYMSALA_CHECK( !analysis.covers_call( "reach_error" ) );
 }
 
-SYMSALA_TEST( error_call_coverage_initialization_failure_records_incomplete_analysis )
+SYMSALA_TEST( initialization_failure )
 {
     ExecutorFixture f;
 
@@ -284,7 +284,7 @@ SYMSALA_TEST( error_call_coverage_initialization_failure_records_incomplete_anal
     SYMSALA_CHECK( !f.executor->analysis().coverage_hit() );
 }
 
-SYMSALA_TEST( error_call_coverage_unsupported_analysis_is_not_silently_ignored )
+SYMSALA_TEST( unsupported_analysis )
 {
     ExecutorFixture f;
 
@@ -307,7 +307,7 @@ SYMSALA_TEST( error_call_coverage_unsupported_analysis_is_not_silently_ignored )
     } );
 }
 
-SYMSALA_TEST( error_call_coverage_confirmed_coverage_wins_over_incomplete_paths )
+SYMSALA_TEST( coverage_priority )
 {
     ExecStatistics _stats;
     exec::StateManager states( _stats );

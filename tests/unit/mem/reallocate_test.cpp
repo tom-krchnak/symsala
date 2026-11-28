@@ -8,7 +8,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( reallocate_null_pointer_allocates_uninitialized_heap_storage )
+SYMSALA_TEST( null_allocation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -52,7 +52,7 @@ SYMSALA_TEST( reallocate_null_pointer_allocates_uninitialized_heap_storage )
     } );
 }
 
-SYMSALA_TEST( reallocate_null_pointer_and_zero_size_do_not_allocate )
+SYMSALA_TEST( null_zero_size )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -82,7 +82,7 @@ SYMSALA_TEST( reallocate_null_pointer_and_zero_size_do_not_allocate )
     } );
 }
 
-SYMSALA_TEST( reallocate_growth_preserves_prefix_and_leaves_tail_uninitialized )
+SYMSALA_TEST( growth_prefix_and_tail )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -132,7 +132,7 @@ SYMSALA_TEST( reallocate_growth_preserves_prefix_and_leaves_tail_uninitialized )
     } );
 }
 
-SYMSALA_TEST( reallocate_shrink_copies_only_the_preserved_prefix )
+SYMSALA_TEST( shrink_prefix )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -171,7 +171,7 @@ SYMSALA_TEST( reallocate_shrink_copies_only_the_preserved_prefix )
     } );
 }
 
-SYMSALA_TEST( reallocate_same_size_still_creates_a_new_allocation )
+SYMSALA_TEST( same_size_replacement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -201,7 +201,7 @@ SYMSALA_TEST( reallocate_same_size_still_creates_a_new_allocation )
     } );
 }
 
-SYMSALA_TEST( reallocate_realloc_preserves_symbolic_and_uninitialized_bytes )
+SYMSALA_TEST( symbolic_and_uninitialized_bytes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -236,7 +236,7 @@ SYMSALA_TEST( reallocate_realloc_preserves_symbolic_and_uninitialized_bytes )
     } );
 }
 
-SYMSALA_TEST( reallocate_symbolic_prefix_survives_multiple_resizes )
+SYMSALA_TEST( repeated_symbolic_resizes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -263,7 +263,7 @@ SYMSALA_TEST( reallocate_symbolic_prefix_survives_multiple_resizes )
     } );
 }
 
-SYMSALA_TEST( reallocate_realloc_preserves_bytes_across_page_boundaries )
+SYMSALA_TEST( page_boundaries )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -311,7 +311,7 @@ SYMSALA_TEST( reallocate_realloc_preserves_bytes_across_page_boundaries )
     } );
 }
 
-SYMSALA_TEST( reallocate_zero_size_heap_can_be_resized )
+SYMSALA_TEST( zero_size_source )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -352,7 +352,7 @@ SYMSALA_TEST( reallocate_zero_size_heap_can_be_resized )
     } );
 }
 
-SYMSALA_TEST( reallocate_zero_extent_retires_the_old_heap )
+SYMSALA_TEST( zero_extent_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -388,7 +388,7 @@ SYMSALA_TEST( reallocate_zero_extent_retires_the_old_heap )
     } );
 }
 
-SYMSALA_TEST( reallocate_invalid_pointer_is_rejected_even_for_zero_extent )
+SYMSALA_TEST( invalid_pointer_zero_extent )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -429,7 +429,7 @@ SYMSALA_TEST( reallocate_invalid_pointer_is_rejected_even_for_zero_extent )
     } );
 }
 
-SYMSALA_TEST( reallocate_freed_or_retired_pointer_cannot_be_reallocated )
+SYMSALA_TEST( retired_pointer )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -453,7 +453,7 @@ SYMSALA_TEST( reallocate_freed_or_retired_pointer_cannot_be_reallocated )
     } );
 }
 
-SYMSALA_TEST( reallocate_symbolic_arguments_have_complete_guarded_outcomes )
+SYMSALA_TEST( symbolic_outcomes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -501,7 +501,7 @@ SYMSALA_TEST( reallocate_symbolic_arguments_have_complete_guarded_outcomes )
     } );
 }
 
-SYMSALA_TEST( reallocate_malformed_and_foreign_realloc_arguments )
+SYMSALA_TEST( invalid_arguments )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -557,7 +557,7 @@ SYMSALA_TEST( reallocate_malformed_and_foreign_realloc_arguments )
     } );
 }
 
-SYMSALA_TEST( reallocate_failure_preserves_old_storage_even_when_shrinking )
+SYMSALA_TEST( failure_snapshot )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -599,7 +599,7 @@ SYMSALA_TEST( reallocate_failure_preserves_old_storage_even_when_shrinking )
     } );
 }
 
-SYMSALA_TEST( reallocate_extent_is_not_narrowed_before_capacity_checks )
+SYMSALA_TEST( extent_width )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -643,7 +643,7 @@ SYMSALA_TEST( reallocate_extent_is_not_narrowed_before_capacity_checks )
     } );
 }
 
-SYMSALA_TEST( reallocate_failed_allocation_does_not_consume_ids_or_addresses )
+SYMSALA_TEST( failed_allocation_atomicity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -688,7 +688,7 @@ SYMSALA_TEST( reallocate_failed_allocation_does_not_consume_ids_or_addresses )
     } );
 }
 
-SYMSALA_TEST( reallocate_realloc_at_last_address_can_free_without_allocating )
+SYMSALA_TEST( zero_extent_at_limit )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -731,7 +731,7 @@ SYMSALA_TEST( reallocate_realloc_at_last_address_can_free_without_allocating )
     } );
 }
 
-SYMSALA_TEST( reallocate_realloc_is_path_local )
+SYMSALA_TEST( path_isolation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -775,7 +775,7 @@ SYMSALA_TEST( reallocate_realloc_is_path_local )
     } );
 }
 
-SYMSALA_TEST( reallocate_many_reallocations_do_not_keep_invalid_metadata_pointers )
+SYMSALA_TEST( metadata_stability )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -810,7 +810,7 @@ SYMSALA_TEST( reallocate_many_reallocations_do_not_keep_invalid_metadata_pointer
     } );
 }
 
-SYMSALA_TEST( reallocate_realloc_copies_internal_bytes_without_user_read_permission )
+SYMSALA_TEST( internal_copy_permissions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -837,7 +837,7 @@ SYMSALA_TEST( reallocate_realloc_copies_internal_bytes_without_user_read_permiss
     } );
 }
 
-SYMSALA_TEST( reallocate_memoryaccess_realloc_does_not_rewrite_pointer_slots )
+SYMSALA_TEST( unchanged_pointer_slots )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -868,7 +868,7 @@ SYMSALA_TEST( reallocate_memoryaccess_realloc_does_not_rewrite_pointer_slots )
     } );
 }
 
-SYMSALA_TEST( reallocate_memoryaccess_failure_preserves_old_heap_and_frame )
+SYMSALA_TEST( executor_failure_snapshot )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

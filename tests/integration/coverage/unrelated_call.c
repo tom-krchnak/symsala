@@ -1,4 +1,5 @@
-// RUN: %symsala_case --source "%s" --work-dir "%t" --expect incomplete --stderr-contains "unsupported: function call: other_function"
+// RUN: %symsala_case --source "%s" --work-dir "%t" --expect incomplete \
+// RUN:   --stderr-contains "unsupported: function call: other_function"
 
 extern void other_function(void);
 extern void reach_error(void);

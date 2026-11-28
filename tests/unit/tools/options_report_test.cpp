@@ -10,7 +10,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( cli_output_options_accept_property_and_verbose )
+SYMSALA_TEST( property_and_verbose_options )
 {
     const auto parsed = options( { "program.json", "--property", "coverage.prp" } );
 
@@ -28,7 +28,7 @@ SYMSALA_TEST( cli_output_options_accept_property_and_verbose )
     SYMSALA_CHECK( options( { "program.json", "--verbose" } ).verbose );
 }
 
-SYMSALA_TEST( cli_output_search_strategy_options )
+SYMSALA_TEST( search_options )
 {
     SYMSALA_CHECK( options( { "program.json" } ).search.empty() );
     for ( const auto strategy : { "dfs", "astar" } )
@@ -46,7 +46,7 @@ SYMSALA_TEST( cli_output_search_strategy_options )
         options( { "--search", "dfs", "--search", "astar", "program.json" } ) );
 }
 
-SYMSALA_TEST( cli_output_allocation_failure_policy_options )
+SYMSALA_TEST( allocation_failure_options )
 {
     SYMSALA_CHECK( options( { "program.json" } ).alloc_failure.empty() );
     for ( const auto policy : { "never", "may-fail" } )
@@ -66,7 +66,7 @@ SYMSALA_TEST( cli_output_allocation_failure_policy_options )
             "--allocation-failure", "may-fail", "program.json" } ) );
 }
 
-SYMSALA_TEST( cli_output_generation_options_are_explicit_and_checked )
+SYMSALA_TEST( generation_options )
 {
     const auto parsed = options( { "--generate-tests", "--source", "task.c",
         "--property", "goal.prp", "--data-model", "LP64",
@@ -97,7 +97,7 @@ SYMSALA_TEST( cli_output_generation_options_are_explicit_and_checked )
         options( { "--source", "--help", "task.json" } ) );
 }
 
-SYMSALA_TEST( cli_output_help_does_not_require_an_input_file )
+SYMSALA_TEST( help_without_input )
 {
     const auto help = options( { "--help" } );
 
@@ -116,7 +116,7 @@ SYMSALA_TEST( cli_output_help_does_not_require_an_input_file )
         options( { "--help", "--invalid" } ) );
 }
 
-SYMSALA_TEST( cli_output_reject_removed_formats_and_invalid_options )
+SYMSALA_TEST( invalid_options )
 {
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         options( { "program.json", "--format", "json" } ) );
@@ -132,7 +132,7 @@ SYMSALA_TEST( cli_output_reject_removed_formats_and_invalid_options )
         options( { "first.json", "second.json" } ) );
 }
 
-SYMSALA_TEST( cli_output_covered_goal_has_concise_and_verbose_reports )
+SYMSALA_TEST( covered_reports )
 {
     ExecutorFixture f;
 
@@ -211,7 +211,7 @@ SYMSALA_TEST( cli_output_covered_goal_has_concise_and_verbose_reports )
     } );
 }
 
-SYMSALA_TEST( cli_output_uncovered_and_incomplete_are_distinguished )
+SYMSALA_TEST( uncovered_and_incomplete_reports )
 {
     for ( const auto incomplete : { false, true } )
     {
@@ -245,7 +245,7 @@ SYMSALA_TEST( cli_output_uncovered_and_incomplete_are_distinguished )
     }
 }
 
-SYMSALA_TEST( cli_output_ordinary_execution_preserves_exit_policy )
+SYMSALA_TEST( execution_exit_policy )
 {
     for ( const auto opcode : { Opcode::RET, Opcode::HALT, Opcode::__INVALID__ } )
     {

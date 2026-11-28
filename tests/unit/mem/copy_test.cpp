@@ -12,7 +12,7 @@ void seed_bytes( MemoryFixture &f, const Expr &address, u64 count )
         f.store( f.offset( address, i ), f.ctx.bv_val( i % 251, 8 ) );
 }
 
-SYMSALA_TEST( copy_preserves_source_and_surrounding_bytes )
+SYMSALA_TEST( source_and_neighbors )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -36,7 +36,7 @@ SYMSALA_TEST( copy_preserves_source_and_surrounding_bytes )
     } );
 }
 
-SYMSALA_TEST( copy_memmove_preserves_overlapping_source_snapshots )
+SYMSALA_TEST( memmove_snapshots )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -75,7 +75,7 @@ SYMSALA_TEST( copy_memmove_preserves_overlapping_source_snapshots )
     } );
 }
 
-SYMSALA_TEST( copy_memcpy_rejects_overlapping_ranges )
+SYMSALA_TEST( memcpy_overlap )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -115,7 +115,7 @@ SYMSALA_TEST( copy_memcpy_rejects_overlapping_ranges )
     } );
 }
 
-SYMSALA_TEST( copy_self_copy_policy_and_uninitializedness )
+SYMSALA_TEST( self_copy )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -142,7 +142,7 @@ SYMSALA_TEST( copy_self_copy_policy_and_uninitializedness )
     } );
 }
 
-SYMSALA_TEST( copy_touching_ranges_do_not_overlap )
+SYMSALA_TEST( touching_ranges )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -160,7 +160,7 @@ SYMSALA_TEST( copy_touching_ranges_do_not_overlap )
     } );
 }
 
-SYMSALA_TEST( copy_propagates_uninitialized_bytes )
+SYMSALA_TEST( uninitialized_bytes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -196,7 +196,7 @@ SYMSALA_TEST( copy_propagates_uninitialized_bytes )
     } );
 }
 
-SYMSALA_TEST( copy_overlapping_move_preserves_uninitialized_cells )
+SYMSALA_TEST( uninitialized_overlap )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -231,7 +231,7 @@ SYMSALA_TEST( copy_overlapping_move_preserves_uninitialized_cells )
     } );
 }
 
-SYMSALA_TEST( copy_symbolic_bytes_are_copied_not_aliased )
+SYMSALA_TEST( symbolic_byte_values )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -253,7 +253,7 @@ SYMSALA_TEST( copy_symbolic_bytes_are_copied_not_aliased )
     } );
 }
 
-SYMSALA_TEST( copy_crosses_page_boundaries )
+SYMSALA_TEST( page_boundaries )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -283,7 +283,7 @@ SYMSALA_TEST( copy_crosses_page_boundaries )
     } );
 }
 
-SYMSALA_TEST( copy_empty_copy_does_not_access_pointers )
+SYMSALA_TEST( empty_copy )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -301,7 +301,7 @@ SYMSALA_TEST( copy_empty_copy_does_not_access_pointers )
     } );
 }
 
-SYMSALA_TEST( copy_invalid_ranges_leave_destination_unchanged )
+SYMSALA_TEST( invalid_range_atomicity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -358,7 +358,7 @@ SYMSALA_TEST( copy_invalid_ranges_leave_destination_unchanged )
     } );
 }
 
-SYMSALA_TEST( copy_checks_source_and_destination_permissions )
+SYMSALA_TEST( source_and_destination_permissions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -389,7 +389,7 @@ SYMSALA_TEST( copy_checks_source_and_destination_permissions )
     } );
 }
 
-SYMSALA_TEST( copy_rejects_freed_and_retired_ranges )
+SYMSALA_TEST( retired_ranges )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -436,7 +436,7 @@ SYMSALA_TEST( copy_rejects_freed_and_retired_ranges )
     } );
 }
 
-SYMSALA_TEST( copy_symbolic_address_or_length_has_guarded_success )
+SYMSALA_TEST( symbolic_range )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -481,7 +481,7 @@ SYMSALA_TEST( copy_symbolic_address_or_length_has_guarded_success )
     } );
 }
 
-SYMSALA_TEST( copy_extent_width_is_not_truncated )
+SYMSALA_TEST( extent_width )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -510,7 +510,7 @@ SYMSALA_TEST( copy_extent_width_is_not_truncated )
     } );
 }
 
-SYMSALA_TEST( copy_malformed_and_foreign_copy_expressions )
+SYMSALA_TEST( invalid_expressions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -565,7 +565,7 @@ SYMSALA_TEST( copy_malformed_and_foreign_copy_expressions )
     } );
 }
 
-SYMSALA_TEST( copy_at_last_address_cannot_wrap )
+SYMSALA_TEST( address_wraparound )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -599,7 +599,7 @@ SYMSALA_TEST( copy_at_last_address_cannot_wrap )
     } );
 }
 
-SYMSALA_TEST( copy_forked_cross_page_moves_preserve_parent_storage )
+SYMSALA_TEST( forked_cross_page_moves )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -644,7 +644,7 @@ SYMSALA_TEST( copy_forked_cross_page_moves_preserve_parent_storage )
     } );
 }
 
-SYMSALA_TEST( copy_is_path_local )
+SYMSALA_TEST( path_isolation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -677,7 +677,7 @@ SYMSALA_TEST( copy_is_path_local )
     } );
 }
 
-SYMSALA_TEST( copy_memmove_instruction )
+SYMSALA_TEST( memmove_instruction )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -726,7 +726,7 @@ SYMSALA_TEST( copy_memmove_instruction )
     } );
 }
 
-SYMSALA_TEST( copy_instruction_overlap_and_failure_state )
+SYMSALA_TEST( instruction_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

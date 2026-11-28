@@ -7,7 +7,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( fixture_pointer_width_values_match_the_target_layout )
+SYMSALA_TEST( pointer_width_values )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -33,7 +33,7 @@ SYMSALA_TEST( fixture_pointer_width_values_match_the_target_layout )
     } );
 }
 
-SYMSALA_TEST( fixture_wide_powers_of_two_are_exact_and_reject_invalid_bits )
+SYMSALA_TEST( wide_powers_of_two )
 {
     MemoryFixture f( 64 );
 
@@ -55,7 +55,7 @@ SYMSALA_TEST( fixture_wide_powers_of_two_are_exact_and_reject_invalid_bits )
         bv_power_of_two( f.ctx, 128, 128 ) );
 }
 
-SYMSALA_TEST( fixture_solver_paths_are_replayed_without_leaking_to_other_solvers )
+SYMSALA_TEST( solver_path_isolation )
 {
     SymbolicBulkFixture f( 64 );
 
@@ -81,7 +81,7 @@ SYMSALA_TEST( fixture_solver_paths_are_replayed_without_leaking_to_other_solvers
     } );
 }
 
-SYMSALA_TEST( fixture_byte_checks_use_the_path_and_check_both_components )
+SYMSALA_TEST( path_aware_byte_checks )
 {
     SymbolicBulkFixture f( 64 );
 
@@ -112,7 +112,7 @@ SYMSALA_TEST( fixture_byte_checks_use_the_path_and_check_both_components )
         } ) );
 }
 
-SYMSALA_TEST( fixture_inspections_preserve_constness_and_copy_on_write_isolation )
+SYMSALA_TEST( const_and_cow_inspection )
 {
     MemoryFixture f( 64 );
 
@@ -136,7 +136,7 @@ SYMSALA_TEST( fixture_inspections_preserve_constness_and_copy_on_write_isolation
     } );
 }
 
-SYMSALA_TEST( fixture_pointer_slot_readers_use_the_supplied_state_and_target_width )
+SYMSALA_TEST( pointer_slot_readers )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -166,7 +166,7 @@ SYMSALA_TEST( fixture_pointer_slot_readers_use_the_supplied_state_and_target_wid
     } );
 }
 
-SYMSALA_TEST( fixture_feasibility_distinguishes_unsatisfiable_paths_from_query_failures )
+SYMSALA_TEST( feasibility_results )
 {
     for ( const auto satisfiable : { false, true } )
     {
@@ -185,7 +185,7 @@ SYMSALA_TEST( fixture_feasibility_distinguishes_unsatisfiable_paths_from_query_f
     }
 }
 
-SYMSALA_TEST( fixture_feasibility_does_not_hide_solver_failures_as_infeasible )
+SYMSALA_TEST( feasibility_failures )
 {
     FaultBranchFixture f;
 

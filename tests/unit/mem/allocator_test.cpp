@@ -12,7 +12,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( allocator_accessing_empty_memory_storage_is_a_programmer_error )
+SYMSALA_TEST( empty_memory_storage )
 {
     mem::State state;
     const auto &readonly = state;
@@ -23,7 +23,7 @@ SYMSALA_TEST( allocator_accessing_empty_memory_storage_is_a_programmer_error )
         mem::memory_data( readonly ) );
 }
 
-SYMSALA_TEST( allocator_placement_and_metadata )
+SYMSALA_TEST( placement_and_metadata )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -81,7 +81,7 @@ SYMSALA_TEST( allocator_placement_and_metadata )
     } );
 }
 
-SYMSALA_TEST( allocator_bounds_and_permissions )
+SYMSALA_TEST( bounds_and_permissions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -133,7 +133,7 @@ SYMSALA_TEST( allocator_bounds_and_permissions )
     } );
 }
 
-SYMSALA_TEST( allocator_zero_size_allocations )
+SYMSALA_TEST( zero_size_allocations )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -183,7 +183,7 @@ SYMSALA_TEST( allocator_zero_size_allocations )
     } );
 }
 
-SYMSALA_TEST( allocator_invalid_requests_do_not_consume_ids_or_addresses )
+SYMSALA_TEST( invalid_request_atomicity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -223,7 +223,7 @@ SYMSALA_TEST( allocator_invalid_requests_do_not_consume_ids_or_addresses )
     } );
 }
 
-SYMSALA_TEST( allocator_address_space_exhaustion )
+SYMSALA_TEST( address_space_exhaustion )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -252,7 +252,7 @@ SYMSALA_TEST( allocator_address_space_exhaustion )
     } );
 }
 
-SYMSALA_TEST( allocator_alignment_overflow_is_atomic )
+SYMSALA_TEST( alignment_overflow )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -277,7 +277,7 @@ SYMSALA_TEST( allocator_alignment_overflow_is_atomic )
     } );
 }
 
-SYMSALA_TEST( allocator_heap_lifetime )
+SYMSALA_TEST( heap_lifetime )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -317,7 +317,7 @@ SYMSALA_TEST( allocator_heap_lifetime )
     } );
 }
 
-SYMSALA_TEST( allocator_stack_scopes )
+SYMSALA_TEST( stack_scopes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -357,7 +357,7 @@ SYMSALA_TEST( allocator_stack_scopes )
     } );
 }
 
-SYMSALA_TEST( allocator_fork_independent_lifetimes )
+SYMSALA_TEST( forked_lifetimes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -390,7 +390,7 @@ SYMSALA_TEST( allocator_fork_independent_lifetimes )
     } );
 }
 
-SYMSALA_TEST( allocator_empty_allocator )
+SYMSALA_TEST( empty_allocator )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -428,7 +428,7 @@ SYMSALA_TEST( allocator_empty_allocator )
     } );
 }
 
-SYMSALA_TEST( allocator_already_aligned_cursor_has_no_extra_padding )
+SYMSALA_TEST( aligned_cursor )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -458,7 +458,7 @@ SYMSALA_TEST( allocator_already_aligned_cursor_has_no_extra_padding )
     } );
 }
 
-SYMSALA_TEST( allocator_highest_representable_alignment )
+SYMSALA_TEST( maximum_alignment )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -485,7 +485,7 @@ SYMSALA_TEST( allocator_highest_representable_alignment )
     } );
 }
 
-SYMSALA_TEST( allocator_padding_and_size_must_both_fit )
+SYMSALA_TEST( padding_and_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -535,7 +535,7 @@ SYMSALA_TEST( allocator_padding_and_size_must_both_fit )
     } );
 }
 
-SYMSALA_TEST( allocator_zero_size_at_last_address_does_not_wrap )
+SYMSALA_TEST( zero_size_at_limit )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -581,7 +581,7 @@ SYMSALA_TEST( allocator_zero_size_at_last_address_does_not_wrap )
     } );
 }
 
-SYMSALA_TEST( allocator_oversized_request_is_atomic )
+SYMSALA_TEST( oversized_request )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -615,7 +615,7 @@ SYMSALA_TEST( allocator_oversized_request_is_atomic )
     } );
 }
 
-SYMSALA_TEST( allocator_zero_size_alignment_and_tombstones )
+SYMSALA_TEST( zero_size_tombstones )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -653,7 +653,7 @@ SYMSALA_TEST( allocator_zero_size_alignment_and_tombstones )
     } );
 }
 
-SYMSALA_TEST( allocator_adjacent_allocation_base_is_not_an_interior_pointer )
+SYMSALA_TEST( adjacent_bases )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -685,7 +685,7 @@ SYMSALA_TEST( allocator_adjacent_allocation_base_is_not_an_interior_pointer )
     } );
 }
 
-SYMSALA_TEST( allocator_retiring_a_scope_does_not_poison_future_allocations )
+SYMSALA_TEST( allocation_after_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -729,7 +729,7 @@ SYMSALA_TEST( allocator_retiring_a_scope_does_not_poison_future_allocations )
     } );
 }
 
-SYMSALA_TEST( allocator_neither_read_nor_write_permission )
+SYMSALA_TEST( no_permissions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -768,7 +768,7 @@ SYMSALA_TEST( allocator_neither_read_nor_write_permission )
     } );
 }
 
-SYMSALA_TEST( allocator_copy_assignment_replaces_history_without_sharing_mutations )
+SYMSALA_TEST( copy_assignment )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -811,7 +811,7 @@ SYMSALA_TEST( allocator_copy_assignment_replaces_history_without_sharing_mutatio
     } );
 }
 
-SYMSALA_TEST( allocator_lookup_survives_many_insertions_and_retirements )
+SYMSALA_TEST( lookup_stability )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -890,7 +890,7 @@ SYMSALA_TEST( allocator_lookup_survives_many_insertions_and_retirements )
     } );
 }
 
-SYMSALA_TEST( allocator_memory_operations_use_the_allocator )
+SYMSALA_TEST( memory_operations )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

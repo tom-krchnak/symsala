@@ -8,7 +8,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( memory_access_outcome_accessors_hide_success_and_error_storage )
+SYMSALA_TEST( outcome_accessors )
 {
     using Outcome = mem::Outcome< u64, Expr >;
 
@@ -89,7 +89,7 @@ SYMSALA_TEST( memory_access_outcome_accessors_hide_success_and_error_storage )
         read_incomplete.fault() );
 }
 
-SYMSALA_TEST( memory_access_named_step_checks_preserve_validation_and_own_temporary_details )
+SYMSALA_TEST( named_step_checks )
 {
     using Step = mem::Memory::Step< Unit >;
 
@@ -158,7 +158,7 @@ SYMSALA_TEST( memory_access_named_step_checks_preserve_validation_and_own_tempor
         } ) );
 }
 
-SYMSALA_TEST( memory_access_outcome_accessors_support_move_only_state_and_values )
+SYMSALA_TEST( move_only_outcomes )
 {
     using Pointer = std::unique_ptr< u64 >;
     using Outcome = mem::Outcome< Pointer, Pointer >;
@@ -182,7 +182,7 @@ SYMSALA_TEST( memory_access_outcome_accessors_support_move_only_state_and_values
     } );
 }
 
-SYMSALA_TEST( memory_access_error_results_preserve_the_guard )
+SYMSALA_TEST( error_guards )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -213,7 +213,7 @@ SYMSALA_TEST( memory_access_error_results_preserve_the_guard )
     } );
 }
 
-SYMSALA_TEST( memory_access_step_error_factories_preserve_category_and_reason )
+SYMSALA_TEST( step_error_factories )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -265,7 +265,7 @@ SYMSALA_TEST( memory_access_step_error_factories_preserve_category_and_reason )
     } );
 }
 
-SYMSALA_TEST( memory_access_little_endian_scalar_access_crosses_a_page )
+SYMSALA_TEST( cross_page_endianness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -304,7 +304,7 @@ SYMSALA_TEST( memory_access_little_endian_scalar_access_crosses_a_page )
     } );
 }
 
-SYMSALA_TEST( memory_access_forked_scalar_writes_preserve_parent_bytes )
+SYMSALA_TEST( forked_writes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -349,7 +349,7 @@ SYMSALA_TEST( memory_access_forked_scalar_writes_preserve_parent_bytes )
     } );
 }
 
-SYMSALA_TEST( memory_access_null_and_out_of_bounds_scalar_access )
+SYMSALA_TEST( null_and_bounds )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -374,7 +374,7 @@ SYMSALA_TEST( memory_access_null_and_out_of_bounds_scalar_access )
     } );
 }
 
-SYMSALA_TEST( memory_access_symbolic_addresses_without_allocations_are_invalid )
+SYMSALA_TEST( unallocated_symbolic_address )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -399,7 +399,7 @@ SYMSALA_TEST( memory_access_symbolic_addresses_without_allocations_are_invalid )
     } );
 }
 
-SYMSALA_TEST( memory_access_misaligned_scalar_access )
+SYMSALA_TEST( misalignment )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -433,7 +433,7 @@ SYMSALA_TEST( memory_access_misaligned_scalar_access )
     } );
 }
 
-SYMSALA_TEST( memory_access_big_endian_scalar_access_is_unsupported )
+SYMSALA_TEST( unsupported_endianness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -467,7 +467,7 @@ SYMSALA_TEST( memory_access_big_endian_scalar_access_is_unsupported )
     } );
 }
 
-SYMSALA_TEST( memory_access_symbolic_scalar_enable_selects_load_or_fallback )
+SYMSALA_TEST( symbolic_load_enable )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -493,7 +493,7 @@ SYMSALA_TEST( memory_access_symbolic_scalar_enable_selects_load_or_fallback )
     } );
 }
 
-SYMSALA_TEST( memory_access_symbolic_scalar_store_splits_enabled_and_disabled_states )
+SYMSALA_TEST( symbolic_store_enable )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -543,7 +543,7 @@ SYMSALA_TEST( memory_access_symbolic_scalar_store_splits_enabled_and_disabled_st
     } );
 }
 
-SYMSALA_TEST( memory_access_disabled_scalar_access_does_not_touch_null )
+SYMSALA_TEST( disabled_null_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -568,7 +568,7 @@ SYMSALA_TEST( memory_access_disabled_scalar_access_does_not_touch_null )
     } );
 }
 
-SYMSALA_TEST( memory_access_low_bit_loads_and_stores_use_one_complete_byte )
+SYMSALA_TEST( low_bit_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -618,7 +618,7 @@ SYMSALA_TEST( memory_access_low_bit_loads_and_stores_use_one_complete_byte )
     } );
 }
 
-SYMSALA_TEST( memory_access_symbolic_low_bit_roundtrip_and_conditional_fallback )
+SYMSALA_TEST( symbolic_low_bit_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -678,7 +678,7 @@ SYMSALA_TEST( memory_access_symbolic_low_bit_roundtrip_and_conditional_fallback 
     } );
 }
 
-SYMSALA_TEST( memory_access_unsupported_sub_byte_layouts_do_not_mutate_memory )
+SYMSALA_TEST( unsupported_sub_byte_layout )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -738,7 +738,7 @@ SYMSALA_TEST( memory_access_unsupported_sub_byte_layouts_do_not_mutate_memory )
     } );
 }
 
-SYMSALA_TEST( memory_access_empty_scalar_accesses_are_faults )
+SYMSALA_TEST( empty_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -779,7 +779,7 @@ SYMSALA_TEST( memory_access_empty_scalar_accesses_are_faults )
     } );
 }
 
-SYMSALA_TEST( memory_access_conditional_store_preserves_disabled_initialization_and_forks )
+SYMSALA_TEST( conditional_store_initialization )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -839,7 +839,7 @@ SYMSALA_TEST( memory_access_conditional_store_preserves_disabled_initialization_
     } );
 }
 
-SYMSALA_TEST( memory_access_conditional_load_faults_only_when_enabled )
+SYMSALA_TEST( conditional_load_faults )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -916,7 +916,7 @@ SYMSALA_TEST( memory_access_conditional_load_faults_only_when_enabled )
     } );
 }
 
-SYMSALA_TEST( memory_access_conditional_store_faults_leave_disabled_storage_unchanged )
+SYMSALA_TEST( conditional_store_faults )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -990,7 +990,7 @@ SYMSALA_TEST( memory_access_conditional_store_faults_leave_disabled_storage_unch
     } );
 }
 
-SYMSALA_TEST( memory_access_conditional_unsupported_access_keeps_a_disabled_success )
+SYMSALA_TEST( conditional_unsupported_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1060,7 +1060,7 @@ SYMSALA_TEST( memory_access_conditional_unsupported_access_keeps_a_disabled_succ
     } );
 }
 
-SYMSALA_TEST( memory_access_enable_and_fallback_require_valid_typed_local_expressions )
+SYMSALA_TEST( enable_and_fallback_types )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1114,7 +1114,7 @@ SYMSALA_TEST( memory_access_enable_and_fallback_require_valid_typed_local_expres
     } );
 }
 
-SYMSALA_TEST( memory_access_enable_simplifies_before_access_validation )
+SYMSALA_TEST( simplified_enable )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1159,7 +1159,7 @@ SYMSALA_TEST( memory_access_enable_simplifies_before_access_validation )
     } );
 }
 
-SYMSALA_TEST( memory_access_initial_contents_are_zero_or_stable_symbolic_bytes )
+SYMSALA_TEST( initial_contents )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1184,7 +1184,7 @@ SYMSALA_TEST( memory_access_initial_contents_are_zero_or_stable_symbolic_bytes )
     } );
 }
 
-SYMSALA_TEST( memory_access_allocation_alignment_and_read_only_storage )
+SYMSALA_TEST( alignment_and_permissions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1228,7 +1228,7 @@ SYMSALA_TEST( memory_access_allocation_alignment_and_read_only_storage )
     } );
 }
 
-SYMSALA_TEST( memory_access_zero_size_storage_is_inaccessible )
+SYMSALA_TEST( zero_size_access )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -1246,7 +1246,7 @@ SYMSALA_TEST( memory_access_zero_size_storage_is_inaccessible )
     } );
 }
 
-SYMSALA_TEST( memory_access_allocation_exhaustion_reports_a_resource_limit )
+SYMSALA_TEST( allocation_exhaustion )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

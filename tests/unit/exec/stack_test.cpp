@@ -6,7 +6,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( stack_checkpoints_checkpoint_tokens_never_wrap_or_reuse_after_exhaustion )
+SYMSALA_TEST( token_exhaustion )
 {
     exec::State state( 0, mem::State{} );
 
@@ -31,7 +31,7 @@ SYMSALA_TEST( stack_checkpoints_checkpoint_tokens_never_wrap_or_reuse_after_exha
     SYMSALA_CHECK( !sibling.new_stack_token( 2 ) );
 }
 
-SYMSALA_TEST( stack_checkpoints_restore_keeps_earlier_dynamic_and_fixed_storage )
+SYMSALA_TEST( restore_prefix )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -85,7 +85,7 @@ SYMSALA_TEST( stack_checkpoints_restore_keeps_earlier_dynamic_and_fixed_storage 
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_nested_restore_reuse_and_later_token_invalidation )
+SYMSALA_TEST( nested_restore )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -139,7 +139,7 @@ SYMSALA_TEST( stack_checkpoints_nested_restore_reuse_and_later_token_invalidatio
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_copied_tokens_and_restore_without_allocations )
+SYMSALA_TEST( copied_tokens )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -164,7 +164,7 @@ SYMSALA_TEST( stack_checkpoints_copied_tokens_and_restore_without_allocations )
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_checkpoints_at_the_same_depth_are_still_distinct )
+SYMSALA_TEST( same_depth_tokens )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -207,7 +207,7 @@ SYMSALA_TEST( stack_checkpoints_checkpoints_at_the_same_depth_are_still_distinct
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_invalid_token )
+SYMSALA_TEST( invalid_token )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -263,7 +263,7 @@ SYMSALA_TEST( stack_checkpoints_invalid_token )
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_callee_cannot_restore_a_callers_checkpoint )
+SYMSALA_TEST( caller_token_in_callee )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -304,7 +304,7 @@ SYMSALA_TEST( stack_checkpoints_callee_cannot_restore_a_callers_checkpoint )
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_tokens_from_returned_frames_are_dead )
+SYMSALA_TEST( returned_frame_tokens )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -348,7 +348,7 @@ SYMSALA_TEST( stack_checkpoints_tokens_from_returned_frames_are_dead )
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_callee_restore_preserves_caller_checkpoints_and_allocations )
+SYMSALA_TEST( callee_restore )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -385,7 +385,7 @@ SYMSALA_TEST( stack_checkpoints_callee_restore_preserves_caller_checkpoints_and_
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_restore_is_isolated_between_forks )
+SYMSALA_TEST( forked_restore )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -472,7 +472,7 @@ SYMSALA_TEST( stack_checkpoints_restore_is_isolated_between_forks )
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_symbolic_restore_keeps_both_matches_and_invalid_alternative )
+SYMSALA_TEST( symbolic_restore )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -590,7 +590,7 @@ SYMSALA_TEST( stack_checkpoints_symbolic_restore_keeps_both_matches_and_invalid_
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_restore_retires_symbolic_objects_but_not_fixed_frame_storage )
+SYMSALA_TEST( symbolic_object_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -660,7 +660,7 @@ SYMSALA_TEST( stack_checkpoints_restore_retires_symbolic_objects_but_not_fixed_f
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_symbolic_token_with_only_live_values_has_no_invalid_arm )
+SYMSALA_TEST( live_symbolic_tokens )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -712,7 +712,7 @@ SYMSALA_TEST( stack_checkpoints_symbolic_token_with_only_live_values_has_no_inva
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_uninitialized_token_faults_without_changing_scopes )
+SYMSALA_TEST( uninitialized_token )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -748,7 +748,7 @@ SYMSALA_TEST( stack_checkpoints_uninitialized_token_faults_without_changing_scop
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_save_destination_width )
+SYMSALA_TEST( destination_width )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -789,7 +789,7 @@ SYMSALA_TEST( stack_checkpoints_save_destination_width )
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_save_resource_failure_does_not_publish_a_checkpoint )
+SYMSALA_TEST( save_resource_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -820,7 +820,7 @@ SYMSALA_TEST( stack_checkpoints_save_resource_failure_does_not_publish_a_checkpo
     } );
 }
 
-SYMSALA_TEST( stack_checkpoints_failed_save_write_does_not_publish_a_checkpoint )
+SYMSALA_TEST( save_write_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

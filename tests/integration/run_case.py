@@ -88,7 +88,8 @@ def prepare_workspace(work):
 
 def check_result(stdout, stderr, expected, diagnostic=None):
     if stdout.splitlines() != [RESULTS[expected]]:
-        raise ValueError(f"executor: expected {expected}, got stdout {stdout!r}; stderr {stderr[-2000:]!r}")
+        raise ValueError(f"executor: expected {expected},"
+            + f" got stdout {stdout!r}; stderr {stderr[-2000:]!r}")
 
     if expected == "incomplete" and not diagnostic:
         raise ValueError("incomplete expectations require --stderr-contains")
@@ -159,9 +160,16 @@ def run_case(args):
     execute([tools / "sala2sala", "--input", raw, "--output", optimized],
         work, "sala2sala", args.timeout, deadline)
 
-    stdout, stderr = execute([executor, "--search", args.search, "--property", prop, "--generate-tests",
-        "--source", local_source, "--data-model", "LP64", "--output-dir", run,
-        optimized, ], work, "executor", args.timeout, deadline)
+    stdout, stderr = execute([
+        executor,
+        "--search", args.search,
+        "--property", prop,
+        "--generate-tests",
+        "--source", local_source,
+        "--data-model", "LP64",
+        "--output-dir", run,
+        optimized,
+    ], work, "executor", args.timeout, deadline)
 
     check_result(stdout, stderr, args.expect, args.stderr_contains)
 

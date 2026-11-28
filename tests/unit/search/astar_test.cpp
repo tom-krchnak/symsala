@@ -10,7 +10,7 @@ using search::TargetDistances;
 
 constexpr static auto inf = TargetDistances::infinity;
 
-SYMSALA_TEST( astar_search_cfg_target_distance_and_initializer_transition )
+SYMSALA_TEST( cfg_target_distance )
 {
     SearchFixture f;
 
@@ -64,7 +64,7 @@ SYMSALA_TEST( astar_search_cfg_target_distance_and_initializer_transition )
     } );
 }
 
-SYMSALA_TEST( astar_search_flat_offsets_keep_function_block_and_instruction_boundaries )
+SYMSALA_TEST( flat_offsets )
 {
     SearchFixture f;
 
@@ -130,7 +130,7 @@ SYMSALA_TEST( astar_search_flat_offsets_keep_function_block_and_instruction_boun
     } );
 }
 
-SYMSALA_TEST( astar_search_suspended_callers_resume_after_call_without_double_counting )
+SYMSALA_TEST( suspended_callers )
 {
     SearchFixture f;
 
@@ -174,7 +174,7 @@ SYMSALA_TEST( astar_search_suspended_callers_resume_after_call_without_double_co
     } );
 }
 
-SYMSALA_TEST( astar_search_recursive_return_summaries_and_actual_stack_depth )
+SYMSALA_TEST( recursive_return_summaries )
 {
     SearchFixture f;
 
@@ -218,7 +218,7 @@ SYMSALA_TEST( astar_search_recursive_return_summaries_and_actual_stack_depth )
     } );
 }
 
-SYMSALA_TEST( astar_search_mutually_recursive_summaries_converge_from_a_base_return )
+SYMSALA_TEST( mutually_recursive_summaries )
 {
     SearchFixture f;
 
@@ -254,7 +254,7 @@ SYMSALA_TEST( astar_search_mutually_recursive_summaries_converge_from_a_base_ret
     } );
 }
 
-SYMSALA_TEST( astar_search_targets_inside_callees_are_found_without_assuming_they_return )
+SYMSALA_TEST( callee_targets )
 {
     SearchFixture f;
 
@@ -279,7 +279,7 @@ SYMSALA_TEST( astar_search_targets_inside_callees_are_found_without_assuming_the
     } );
 }
 
-SYMSALA_TEST( astar_search_queue_uses_g_plus_h_then_distance_and_stable_fifo_order )
+SYMSALA_TEST( queue_order )
 {
     SearchFixture f;
 
@@ -349,7 +349,7 @@ SYMSALA_TEST( astar_search_queue_uses_g_plus_h_then_distance_and_stable_fifo_ord
     } );
 }
 
-SYMSALA_TEST( astar_search_infinite_distance_states_are_retained_and_costs_saturate )
+SYMSALA_TEST( infinite_distance )
 {
     SearchFixture f;
 
@@ -397,7 +397,7 @@ SYMSALA_TEST( astar_search_infinite_distance_states_are_retained_and_costs_satur
     } );
 }
 
-SYMSALA_TEST( astar_search_executor_prefers_a_short_target_path_over_dfs_branch_order )
+SYMSALA_TEST( short_target_path )
 {
     SearchFixture f;
 
@@ -457,7 +457,7 @@ SYMSALA_TEST( astar_search_executor_prefers_a_short_target_path_over_dfs_branch_
     } );
 }
 
-SYMSALA_TEST( astar_search_missing_target_does_not_prune_completed_or_unsupported_paths )
+SYMSALA_TEST( missing_target )
 {
     SearchFixture f;
 
@@ -516,7 +516,7 @@ SYMSALA_TEST( astar_search_missing_target_does_not_prune_completed_or_unsupporte
     } );
 }
 
-SYMSALA_TEST( astar_search_astar_requires_a_target_but_dfs_does_not )
+SYMSALA_TEST( target_requirement )
 {
     SearchFixture f;
 

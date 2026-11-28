@@ -8,7 +8,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( alloca_instruction_mixed_width_product_and_access_at_the_end )
+SYMSALA_TEST( mixed_width_product )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -58,7 +58,7 @@ SYMSALA_TEST( alloca_instruction_mixed_width_product_and_access_at_the_end )
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_zero_products_are_distinct_frame_owned_objects )
+SYMSALA_TEST( zero_product_objects )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -113,7 +113,7 @@ SYMSALA_TEST( alloca_instruction_zero_products_are_distinct_frame_owned_objects 
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_stack_bytes_start_uninitialized )
+SYMSALA_TEST( uninitialized_bytes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -148,7 +148,7 @@ SYMSALA_TEST( alloca_instruction_stack_bytes_start_uninitialized )
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_stack_objects_cannot_be_freed )
+SYMSALA_TEST( non_freeable_stack )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -178,7 +178,7 @@ SYMSALA_TEST( alloca_instruction_stack_objects_cannot_be_freed )
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_product_overflow )
+SYMSALA_TEST( product_overflow )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -245,7 +245,7 @@ SYMSALA_TEST( alloca_instruction_product_overflow )
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_full_128_bit_product_does_not_wrap )
+SYMSALA_TEST( full_width_product )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -277,7 +277,7 @@ SYMSALA_TEST( alloca_instruction_full_128_bit_product_does_not_wrap )
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_return_retires_only_the_callees_dynamic_objects )
+SYMSALA_TEST( callee_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -333,7 +333,7 @@ SYMSALA_TEST( alloca_instruction_return_retires_only_the_callees_dynamic_objects
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_frame_retirement_is_isolated_between_forks )
+SYMSALA_TEST( forked_retirement )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -416,7 +416,7 @@ SYMSALA_TEST( alloca_instruction_frame_retirement_is_isolated_between_forks )
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_symbolic_product_separates_overflow_capacity_and_success )
+SYMSALA_TEST( symbolic_product_outcomes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -516,7 +516,7 @@ SYMSALA_TEST( alloca_instruction_symbolic_product_separates_overflow_capacity_an
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_repeated_symbolic_allocations_are_retired_on_return )
+SYMSALA_TEST( repeated_symbolic_allocations )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -577,7 +577,7 @@ SYMSALA_TEST( alloca_instruction_repeated_symbolic_allocations_are_retired_on_re
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_path_constraints_prune_impossible_product_overflow )
+SYMSALA_TEST( path_prunes_overflow )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -626,7 +626,7 @@ SYMSALA_TEST( alloca_instruction_path_constraints_prune_impossible_product_overf
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_rejects_uninitialized_operands )
+SYMSALA_TEST( uninitialized_operands )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -670,7 +670,7 @@ SYMSALA_TEST( alloca_instruction_rejects_uninitialized_operands )
     } );
 }
 
-SYMSALA_TEST( alloca_instruction_destination_must_have_pointer_width )
+SYMSALA_TEST( destination_width )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

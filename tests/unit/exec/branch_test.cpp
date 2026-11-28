@@ -7,7 +7,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( symbolic_branches_evaluator_branch_forks_both_feasible_arms )
+SYMSALA_TEST( both_feasible_arms )
 {
     BranchFixture f;
 
@@ -63,7 +63,7 @@ SYMSALA_TEST( symbolic_branches_evaluator_branch_forks_both_feasible_arms )
     } );
 }
 
-SYMSALA_TEST( symbolic_branches_forks_keep_memory_frames_and_scope_counters_independent )
+SYMSALA_TEST( independent_forks )
 {
     BranchFixture f;
 
@@ -98,7 +98,7 @@ SYMSALA_TEST( symbolic_branches_forks_keep_memory_frames_and_scope_counters_inde
     SYMSALA_CHECK( left.id != right.id );
 }
 
-SYMSALA_TEST( symbolic_branches_repeated_and_complementary_conditions_prune_contradictions )
+SYMSALA_TEST( contradiction_pruning )
 {
     BranchFixture f;
 
@@ -139,7 +139,7 @@ SYMSALA_TEST( symbolic_branches_repeated_and_complementary_conditions_prune_cont
     } );
 }
 
-SYMSALA_TEST( symbolic_branches_parent_constraints_are_inherited_before_sibling_guards )
+SYMSALA_TEST( inherited_constraints )
 {
     BranchFixture f;
 
@@ -163,7 +163,7 @@ SYMSALA_TEST( symbolic_branches_parent_constraints_are_inherited_before_sibling_
     }
 }
 
-SYMSALA_TEST( symbolic_branches_nested_conditions_keep_all_four_correlated_paths_feasible )
+SYMSALA_TEST( nested_paths )
 {
     BranchFixture f;
 
@@ -195,7 +195,7 @@ SYMSALA_TEST( symbolic_branches_nested_conditions_keep_all_four_correlated_paths
     } );
 }
 
-SYMSALA_TEST( symbolic_branches_equal_targets_do_not_discard_either_guard )
+SYMSALA_TEST( equal_targets )
 {
     BranchFixture f;
 
@@ -219,7 +219,7 @@ SYMSALA_TEST( symbolic_branches_equal_targets_do_not_discard_either_guard )
     }
 }
 
-SYMSALA_TEST( symbolic_branches_an_inconsistent_path_has_no_successor )
+SYMSALA_TEST( inconsistent_path )
 {
     BranchFixture f;
 
@@ -244,7 +244,7 @@ SYMSALA_TEST( symbolic_branches_an_inconsistent_path_has_no_successor )
     } );
 }
 
-SYMSALA_TEST( symbolic_branches_ordered_successors_keep_false_first_dfs_order )
+SYMSALA_TEST( false_first_order )
 {
     BranchFixture f;
 
@@ -264,7 +264,7 @@ SYMSALA_TEST( symbolic_branches_ordered_successors_keep_false_first_dfs_order )
     SYMSALA_CHECK( search.empty() );
 }
 
-SYMSALA_TEST( symbolic_branches_literal_and_simplified_conditions_do_not_query_the_solver )
+SYMSALA_TEST( constant_conditions )
 {
     for ( const auto value : { false, true } )
     {
@@ -305,7 +305,7 @@ SYMSALA_TEST( symbolic_branches_literal_and_simplified_conditions_do_not_query_t
     }
 }
 
-SYMSALA_TEST( symbolic_branches_invalid_conditions_leave_the_state_unchanged )
+SYMSALA_TEST( invalid_conditions )
 {
     BranchFixture f;
     smt::Context other( smt::ProviderKind::Z3 );
@@ -332,7 +332,7 @@ SYMSALA_TEST( symbolic_branches_invalid_conditions_leave_the_state_unchanged )
     } );
 }
 
-SYMSALA_TEST( symbolic_branches_terminal_states_cannot_branch_even_on_a_literal )
+SYMSALA_TEST( terminal_states )
 {
     BranchFixture f;
 
@@ -342,7 +342,7 @@ SYMSALA_TEST( symbolic_branches_terminal_states_cannot_branch_even_on_a_literal 
         f.fork( f.ctx.bool_val( true ) ) );
 }
 
-SYMSALA_TEST( symbolic_branches_one_unknown_arm )
+SYMSALA_TEST( one_unknown_arm )
 {
     for ( const auto unknown_at : { 1u, 2u } )
     {
@@ -396,7 +396,7 @@ SYMSALA_TEST( symbolic_branches_one_unknown_arm )
     }
 }
 
-SYMSALA_TEST( symbolic_branches_unknown_with_unsat_sibling )
+SYMSALA_TEST( unknown_and_unsat )
 {
     for ( const auto value : { false, true } )
     {
@@ -441,7 +441,7 @@ SYMSALA_TEST( symbolic_branches_unknown_with_unsat_sibling )
     }
 }
 
-SYMSALA_TEST( symbolic_branches_both_unknown_arms_are_retained_without_a_success )
+SYMSALA_TEST( both_unknown_arms )
 {
     FaultBranchFixture f;
 
@@ -470,7 +470,7 @@ SYMSALA_TEST( symbolic_branches_both_unknown_arms_are_retained_without_a_success
     }
 }
 
-SYMSALA_TEST( symbolic_branches_isolate_query_failure_from_feasible_sibling )
+SYMSALA_TEST( query_failure_isolation )
 {
     for ( const auto kind : { exec::QueryFailureKind::Unsupported,
         exec::QueryFailureKind::Failure } )

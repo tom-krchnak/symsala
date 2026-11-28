@@ -9,7 +9,7 @@ namespace sala::sym::test
 
 using D = Descriptor;
 
-SYMSALA_TEST( internal_calls_nested_calls_copy_typed_arguments_and_resume_once )
+SYMSALA_TEST( nested_calls )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -57,7 +57,7 @@ SYMSALA_TEST( internal_calls_nested_calls_copy_typed_arguments_and_resume_once )
     } );
 }
 
-SYMSALA_TEST( internal_calls_mutual_recursion )
+SYMSALA_TEST( mutual_recursion )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -129,7 +129,7 @@ SYMSALA_TEST( internal_calls_mutual_recursion )
     } );
 }
 
-SYMSALA_TEST( internal_calls_return_preserves_caller_memory_but_retires_callee_storage )
+SYMSALA_TEST( return_lifetimes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -177,7 +177,7 @@ SYMSALA_TEST( internal_calls_return_preserves_caller_memory_but_retires_callee_s
     } );
 }
 
-SYMSALA_TEST( internal_calls_argument_fault_does_not_enter_the_callee )
+SYMSALA_TEST( argument_fault )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -213,7 +213,7 @@ SYMSALA_TEST( internal_calls_argument_fault_does_not_enter_the_callee )
     } );
 }
 
-SYMSALA_TEST( internal_calls_argument_width )
+SYMSALA_TEST( argument_width )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -261,7 +261,7 @@ SYMSALA_TEST( internal_calls_argument_width )
     } );
 }
 
-SYMSALA_TEST( internal_calls_callee_fault_does_not_resume_the_caller )
+SYMSALA_TEST( callee_fault )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -299,7 +299,7 @@ SYMSALA_TEST( internal_calls_callee_fault_does_not_resume_the_caller )
     } );
 }
 
-SYMSALA_TEST( internal_calls_setup_resource_failure_propagates_without_entering )
+SYMSALA_TEST( setup_resource_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -338,7 +338,7 @@ SYMSALA_TEST( internal_calls_setup_resource_failure_propagates_without_entering 
     } );
 }
 
-SYMSALA_TEST( internal_calls_defined_nondet_name_executes_its_body )
+SYMSALA_TEST( defined_nondet_function )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -367,7 +367,7 @@ SYMSALA_TEST( internal_calls_defined_nondet_name_executes_its_body )
     } );
 }
 
-SYMSALA_TEST( internal_calls_initializer_can_call_an_internal_helper )
+SYMSALA_TEST( initializer_helper )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

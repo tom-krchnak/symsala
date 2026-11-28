@@ -7,7 +7,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( execution_queries_tuples_share_one_model_and_keep_unconstrained_inputs )
+SYMSALA_TEST( coherent_tuple_model )
 {
     QueriesFixture f;
 
@@ -49,7 +49,7 @@ SYMSALA_TEST( execution_queries_tuples_share_one_model_and_keep_unconstrained_in
         f.queries.get_values( invalid ) );
 }
 
-SYMSALA_TEST( execution_queries_statistics_count_queries_without_double_counting_must )
+SYMSALA_TEST( query_statistics )
 {
     QueriesFixture f;
 
@@ -128,7 +128,7 @@ SYMSALA_TEST( execution_queries_statistics_count_queries_without_double_counting
     } );
 }
 
-SYMSALA_TEST( execution_queries_result_accessors_distinguish_false_unsat_and_failure )
+SYMSALA_TEST( result_accessors )
 {
     exec::QueryResult< bool > answer = false;
     const auto &constant_answer = answer;
@@ -175,7 +175,7 @@ SYMSALA_TEST( execution_queries_result_accessors_distinguish_false_unsat_and_fai
         constant_failure.value() );
 }
 
-SYMSALA_TEST( execution_queries_literal_conditions )
+SYMSALA_TEST( literal_conditions )
 {
     QueriesFixture f;
 
@@ -192,7 +192,7 @@ SYMSALA_TEST( execution_queries_literal_conditions )
     } );
 }
 
-SYMSALA_TEST( execution_queries_unconstrained_boolean_may_be_either_value )
+SYMSALA_TEST( unconstrained_boolean )
 {
     QueriesFixture f;
 
@@ -204,7 +204,7 @@ SYMSALA_TEST( execution_queries_unconstrained_boolean_may_be_either_value )
     SYMSALA_CHECK( !f.answer( f.queries.must_be_true( !a ) ) );
 }
 
-SYMSALA_TEST( execution_queries_queries_respect_the_path_without_adding_facts_to_it )
+SYMSALA_TEST( unchanged_path )
 {
     QueriesFixture f;
 
@@ -229,7 +229,7 @@ SYMSALA_TEST( execution_queries_queries_respect_the_path_without_adding_facts_to
     } );
 }
 
-SYMSALA_TEST( execution_queries_sibling_and_empty_assumptions_replace_previous_queries )
+SYMSALA_TEST( replaced_assumptions )
 {
     QueriesFixture f;
 
@@ -249,7 +249,7 @@ SYMSALA_TEST( execution_queries_sibling_and_empty_assumptions_replace_previous_q
     }
 }
 
-SYMSALA_TEST( execution_queries_query_local_assumptions_do_not_become_path_constraints )
+SYMSALA_TEST( local_assumptions )
 {
     QueriesFixture f;
 
@@ -272,7 +272,7 @@ SYMSALA_TEST( execution_queries_query_local_assumptions_do_not_become_path_const
     } );
 }
 
-SYMSALA_TEST( execution_queries_contradictory_assumptions_keep_may_and_must_semantics )
+SYMSALA_TEST( contradictory_assumptions )
 {
     QueriesFixture f;
 
@@ -289,7 +289,7 @@ SYMSALA_TEST( execution_queries_contradictory_assumptions_keep_may_and_must_sema
     SYMSALA_CHECK( f.answer( f.queries.may_be_true( yes ) ) );
 }
 
-SYMSALA_TEST( execution_queries_literal_false_assumption_is_not_skipped )
+SYMSALA_TEST( false_assumption )
 {
     QueriesFixture f;
 
@@ -305,7 +305,7 @@ SYMSALA_TEST( execution_queries_literal_false_assumption_is_not_skipped )
     } );
 }
 
-SYMSALA_TEST( execution_queries_model_values_respect_correlated_assumptions )
+SYMSALA_TEST( correlated_model )
 {
     QueriesFixture f;
 
@@ -321,7 +321,7 @@ SYMSALA_TEST( execution_queries_model_values_respect_correlated_assumptions )
     } );
 }
 
-SYMSALA_TEST( execution_queries_returned_values_survive_later_queries_and_service_destruction )
+SYMSALA_TEST( returned_value_lifetime )
 {
     QueriesFixture f;
 
@@ -351,7 +351,7 @@ SYMSALA_TEST( execution_queries_returned_values_survive_later_queries_and_servic
     } );
 }
 
-SYMSALA_TEST( execution_queries_boolean_and_wide_bitvector_values )
+SYMSALA_TEST( boolean_and_wide_values )
 {
     QueriesFixture f;
 
@@ -376,7 +376,7 @@ SYMSALA_TEST( execution_queries_boolean_and_wide_bitvector_values )
     } );
 }
 
-SYMSALA_TEST( execution_queries_one_model_value_is_not_a_uniqueness_proof )
+SYMSALA_TEST( model_not_unique )
 {
     QueriesFixture f;
 
@@ -395,7 +395,7 @@ SYMSALA_TEST( execution_queries_one_model_value_is_not_a_uniqueness_proof )
         x == unique, fixed ) ) );
 }
 
-SYMSALA_TEST( execution_queries_typed_model_evaluation_rejects_programmer_sort_mistakes )
+SYMSALA_TEST( model_sort_validation )
 {
     QueriesFixture f;
 
@@ -419,7 +419,7 @@ SYMSALA_TEST( execution_queries_typed_model_evaluation_rejects_programmer_sort_m
         model.eval_bv( f.ctx.bool_val( true ) ) );
 }
 
-SYMSALA_TEST( execution_queries_independent_services_and_native_sessions_do_not_share_assertions )
+SYMSALA_TEST( independent_sessions )
 {
     QueriesFixture f;
 
@@ -441,7 +441,7 @@ SYMSALA_TEST( execution_queries_independent_services_and_native_sessions_do_not_
     SYMSALA_CHECK( f.answer( f.queries.must_be_true( a, first ) ) );
 }
 
-SYMSALA_TEST( execution_queries_native_model_snapshots_survive_moves_and_session_destruction )
+SYMSALA_TEST( native_model_lifetime )
 {
     QueriesFixture f;
 
@@ -481,7 +481,7 @@ SYMSALA_TEST( execution_queries_native_model_snapshots_survive_moves_and_session
     } );
 }
 
-SYMSALA_TEST( execution_queries_invalid_or_foreign_conditions_are_caller_errors )
+SYMSALA_TEST( invalid_conditions )
 {
     QueriesFixture f;
     smt::Context other( smt::ProviderKind::Z3 );
@@ -498,7 +498,7 @@ SYMSALA_TEST( execution_queries_invalid_or_foreign_conditions_are_caller_errors 
     SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
 }
 
-SYMSALA_TEST( execution_queries_invalid_assumptions_are_checked_even_for_literal_conditions )
+SYMSALA_TEST( invalid_assumptions )
 {
     QueriesFixture f;
     smt::Context other( smt::ProviderKind::Z3 );
@@ -521,7 +521,7 @@ SYMSALA_TEST( execution_queries_invalid_assumptions_are_checked_even_for_literal
     SYMSALA_CHECK( f.answer( f.queries.may_be_true( f.ctx.bool_val( true ) ) ) );
 }
 
-SYMSALA_TEST( execution_queries_invalid_or_foreign_value_terms_are_caller_errors )
+SYMSALA_TEST( invalid_value_terms )
 {
     QueriesFixture f;
 

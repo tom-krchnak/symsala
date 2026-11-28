@@ -5,7 +5,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( symbolic_realloc_preserves_the_exact_prefix_and_leaves_growth_uninitialized )
+SYMSALA_TEST( exact_prefix_and_growth )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -81,7 +81,7 @@ SYMSALA_TEST( symbolic_realloc_preserves_the_exact_prefix_and_leaves_growth_unin
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_handles_symbolic_allocation_sizes_and_bases )
+SYMSALA_TEST( allocation_sizes_and_bases )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -139,7 +139,7 @@ SYMSALA_TEST( symbolic_realloc_handles_symbolic_allocation_sizes_and_bases )
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_preserves_conditionally_initialized_bytes )
+SYMSALA_TEST( conditional_initializedness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -188,7 +188,7 @@ SYMSALA_TEST( symbolic_realloc_preserves_conditionally_initialized_bytes )
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_uses_an_unsigned_minimum_for_large_old_extents )
+SYMSALA_TEST( unsigned_prefix_minimum )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -226,7 +226,7 @@ SYMSALA_TEST( symbolic_realloc_uses_an_unsigned_minimum_for_large_old_extents )
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_validates_every_alias_and_conditional_lifetime )
+SYMSALA_TEST( aliases_and_lifetimes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -302,7 +302,7 @@ SYMSALA_TEST( symbolic_realloc_validates_every_alias_and_conditional_lifetime )
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_zero_size_does_not_need_capacity_or_allocate )
+SYMSALA_TEST( zero_size_at_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -349,7 +349,7 @@ SYMSALA_TEST( symbolic_realloc_zero_size_does_not_need_capacity_or_allocate )
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_null_with_symbolic_size_keeps_zero_and_failure_unchanged )
+SYMSALA_TEST( null_source )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -390,7 +390,7 @@ SYMSALA_TEST( symbolic_realloc_null_with_symbolic_size_keeps_zero_and_failure_un
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_wide_extent_failure_keeps_the_source_and_fault_priority )
+SYMSALA_TEST( wide_extent_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -426,7 +426,7 @@ SYMSALA_TEST( symbolic_realloc_wide_extent_failure_keeps_the_source_and_fault_pr
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_narrow_lengths_partition_capacity_without_losing_old_bytes )
+SYMSALA_TEST( narrow_extent_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -476,7 +476,7 @@ SYMSALA_TEST( symbolic_realloc_narrow_lengths_partition_capacity_without_losing_
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_copies_internal_bytes_and_gives_the_new_object_default_permissions )
+SYMSALA_TEST( internal_copy_permissions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -516,7 +516,7 @@ SYMSALA_TEST( symbolic_realloc_copies_internal_bytes_and_gives_the_new_object_de
     } );
 }
 
-SYMSALA_TEST( symbolic_realloc_does_not_accept_an_absent_allocation_record )
+SYMSALA_TEST( absent_allocation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

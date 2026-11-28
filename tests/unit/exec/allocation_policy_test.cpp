@@ -9,7 +9,7 @@
 namespace sala::sym::test
 {
 
-SYMSALA_TEST( allocation_failure_policy )
+SYMSALA_TEST( policy_modes )
 {
     SYMSALA_CHECK_EQUAL( {
         .actual = ExecConfig{}.alloc_failure,
@@ -17,7 +17,7 @@ SYMSALA_TEST( allocation_failure_policy )
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_heap_success_and_null )
+SYMSALA_TEST( heap_success_and_null )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -92,7 +92,7 @@ SYMSALA_TEST( allocation_failure_policy_heap_success_and_null )
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_never_fail_does_not_create_a_choice )
+SYMSALA_TEST( never_fail )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -110,7 +110,7 @@ SYMSALA_TEST( allocation_failure_policy_never_fail_does_not_create_a_choice )
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_zero_initialization_is_only_installed_on_success )
+SYMSALA_TEST( success_only_initialization )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -148,7 +148,7 @@ SYMSALA_TEST( allocation_failure_policy_zero_initialization_is_only_installed_on
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_null_does_not_hide_capacity_incompleteness )
+SYMSALA_TEST( null_and_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -207,7 +207,7 @@ SYMSALA_TEST( allocation_failure_policy_null_does_not_hide_capacity_incompletene
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_symbolic_size_keeps_three_distinct_outcomes )
+SYMSALA_TEST( symbolic_size_outcomes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -265,7 +265,7 @@ SYMSALA_TEST( allocation_failure_policy_symbolic_size_keeps_three_distinct_outco
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_independent_allocations_have_all_four_choice_combinations )
+SYMSALA_TEST( independent_choices )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -303,7 +303,7 @@ SYMSALA_TEST( allocation_failure_policy_independent_allocations_have_all_four_ch
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_failed_realloc_preserves_old_object )
+SYMSALA_TEST( realloc_failure_snapshot )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -389,7 +389,7 @@ SYMSALA_TEST( allocation_failure_policy_failed_realloc_preserves_old_object )
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_realloc_zero_frees_without_a_spurious_failure_choice )
+SYMSALA_TEST( realloc_zero )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -412,7 +412,7 @@ SYMSALA_TEST( allocation_failure_policy_realloc_zero_frees_without_a_spurious_fa
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_realloc_null_uses_the_same_allocation_choice )
+SYMSALA_TEST( realloc_null )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -447,7 +447,7 @@ SYMSALA_TEST( allocation_failure_policy_realloc_null_uses_the_same_allocation_ch
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_invalid_and_unsupported_reallocs_do_not_become_null )
+SYMSALA_TEST( realloc_errors )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -477,7 +477,7 @@ SYMSALA_TEST( allocation_failure_policy_invalid_and_unsupported_reallocs_do_not_
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_malloc_instruction_writes_both_results_and_advances_once )
+SYMSALA_TEST( malloc_continuations )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -525,7 +525,7 @@ SYMSALA_TEST( allocation_failure_policy_malloc_instruction_writes_both_results_a
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_malloc_capacity_is_incomplete_even_with_a_completed_null_path )
+SYMSALA_TEST( malloc_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -591,7 +591,7 @@ SYMSALA_TEST( allocation_failure_policy_malloc_capacity_is_incomplete_even_with_
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_stack_and_bootstrap_allocations_do_not_use_heap_failure_policy )
+SYMSALA_TEST( non_heap_allocations )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -620,7 +620,7 @@ SYMSALA_TEST( allocation_failure_policy_stack_and_bootstrap_allocations_do_not_u
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_configuration_rejects_unreplayable_test_generation )
+SYMSALA_TEST( unreplayable_generation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -646,7 +646,7 @@ SYMSALA_TEST( allocation_failure_policy_configuration_rejects_unreplayable_test_
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_symbolic_realloc_preserves_null_failures_and_zero_size )
+SYMSALA_TEST( symbolic_realloc_zero_and_null )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -732,7 +732,7 @@ SYMSALA_TEST( allocation_failure_policy_symbolic_realloc_preserves_null_failures
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_symbolic_realloc_keeps_invalid_targets_out_of_null_choices )
+SYMSALA_TEST( symbolic_realloc_invalid_targets )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -805,7 +805,7 @@ SYMSALA_TEST( allocation_failure_policy_symbolic_realloc_keeps_invalid_targets_o
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_never_adds_null_to_symbolic_realloc )
+SYMSALA_TEST( symbolic_realloc_never_fail )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -835,7 +835,7 @@ SYMSALA_TEST( allocation_failure_policy_never_adds_null_to_symbolic_realloc )
     } );
 }
 
-SYMSALA_TEST( allocation_failure_policy_symbolic_realloc_capacity_does_not_retire_on_failure )
+SYMSALA_TEST( symbolic_realloc_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {

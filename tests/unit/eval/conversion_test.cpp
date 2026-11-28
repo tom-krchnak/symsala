@@ -134,7 +134,7 @@ SYMSALA_TEST( extend )
     check_symbolic_conversion_case( Opcode::EXTEND, 8, 64, 64 );
 }
 
-SYMSALA_TEST( extend_signed_symbolic_8_to_64_sign )
+SYMSALA_TEST( symbolic_sign_extension )
 {
     constexpr std::array< std::array< unsigned, 2 >, 5 > sizes
     { {
@@ -193,7 +193,7 @@ SYMSALA_TEST( truncate )
     }
 }
 
-SYMSALA_TEST( truncate_unsigned_symbolic_64_to_16_low_bits )
+SYMSALA_TEST( symbolic_low_bits )
 {
     constexpr std::array< std::array< unsigned, 2 >, 5 > sizes
     { {

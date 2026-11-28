@@ -15,6 +15,7 @@ target_sources(symsala-lib
 
         query/queries.cpp
         query/queries.hpp
+        query/range_facts.hpp
         query/result.hpp
 
         mem/memory.cpp

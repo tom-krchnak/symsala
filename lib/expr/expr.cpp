@@ -84,6 +84,11 @@ Expr Expr::child( u32 index ) const
     return Expr( _owner, ctx().backend().child( _handle, index ) );
 }
 
+u32 Expr::parameter( u32 index ) const
+{
+    return ctx().backend().param( _handle, index );
+}
+
 opt< u64 > Expr::numeral_u64() const
 {
     return ctx().backend().numeral_u64( _handle );

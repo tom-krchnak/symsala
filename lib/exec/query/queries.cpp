@@ -3,6 +3,7 @@
 #include "core/error.hpp"
 #include "expr/context.hpp"
 #include "smt/error.hpp"
+#include "exec/query/range_facts.hpp"
 
 #include <chrono>
 #include <type_traits>
@@ -101,7 +102,7 @@ void Queries::check_expr( const Expr &expr ) const
         "query expression belongs to a different context" );
 }
 
-void Queries::reset( view< Expr > assumptions )
+void Queries::reset( view< Expr > assumptions, bool search )
 {
     for ( const auto &assumption : assumptions )
     {
@@ -111,7 +112,20 @@ void Queries::reset( view< Expr > assumptions )
 
     _solver.reset();
     for ( const auto &assumption : assumptions )
-        _solver.add( assumption );
+    {
+        _solver.add( search
+            ? query_ranges::normalize_div_eq( assumption )
+            : assumption );
+    }
+
+    if ( search )
+    {
+        for ( const auto &assumption : assumptions )
+        {
+            query_ranges::for_square_facts( assumption,
+                [ & ]( const Expr &fact ) { _solver.add( fact ); } );
+        }
+    }
 }
 
 QueryFailure Queries::unknown() const
@@ -131,8 +145,10 @@ QueryResult< bool > Queries::may_be_true(
 
     return measure_query< bool >( _stats, [ & ]() -> QueryResult< bool >
     {
-        reset( assumptions );
-        _solver.add( condition );
+        reset( assumptions, true );
+        _solver.add( query_ranges::normalize_div_eq( condition ) );
+        query_ranges::for_square_facts( condition,
+            [ & ]( const Expr &fact ) { _solver.add( fact ); } );
 
         switch ( _solver.check() )
         {

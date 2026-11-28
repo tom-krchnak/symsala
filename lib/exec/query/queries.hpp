@@ -25,7 +25,6 @@ struct Queries
     // UNSAT(assumptions && !condition); vacuously true on an inconsistent path.
     QueryResult< bool > must_be_true( const Expr &, view< Expr > assumptions = {} );
 
-    // One model value, not a proof of uniqueness.
     QueryResult< Expr > get_value( const Expr &, view< Expr > assumptions = {} );
 
     QueryResult< std::vector< Expr > > get_values( view< Expr >,
@@ -34,7 +33,7 @@ struct Queries
 private:
 
     void check_expr( const Expr & ) const;
-    void reset( view< Expr > assumptions );
+    void reset( view< Expr > assumptions, bool search = false );
 
     QueryFailure unknown() const;
 

@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/symbolic_pointer.hpp"
 #include "eval/fixture/evaluator.hpp"
@@ -38,80 +39,65 @@ SYMSALA_TEST( source_and_neighbors )
 
 SYMSALA_TEST( memmove_snapshots )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array backward_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, backward_cases ),
+        [ & ]( u32 bits, const auto backward )
     {
-        for ( const auto backward : { false, true } )
+        MemoryFixture f( bits );
+
+        const auto address = f.allocate( 16 );
+        seed_bytes( f, address, 16 );
+        const u64 dst = backward ? 2 : 0;
+        const u64 src = backward ? 0 : 2;
+
+        f.copy( f.offset( address, dst ), f.offset( address, src ),
+            8, mem::OverlapPolicy::Allow );
+
+        for ( u64 i = 0; i < 16; ++i )
         {
-            const char *memmove_case = backward
-                ? "memmove_backward_snapshot"
-                : "memmove_forward_snapshot";
+            const auto expected = i >= dst && i - dst < 8
+                ? src + i - dst
+                : i;
 
-            subtest( memmove_case, [ = ]
-            {
-                MemoryFixture f( bits );
-
-                const auto address = f.allocate( 16 );
-                seed_bytes( f, address, 16 );
-                const u64 dst = backward ? 2 : 0;
-                const u64 src = backward ? 0 : 2;
-
-                f.copy( f.offset( address, dst ), f.offset( address, src ),
-                    8, mem::OverlapPolicy::Allow );
-
-                for ( u64 i = 0; i < 16; ++i )
-                {
-                    const auto expected = i >= dst && i - dst < 8
-                        ? src + i - dst
-                        : i;
-
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = f.load( f.offset( address, i ), 1 ).numeral_u64(),
-                        .expected = expected,
-                    } );
-                }
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.load( f.offset( address, i ), 1 ).numeral_u64(),
+                .expected = expected,
             } );
-
         }
     } );
 }
 
 SYMSALA_TEST( memcpy_overlap )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array backward_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, backward_cases ),
+        [ & ]( u32 bits, const auto backward )
     {
-        for ( const auto backward : { false, true } )
-        {
-            const char *memcpy_case = backward
-                ? "memcpy_rejects_backward_overlap"
-                : "memcpy_rejects_forward_overlap";
+        MemoryFixture f( bits );
 
-            subtest( memcpy_case, [ = ]
-            {
-                MemoryFixture f( bits );
+        const auto address = f.allocate( 8 );
+        f.store( address, f.ctx.bv_val( 0x0807060504030201ULL, 64 ) );
+        const auto dst = backward
+            ? f.offset( address, 1 )
+            : address;
+        const auto src = backward
+            ? address
+            : f.offset( address, 1 );
 
-                const auto address = f.allocate( 8 );
-                f.store( address, f.ctx.bv_val( 0x0807060504030201ULL, 64 ) );
-                const auto dst = backward
-                    ? f.offset( address, 1 )
-                    : address;
-                const auto src = backward
-                    ? address
-                    : f.offset( address, 1 );
+        const auto result = f.memory.copy( std::move( f.state ),
+            dst, src, f.pointer( 7 ), mem::OverlapPolicy::Disallow );
 
-                const auto result = f.memory.copy( std::move( f.state ),
-                    dst, src, f.pointer( 7 ), mem::OverlapPolicy::Disallow );
+        f.check_fault( {
+            .step = result,
+            .expected = mem::FaultKind::OverlappingCopy,
+        } );
 
-                f.check_fault( {
-                    .step = result,
-                    .expected = mem::FaultKind::OverlappingCopy,
-                } );
-
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.load( address, 8 ).numeral_u64(),
-                    .expected = 0x0807060504030201ULL,
-                } );
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.load( address, 8 ).numeral_u64(),
+            .expected = 0x0807060504030201ULL,
+        } );
     } );
 }
 
@@ -162,7 +148,8 @@ SYMSALA_TEST( touching_ranges )
 
 SYMSALA_TEST( uninitialized_bytes )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -183,7 +170,10 @@ SYMSALA_TEST( uninitialized_bytes )
             .actual = f.load( f.offset( dst, 3 ), 1 ).numeral_u64(),
             .expected = 0xcdu,
         } );
-        for ( const auto offset : { 1u, 2u } )
+        const std::array offset_cases = { 1u, 2u };
+
+        for_subtests( combinations( offset_cases ),
+            [ & ]( const auto offset )
         {
             const auto uninitialized_step = f.memory.load( std::move( f.state ),
                 f.offset( dst, offset ), f.load_spec( 1 ) );
@@ -192,13 +182,14 @@ SYMSALA_TEST( uninitialized_bytes )
                 .step = uninitialized_step,
                 .expected = mem::FaultKind::Uninitialized,
             } );
-        }
+        } );
     } );
 }
 
 SYMSALA_TEST( uninitialized_overlap )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -218,7 +209,10 @@ SYMSALA_TEST( uninitialized_overlap )
             .expected = 0xbbu,
         } );
 
-        for ( const auto offset : { 0u, 1u, 3u, 5u } )
+        const std::array offset_cases = { 0u, 1u, 3u, 5u };
+
+        for_subtests( combinations( offset_cases ),
+            [ & ]( const auto offset )
         {
             const auto uninitialized_step = f.memory.load( std::move( f.state ),
                 f.offset( address, offset ), f.load_spec( 1 ) );
@@ -227,7 +221,7 @@ SYMSALA_TEST( uninitialized_overlap )
                 .step = uninitialized_step,
                 .expected = mem::FaultKind::Uninitialized,
             } );
-        }
+        } );
     } );
 }
 
@@ -391,7 +385,8 @@ SYMSALA_TEST( source_and_destination_permissions )
 
 SYMSALA_TEST( retired_ranges )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -402,7 +397,10 @@ SYMSALA_TEST( retired_ranges )
         f.deallocate( heap );
         f.retire_scope( 7 );
 
-        for ( const auto &dead : { heap, stack } )
+        const std::array dead_cases = { heap, stack };
+
+        for_subtests( combinations( dead_cases ),
+            [ & ]( const auto &dead )
         {
             const auto use_after_lifetime_step = f.memory.copy( std::move( f.state ),
                 live, dead, f.pointer( 4 ), mem::OverlapPolicy::Allow );
@@ -427,7 +425,7 @@ SYMSALA_TEST( retired_ranges )
                 .step = use_after_lifetime_step_3,
                 .expected = mem::FaultKind::UseAfterLifetime,
             } );
-        }
+        } );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.load( live, 4 ).numeral_u64(),
@@ -601,44 +599,37 @@ SYMSALA_TEST( address_wraparound )
 
 SYMSALA_TEST( forked_cross_page_moves )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array backward_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, backward_cases ),
+        [ & ]( u32 bits, const auto backward )
     {
-        for ( const auto backward : { false, true } )
+        MemoryFixture f( bits );
+
+        const auto address = f.allocate( 300,
+            mem::StorageDuration::Heap, mem::InitialContents::Symbolic );
+        auto child = f.memory.fork( f.state );
+        const u64 dst = backward ? 1 : 0;
+        const u64 src = backward ? 0 : 1;
+
+        MemoryFixture::accept( child, f.memory.copy( std::move( child ),
+            f.offset( address, dst ), f.offset( address, src ), f.pointer( 299 ),
+            mem::OverlapPolicy::Allow ) );
+
+        for ( u64 i = 0; i < 300; ++i )
         {
-            const char *forked_cross_page_case = backward
-                ? "forked_cross_page_backward_move"
-                : "forked_cross_page_forward_move";
+            const auto index = i >= dst && i - dst < 299
+                ? src + i - dst
+                : i;
+            const auto expected = f.load( f.offset( address, index ), 1 );
 
-            subtest( forked_cross_page_case, [ = ]
-            {
-                MemoryFixture f( bits );
+            const auto actual = MemoryFixture::accept( child,
+                f.memory.load( std::move( child ), f.offset( address, i ),
+                f.load_spec( 1 ) ) );
 
-                const auto address = f.allocate( 300,
-                    mem::StorageDuration::Heap, mem::InitialContents::Symbolic );
-                auto child = f.memory.fork( f.state );
-                const u64 dst = backward ? 1 : 0;
-                const u64 src = backward ? 0 : 1;
-
-                MemoryFixture::accept( child, f.memory.copy( std::move( child ),
-                    f.offset( address, dst ), f.offset( address, src ), f.pointer( 299 ),
-                    mem::OverlapPolicy::Allow ) );
-
-                for ( u64 i = 0; i < 300; ++i )
-                {
-                    const auto index = i >= dst && i - dst < 299
-                        ? src + i - dst
-                        : i;
-                    const auto expected = f.load( f.offset( address, index ), 1 );
-
-                    const auto actual = MemoryFixture::accept( child,
-                        f.memory.load( std::move( child ), f.offset( address, i ),
-                        f.load_spec( 1 ) ) );
-
-                    SYMSALA_CHECK_EXPR( f.solvers, {
-                        .actual = actual,
-                        .expected = expected,
-                    } );
-                }
+            SYMSALA_CHECK_EXPR( f.solvers, {
+                .actual = actual,
+                .expected = expected,
             } );
         }
     } );
@@ -679,50 +670,45 @@ SYMSALA_TEST( path_isolation )
 
 SYMSALA_TEST( memmove_instruction )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array move_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, move_cases ),
+        [ & ]( u32 bits, const auto move )
     {
-        for ( const auto move : { false, true } )
-        {
-            subtest( ( move
-                ? "MEMMOVE_instruction"
-                : "MEMCPY_instruction" ), [ = ]
-            {
-                EvaluatorFixture f( { pointer_bytes( bits ),
-                    pointer_bytes( bits ), 1 }, {}, bits );
+        EvaluatorFixture f( { pointer_bytes( bits ),
+            pointer_bytes( bits ), 1 }, {}, bits );
 
-                const auto src = f.memory->allocate( *f.state,
-                    mem::AllocRequest{ .size = f.value( 4, bits ) } );
-                const auto dst = f.memory->allocate( *f.state,
-                    mem::AllocRequest{ .size = f.value( 4, bits ) } );
+        const auto src = f.memory->allocate( *f.state,
+            mem::AllocRequest{ .size = f.value( 4, bits ) } );
+        const auto dst = f.memory->allocate( *f.state,
+            mem::AllocRequest{ .size = f.value( 4, bits ) } );
 
-                f.memory->store( *f.state, src, 4, f.value( 0xabcdef, 32 ) );
-                f.set_local( 0, dst );
-                f.set_local( 1, src );
-                f.set_local( 2, 4 );
-                f.add( move ? Opcode::MEMMOVE : Opcode::MEMCPY, {
-                    { 0, Descriptor::LOCAL },
-                    { 1, Descriptor::LOCAL },
-                    { 2, Descriptor::LOCAL } } );
+        f.memory->store( *f.state, src, 4, f.value( 0xabcdef, 32 ) );
+        f.set_local( 0, dst );
+        f.set_local( 1, src );
+        f.set_local( 2, 4 );
+        f.add( move ? Opcode::MEMMOVE : Opcode::MEMCPY, {
+            { 0, Descriptor::LOCAL },
+            { 1, Descriptor::LOCAL },
+            { 2, Descriptor::LOCAL } } );
 
-                const auto result = f.evaluator->step( *f.state );
+        const auto result = f.evaluator->step( *f.state );
 
-                SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state->frame().loc.instr,
-                    .expected = 0u,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.memory->load( *f.state, dst, 4 )
-                        .numeral_u64(),
-                    .expected = 0xabcdefu,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.memory->load( *f.state, src, 4 )
-                        .numeral_u64(),
-                    .expected = 0xabcdefu,
-                } );
-            } );
-        }
+        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state->frame().loc.instr,
+            .expected = 0u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.memory->load( *f.state, dst, 4 )
+                .numeral_u64(),
+            .expected = 0xabcdefu,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.memory->load( *f.state, src, 4 )
+                .numeral_u64(),
+            .expected = 0xabcdefu,
+        } );
     } );
 }
 

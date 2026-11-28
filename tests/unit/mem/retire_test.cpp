@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory.hpp"
 #include "eval/fixture/evaluator.hpp"
@@ -34,7 +35,8 @@ SYMSALA_TEST( empty_or_unknown_scope )
 
 SYMSALA_TEST( whole_scope_retirement )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -46,7 +48,10 @@ SYMSALA_TEST( whole_scope_retirement )
 
         f.retire_scope( 7 );
 
-        for ( const auto &address : { first, second, last, f.offset( last, 299 ) } )
+        const std::array address_cases = { first, second, last, f.offset( last, 299 ) };
+
+        for_subtests( combinations( address_cases ),
+            [ & ]( const auto &address )
         {
             const auto use_after_lifetime_step = f.memory.load(
                 std::move( f.state ), address, f.load_spec( 1 ) );
@@ -63,7 +68,7 @@ SYMSALA_TEST( whole_scope_retirement )
                 .step = use_after_lifetime_step_2,
                 .expected = mem::FaultKind::UseAfterLifetime,
             } );
-        }
+        } );
     } );
 }
 
@@ -126,14 +131,21 @@ SYMSALA_TEST( interleaved_scopes )
 
 SYMSALA_TEST( non_stack_objects )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
         const auto stack = f.allocate_stack( 4, 5 );
 
-        for ( const auto duration : { mem::StorageDuration::Heap,
-            mem::StorageDuration::Global } )
+        const std::array duration_cases =
+            {
+                mem::StorageDuration::Heap,
+                mem::StorageDuration::Global,
+            };
+
+        for_subtests( combinations( duration_cases ),
+            [ & ]( const auto duration )
         {
             mem::AllocRequest request
             {
@@ -150,7 +162,7 @@ SYMSALA_TEST( non_stack_objects )
                 .actual = f.load( address, 4 ).numeral_u64(),
                 .expected = 0u,
             } );
-        }
+        } );
 
         const auto use_after_lifetime_step = f.memory.load(
             std::move( f.state ), stack, f.load_spec( 1 ) );
@@ -339,7 +351,8 @@ SYMSALA_TEST( path_isolation )
 
 SYMSALA_TEST( frame_slot_lifetimes )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         EvaluatorFixture f( { 4 }, {}, bits );
 
@@ -352,7 +365,10 @@ SYMSALA_TEST( frame_slot_lifetimes )
         const auto &allocator = f.allocator( f.state->mem );
 
         SYMSALA_CHECK( scope != 0 );
-        for ( const auto &address : { local, parameter } )
+        const std::array address_cases = { local, parameter };
+
+        for_subtests( combinations( address_cases ),
+            [ & ]( const auto &address )
         {
             const auto *allocation = allocator.find( *address.numeral_u64() );
 
@@ -367,7 +383,7 @@ SYMSALA_TEST( frame_slot_lifetimes )
             } );
             SYMSALA_CHECK_THROWS_AS( exc::Error,
                 f.memory->deallocate( *f.state, address ) );
-        }
+        } );
     } );
 }
 

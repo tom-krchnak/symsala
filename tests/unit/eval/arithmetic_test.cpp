@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/evaluator.hpp"
 #include "utils.hpp"
@@ -168,25 +169,26 @@ SYMSALA_TEST( integer_ops )
 
 SYMSALA_TEST( neg_unsupported )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         const auto sign = u64( 1 ) << ( bits - 1 );
         const auto one = bits == 32
             ? u64( 0x3f800000 )
             : u64( 0x3ff0000000000000 );
 
-        for ( const auto input : { u64( 0 ), sign, one, sign | one } )
+        const std::array input_cases = { u64( 0 ), sign, one, sign | one };
+
+        for_subtests( combinations( input_cases ),
+            [ & ]( const auto input )
         {
-            subtest( concat( "NEG_unsupported_", bits, '_', input ), [ = ]
-            {
-                EvaluatorFixture f{ { bits / 8, bits / 8 } };
+            EvaluatorFixture f{ { bits / 8, bits / 8 } };
 
-                f.set_local( 0, input );
-                f.add_unary( Opcode::NEG, 1, 0, f_mod );
+            f.set_local( 0, input );
+            f.add_unary( Opcode::NEG, 1, 0, f_mod );
 
-                f.evaluator->check_unsupported( *f.state );
-            } );
-        }
+            f.evaluator->check_unsupported( *f.state );
+        } );
     } );
 }
 
@@ -343,7 +345,10 @@ SYMSALA_TEST( symbolic_right_shift )
 
 SYMSALA_TEST( integer_comparisons )
 {
-    for ( const auto bits : { 8u, 16u, 32u, 64u } )
+    const std::array bits_cases = { 8u, 16u, 32u, 64u };
+
+    for_subtests( combinations( bits_cases ),
+        [ & ]( const auto bits )
     {
         const auto high = u64( 1 ) << ( bits - 1 );
         const auto low = high - 1;
@@ -354,7 +359,10 @@ SYMSALA_TEST( integer_comparisons )
         check_comparison_case( Opcode::UNEQUAL, u_mod, high, high, bits, false );
         check_comparison_case( Opcode::UNEQUAL, u_mod, high, low, bits, true );
 
-        for ( const auto mod : { u_mod, s_mod } )
+        const std::array mod_cases = { u_mod, s_mod };
+
+        for_subtests( combinations( mod_cases ),
+            [ & ]( const auto mod )
         {
             constexpr auto lt = Opcode::LESS, le = Opcode::LESS_EQUAL,
                 gt = Opcode::GREATER, ge = Opcode::GREATER_EQUAL;
@@ -376,8 +384,8 @@ SYMSALA_TEST( integer_comparisons )
             check_comparison_case( ge, mod, high, low, bits, !high_less );
             check_comparison_case( ge, mod, high, high, bits, true );
             check_comparison_case( ge, mod, low, high, bits, high_less );
-        }
-    }
+        } );
+    } );
 }
 
 SYMSALA_TEST( signed_high_bit_comparison )

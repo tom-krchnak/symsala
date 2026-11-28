@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/symbolic_pointer.hpp"
 #include "eval/fixture/evaluator.hpp"
@@ -25,7 +26,8 @@ SYMSALA_TEST( surrounding_bytes )
 
 SYMSALA_TEST( initialized_range )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -38,7 +40,10 @@ SYMSALA_TEST( initialized_range )
             .expected = 0x7b7b7b7bu,
         } );
 
-        for ( const auto offset : { 0u, 1u, 6u, 7u } )
+        const std::array offset_cases = { 0u, 1u, 6u, 7u };
+
+        for_subtests( combinations( offset_cases ),
+            [ & ]( const auto offset )
         {
             const auto byte = f.memory.load( f.memory.fork( f.state ),
                 f.offset( address, offset ), f.load_spec( 1 ) );
@@ -47,7 +52,7 @@ SYMSALA_TEST( initialized_range )
                 .step = byte,
                 .expected = mem::FaultKind::Uninitialized,
             } );
-        }
+        } );
     } );
 }
 
@@ -72,7 +77,8 @@ SYMSALA_TEST( page_boundaries )
 
 SYMSALA_TEST( repeated_symbolic_byte )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -83,13 +89,16 @@ SYMSALA_TEST( repeated_symbolic_byte )
 
         f.fill( address, byte, 4 );
 
-        for ( u64 offset = 0; offset < 4; ++offset )
+        const std::array offset_cases = { 0u, 1u, 2u, 3u };
+
+        for_subtests( combinations( offset_cases ),
+            [ & ]( u64 offset )
         {
             SYMSALA_CHECK_EXPR( f.solvers, {
                 .actual = f.load( f.offset( address, offset ), 1 ),
                 .expected = byte,
             } );
-        }
+        } );
         SYMSALA_CHECK_EXPR( f.solvers, {
             .actual = f.load( address, 4 ),
             .expected = expected,
@@ -118,120 +127,109 @@ SYMSALA_TEST( simplified_byte )
 
 SYMSALA_TEST( empty_range )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array kind_cases = { 0u, 1u, 2u, 3u };
+
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, const auto kind )
     {
-        for ( const auto kind : { 0u, 1u, 2u, 3u } )
-        {
-            subtest( std::to_string( bits ) + '_' + std::to_string( kind ), [ = ]
-            {
-                MemoryFixture f( bits );
+        MemoryFixture f( bits );
 
-                const auto empty = f.allocate( 0 );
-                const auto dead = f.allocate( 4 );
-                const auto symbolic = f.symbolic_pointer( "unused_fill" );
-                const auto address = kind == 0
-                    ? f.pointer( 0 )
-                    : kind == 1
-                        ? empty
-                        : kind == 2
-                            ? dead
-                            : symbolic;
-                const auto byte = f.ctx.bv_val( 0xab, 8 );
-                f.deallocate( dead );
+        const auto empty = f.allocate( 0 );
+        const auto dead = f.allocate( 4 );
+        const auto symbolic = f.symbolic_pointer( "unused_fill" );
+        const auto address = kind == 0
+            ? f.pointer( 0 )
+            : kind == 1
+                ? empty
+                : kind == 2
+                    ? dead
+                    : symbolic;
+        const auto byte = f.ctx.bv_val( 0xab, 8 );
+        f.deallocate( dead );
 
-                const auto step = f.memory.fill(
-                    f.memory.fork( f.state ), address, byte, f.pointer( 0 ) );
+        const auto step = f.memory.fill(
+            f.memory.fork( f.state ), address, byte, f.pointer( 0 ) );
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = step.size(),
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK( step.first.guard.is_true() );
-                SYMSALA_CHECK( step.first.is_success() );
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = step.size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK( step.first.guard.is_true() );
+        SYMSALA_CHECK( step.first.is_success() );
     } );
 }
 
 SYMSALA_TEST( invalid_range_atomicity )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array kind_cases = { 0u, 1u, 2u };
+
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, const auto kind )
     {
-        for ( const auto kind : { 0u, 1u, 2u } )
-        {
-            subtest( std::to_string( bits ) + '_' + std::to_string( kind ), [ = ]
-            {
-                MemoryFixture f( bits );
+        MemoryFixture f( bits );
 
-                const auto address = f.allocate( 4 );
-                const auto next = f.allocate( 4 );
-                const auto byte = f.ctx.bv_val( 0xff, 8 );
-                const auto destination = kind == 0
-                    ? f.offset( address, 3 )
-                    : kind == 1
-                        ? address
-                        : f.pointer( 0 );
-                const auto length = f.pointer( kind == 0
-                    ? 2
-                    : kind == 1
-                        ? f.memory.layout().max()
-                        : 1 );
-                const auto expected = kind == 2
-                    ? mem::FaultKind::InvalidAccess
-                    : mem::FaultKind::OutOfBounds;
-                f.store( address, f.ctx.bv_val( 17, 32 ) );
+        const auto address = f.allocate( 4 );
+        const auto next = f.allocate( 4 );
+        const auto byte = f.ctx.bv_val( 0xff, 8 );
+        const auto destination = kind == 0
+            ? f.offset( address, 3 )
+            : kind == 1
+                ? address
+                : f.pointer( 0 );
+        const auto length = f.pointer( kind == 0
+            ? 2
+            : kind == 1
+                ? f.memory.layout().max()
+                : 1 );
+        const auto expected = kind == 2
+            ? mem::FaultKind::InvalidAccess
+            : mem::FaultKind::OutOfBounds;
+        f.store( address, f.ctx.bv_val( 17, 32 ) );
 
-                const auto step = f.memory.fill(
-                    std::move( f.state ), destination, byte, length );
+        const auto step = f.memory.fill(
+            std::move( f.state ), destination, byte, length );
 
-                f.check_fault( {
-                    .step = step,
-                    .expected = expected,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.load( address, 4 ).numeral_u64(),
-                    .expected = 17u,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.load( next, 4 ).numeral_u64(),
-                    .expected = 0u,
-                } );
-            } );
-        }
+        f.check_fault( {
+            .step = step,
+            .expected = expected,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.load( address, 4 ).numeral_u64(),
+            .expected = 17u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.load( next, 4 ).numeral_u64(),
+            .expected = 0u,
+        } );
     } );
 }
 
 SYMSALA_TEST( retired_storage )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array stack_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, stack_cases ),
+        [ & ]( u32 bits, const auto stack )
     {
-        for ( const auto stack : { false, true } )
-        {
-            subtest( std::to_string( bits ) + ( stack
-                ? "_stack"
-                : "_heap" ), [ = ]
-            {
-                MemoryFixture f( bits );
+        MemoryFixture f( bits );
 
-                const auto address = stack
-                    ? f.allocate_stack( 4, 7 )
-                    : f.allocate( 4 );
-                const auto byte = f.ctx.bv_val( 1, 8 );
+        const auto address = stack
+            ? f.allocate_stack( 4, 7 )
+            : f.allocate( 4 );
+        const auto byte = f.ctx.bv_val( 1, 8 );
 
-                if ( stack )
-                    f.retire_scope( 7 );
-                else
-                    f.deallocate( address );
+        if ( stack )
+            f.retire_scope( 7 );
+        else
+            f.deallocate( address );
 
-                const auto step = f.memory.fill(
-                    std::move( f.state ), address, byte, f.pointer( 4 ) );
+        const auto step = f.memory.fill(
+            std::move( f.state ), address, byte, f.pointer( 4 ) );
 
-                f.check_fault( {
-                    .step = step,
-                    .expected = mem::FaultKind::UseAfterLifetime,
-                } );
-            } );
-        }
+        f.check_fault( {
+            .step = step,
+            .expected = mem::FaultKind::UseAfterLifetime,
+        } );
     } );
 }
 
@@ -377,65 +375,57 @@ SYMSALA_TEST( huge_extent )
 
 SYMSALA_TEST( malformed_empty_range )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array kind_cases = { 0u, 1u, 2u, 3u, 4u };
+
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, const auto kind )
     {
-        for ( const auto kind : { 0u, 1u, 2u, 3u, 4u } )
-        {
-            subtest( std::to_string( bits ) + '_' + std::to_string( kind ), [ = ]
-            {
-                MemoryFixture f( bits );
+        MemoryFixture f( bits );
 
-                const auto base = f.allocate( 4 );
-                const auto boolean = f.ctx.FALSE;
-                const auto address = kind == 2
-                    ? f.ctx.bv_zero( bits + 8 )
-                    : kind == 3
-                        ? boolean
-                        : base;
-                const auto byte = kind == 0
-                    ? f.ctx.bv_val( 0xab, 16 )
-                    : kind == 1
-                        ? boolean
-                        : f.ctx.bv_val( 1, 8 );
-                const auto length = kind == 4
-                    ? boolean
-                    : f.pointer( 0 );
+        const auto base = f.allocate( 4 );
+        const auto boolean = f.ctx.FALSE;
+        const auto address = kind == 2
+            ? f.ctx.bv_zero( bits + 8 )
+            : kind == 3
+                ? boolean
+                : base;
+        const auto byte = kind == 0
+            ? f.ctx.bv_val( 0xab, 16 )
+            : kind == 1
+                ? boolean
+                : f.ctx.bv_val( 1, 8 );
+        const auto length = kind == 4
+            ? boolean
+            : f.pointer( 0 );
 
-                const auto step = f.memory.fill(
-                    std::move( f.state ), address, byte, length );
+        const auto step = f.memory.fill(
+            std::move( f.state ), address, byte, length );
 
-                f.check_incomplete( {
-                    .step = step,
-                    .expected = mem::IncompleteKind::Unsupported,
-                } );
-            } );
-        }
+        f.check_incomplete( {
+            .step = step,
+            .expected = mem::IncompleteKind::Unsupported,
+        } );
     } );
 }
 
 SYMSALA_TEST( invalid_byte_expressions )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array foreign_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, foreign_cases ),
+        [ & ]( u32 bits, const auto foreign )
     {
-        for ( const auto foreign : { false, true } )
-        {
-            subtest( std::to_string( bits ) + ( foreign
-                ? "_foreign"
-                : "_invalid" ), [ = ]
-            {
-                MemoryFixture f( bits );
+        MemoryFixture f( bits );
 
-                smt::Context other( smt::ProviderKind::Z3 );
-                const auto address = f.allocate( 4 );
-                const auto byte = foreign
-                    ? other.terms().bv_val( 1, 8 )
-                    : Expr{};
-                const auto length = f.pointer( 0 );
+        smt::Context other( smt::ProviderKind::Z3 );
+        const auto address = f.allocate( 4 );
+        const auto byte = foreign
+            ? other.terms().bv_val( 1, 8 )
+            : Expr{};
+        const auto length = f.pointer( 0 );
 
-                SYMSALA_CHECK_THROWS_AS( exc::Error,
-                    f.memory.fill( std::move( f.state ), address, byte, length ) );
-            } );
-        }
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.memory.fill( std::move( f.state ), address, byte, length ) );
     } );
 }
 

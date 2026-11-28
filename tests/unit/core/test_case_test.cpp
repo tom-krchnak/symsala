@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/input.hpp"
 
@@ -11,28 +12,23 @@ namespace sala::sym::test
 
 SYMSALA_TEST( input_metadata )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths, input_cases ),
+        [ & ]( u32 bits, const auto &entry )
     {
-        for ( const auto &entry : input_cases )
-        {
-            subtest( entry.suffix, [ & ]
-            {
-                const auto info = input_info( entry.type, bits );
+        const auto info = input_info( entry.type, bits );
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = std::string_view( info.c_type ),
-                    .expected = std::string_view( entry.c_type ),
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = info.width,
-                    .expected = entry.width( bits ),
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = info.is_signed,
-                    .expected = entry.is_signed,
-                } );
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = std::string_view( info.c_type ),
+            .expected = std::string_view( entry.c_type ),
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = info.width,
+            .expected = entry.width( bits ),
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = info.is_signed,
+            .expected = entry.is_signed,
+        } );
     } );
 }
 

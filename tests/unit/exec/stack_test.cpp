@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/allocation.hpp"
 #include "fixture/stack.hpp"
@@ -209,57 +210,58 @@ SYMSALA_TEST( same_depth_tokens )
 
 SYMSALA_TEST( invalid_token )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         const auto ptr = test::pointer_bytes( bits );
 
-        for ( const auto invalid : { u64( 0 ), u64( 1234 ) } )
+        const std::array invalid_cases = { u64( 0 ), u64( 1234 ) };
+
+        for_subtests( combinations( invalid_cases ),
+            [ & ]( const auto invalid )
         {
-            subtest( "invalid_token_" + std::to_string( invalid ), [ = ]
-            {
-                AllocationFixture f( bits );
+            AllocationFixture f( bits );
 
-                const auto main = f.function( "main", { ptr, ptr } );
-                const auto one = f.constant( 1, 1 );
-                const auto token = f.constant( invalid, ptr );
+            const auto main = f.function( "main", { ptr, ptr } );
+            const auto one = f.constant( 1, 1 );
+            const auto token = f.constant( invalid, ptr );
 
-                f.emit( main, 0, Opcode::STACKSAVE, "l", { 0 } );
-                f.emit( main, 0, Opcode::ALLOCA, "lcc", { 1, one, one } );
-                f.emit( main, 0, Opcode::STACKRESTORE, "c", { token } );
-                f.emit( main, 0, Opcode::RET );
+            f.emit( main, 0, Opcode::STACKSAVE, "l", { 0 } );
+            f.emit( main, 0, Opcode::ALLOCA, "lcc", { 1, one, one } );
+            f.emit( main, 0, Opcode::STACKRESTORE, "c", { token } );
+            f.emit( main, 0, Opcode::RET );
 
-                const auto run_result = f.run();
+            const auto run_result = f.run();
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = run_result,
-                    .expected = exec::RunResult::Exhausted,
-                } );
-
-                f.check_fault( {
-                    .expected = mem::FaultKind::InvalidAccess,
-                } );
-
-                const auto &frame = f.state().frame();
-
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = frame.checkpoints.size(),
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = frame.dynamic_scopes.size(),
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = frame.loc.instr,
-                    .expected = 2u,
-                } );
-
-                const auto address = f.local_pointer( f.state(), 1 );
-                const auto &allocator = f.allocator( f.state() );
-
-                SYMSALA_CHECK( allocator.find( address )->live );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = run_result,
+                .expected = exec::RunResult::Exhausted,
             } );
-        }
+
+            f.check_fault( {
+                .expected = mem::FaultKind::InvalidAccess,
+            } );
+
+            const auto &frame = f.state().frame();
+
+            SYMSALA_CHECK_EQUAL( {
+                .actual = frame.checkpoints.size(),
+                .expected = 1u,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = frame.dynamic_scopes.size(),
+                .expected = 1u,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = frame.loc.instr,
+                .expected = 2u,
+            } );
+
+            const auto address = f.local_pointer( f.state(), 1 );
+            const auto &allocator = f.allocator( f.state() );
+
+            SYMSALA_CHECK( allocator.find( address )->live );
+        } );
     } );
 }
 
@@ -750,42 +752,37 @@ SYMSALA_TEST( uninitialized_token )
 
 SYMSALA_TEST( destination_width )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array save_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, save_cases ),
+        [ & ]( u32 bits, const auto save )
     {
-        for ( const auto save : { false, true } )
-        {
-            subtest( ( save
-                ? "save_destination_width"
-                : "restore_token_width" ), [ = ]
-            {
-                AllocationFixture f( bits );
+        AllocationFixture f( bits );
 
-                const auto main = f.function( "main", { 2 } );
-                const auto invalid = f.constant( 1, 2 );
+        const auto main = f.function( "main", { 2 } );
+        const auto invalid = f.constant( 1, 2 );
 
-                if ( save )
-                    f.emit( main, 0, Opcode::STACKSAVE, "l", { 0 } );
-                else
-                    f.emit( main, 0, Opcode::STACKRESTORE, "c", { invalid } );
-                f.emit( main, 0, Opcode::RET );
+        if ( save )
+            f.emit( main, 0, Opcode::STACKSAVE, "l", { 0 } );
+        else
+            f.emit( main, 0, Opcode::STACKRESTORE, "c", { invalid } );
+        f.emit( main, 0, Opcode::RET );
 
-                const auto run_result = f.run();
+        const auto run_result = f.run();
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = run_result,
-                    .expected = exec::RunResult::Incomplete,
-                } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = run_result,
+            .expected = exec::RunResult::Incomplete,
+        } );
 
-                f.check_incomplete( {
-                    .expected = mem::IncompleteKind::Unsupported,
-                } );
-                SYMSALA_CHECK( f.state().frame().checkpoints.empty() );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state().frame().loc.instr,
-                    .expected = 0u,
-                } );
-            } );
-        }
+        f.check_incomplete( {
+            .expected = mem::IncompleteKind::Unsupported,
+        } );
+        SYMSALA_CHECK( f.state().frame().checkpoints.empty() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state().frame().loc.instr,
+            .expected = 0u,
+        } );
     } );
 }
 

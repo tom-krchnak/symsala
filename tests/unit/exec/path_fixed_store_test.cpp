@@ -1,4 +1,5 @@
 #include "fixture/path_fixed_store.hpp"
+#include "fixture/combinations.hpp"
 
 
 namespace sala::sym::test
@@ -108,7 +109,8 @@ SYMSALA_TEST( symbolic_value )
 
 SYMSALA_TEST( multiple_aliases )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         PathFixedStoreFixture f( bits );
 
@@ -126,7 +128,10 @@ SYMSALA_TEST( multiple_aliases )
             .actual = f.faults.models,
             .expected = 1u,
         } );
-        for ( const auto &target : { base, other } )
+        const std::array target_cases = { base, other };
+
+        for_subtests( combinations( target_cases ),
+            [ & ]( const auto &target )
         {
             f.check_byte( state, {
                 .actual = f.byte_at( state, target ),
@@ -136,7 +141,7 @@ SYMSALA_TEST( multiple_aliases )
                 },
             } );
             f.check_possible( state, destination == target );
-        }
+        } );
     } );
 }
 
@@ -173,80 +178,72 @@ SYMSALA_TEST( empty_path )
 
 SYMSALA_TEST( constant_addresses )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array expression_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, expression_cases ),
+        [ & ]( u32 bits, const bool expression )
     {
-        for ( const bool expression : { false, true } )
+        PathFixedStoreFixture f( bits );
+
+        const auto base = f.allocate( 1 );
+        auto destination = base;
+        if ( expression )
         {
-            subtest( expression ? "constant_expression" : "literal", [ & ]
-            {
-                PathFixedStoreFixture f( bits );
-
-                const auto base = f.allocate( 1 );
-                auto destination = base;
-                if ( expression )
-                {
-                    const auto offset = f.address();
-                    destination = base + ( offset - offset );
-                }
-                f.state->path_cond.add( f.ctx.fresh( "path", f.ctx.bool_sort() ) );
-
-                const auto outcomes = f.memory.store( *f.state, destination,
-                    1, f.ctx.bv_val( 41, 8 ) );
-
-                const auto &state = f.check_single_success( outcomes );
-                SYMSALA_CHECK( f.storage( state ).is_pages() );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.faults.models,
-                    .expected = 0u,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.faults.checks,
-                    .expected = 1u,
-                } );
-                f.check_byte( state, {
-                    .actual = f.byte_at( state, base ),
-                    .expected = { f.ctx.bv_val( 41, 8 ), f.ctx.TRUE },
-                } );
-            } );
+            const auto offset = f.address();
+            destination = base + ( offset - offset );
         }
+        f.state->path_cond.add( f.ctx.fresh( "path", f.ctx.bool_sort() ) );
+
+        const auto outcomes = f.memory.store( *f.state, destination,
+            1, f.ctx.bv_val( 41, 8 ) );
+
+        const auto &state = f.check_single_success( outcomes );
+        SYMSALA_CHECK( f.storage( state ).is_pages() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.models,
+            .expected = 0u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.checks,
+            .expected = 1u,
+        } );
+        f.check_byte( state, {
+            .actual = f.byte_at( state, base ),
+            .expected = { f.ctx.bv_val( 41, 8 ), f.ctx.TRUE },
+        } );
     } );
 }
 
 SYMSALA_TEST( unknown_fallback )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array query_cases = { 1u, 2u };
+    const std::array reason_cases = { "injected unknown", "timeout" };
+
+    for_subtests( combinations( pointer_widths, query_cases, reason_cases ),
+        [ & ]( u32 bits, const u32 query, const auto &reason )
     {
-        for ( const u32 query : { 1u, 2u } )
-        {
-            for ( const auto &reason : { "injected unknown", "timeout" } )
-            {
-                subtest( std::to_string( query ) + ":" + reason, [ & ]
-                {
-                    PathFixedStoreFixture f( bits );
+        PathFixedStoreFixture f( bits );
 
-                    const auto base = f.allocate( 1 );
-                    const auto destination = f.address();
-                    f.state->path_cond.add( destination == base );
-                    f.faults.reason = reason;
-                    f.faults.unknown_at = f.faults.checks + query;
+        const auto base = f.allocate( 1 );
+        const auto destination = f.address();
+        f.state->path_cond.add( destination == base );
+        f.faults.reason = reason;
+        f.faults.unknown_at = f.faults.checks + query;
 
-                    const auto outcomes = f.memory.store( *f.state, destination,
-                        1, f.ctx.bv_val( 41, 8 ) );
+        const auto outcomes = f.memory.store( *f.state, destination,
+            1, f.ctx.bv_val( 41, 8 ) );
 
-                    const auto &state = f.check_single_success( outcomes );
-                    SYMSALA_CHECK( f.storage( state ).is_array() );
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = f.faults.models,
-                        .expected = query == 1 ? 0u : 1u,
-                    } );
-                    SYMSALA_CHECK( f.faults.checks > *f.faults.unknown_at );
-                    f.check_byte( state, {
-                        .actual = f.byte_at( state, base ),
-                        .expected = { f.ctx.bv_val( 41, 8 ), f.ctx.TRUE },
-                    } );
-                } );
-            }
-        }
+        const auto &state = f.check_single_success( outcomes );
+        SYMSALA_CHECK( f.storage( state ).is_array() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.models,
+            .expected = query == 1 ? 0u : 1u,
+        } );
+        SYMSALA_CHECK( f.faults.checks > *f.faults.unknown_at );
+        f.check_byte( state, {
+            .actual = f.byte_at( state, base ),
+            .expected = { f.ctx.bv_val( 41, 8 ), f.ctx.TRUE },
+        } );
     } );
 }
 
@@ -268,40 +265,37 @@ SYMSALA_TEST( backend_failure_fallback )
         { QueryStage::Make, 1, "proof_negation" },
     };
 
-    for_pointer_widths( [ & ]( u32 bits )
-    {
-        for ( const auto &site : sites )
+    const std::array kind_cases =
         {
-            for ( const auto kind : { exec::QueryFailureKind::Unsupported,
-                    exec::QueryFailureKind::Failure } )
-            {
-                subtest( std::string( site.name ) + ":" + std::to_string( int( kind ) ), [ & ]
-                {
-                    PathFixedStoreFixture f( bits );
+            exec::QueryFailureKind::Unsupported,
+            exec::QueryFailureKind::Failure,
+        };
 
-                    const auto base = f.allocate( 1 );
-                    const auto destination = f.address();
-                    f.state->path_cond.add( destination == base );
-                    f.faults.stage = site.stage;
-                    f.faults.skip = site.skip;
-                    f.faults.kind = kind;
+    for_subtests( combinations( pointer_widths, sites, kind_cases ),
+        [ & ]( u32 bits, const auto &site, const auto kind )
+    {
+        PathFixedStoreFixture f( bits );
 
-                    const auto outcomes = f.memory.store( *f.state, destination,
-                        1, f.ctx.bv_val( 41, 8 ) );
+        const auto base = f.allocate( 1 );
+        const auto destination = f.address();
+        f.state->path_cond.add( destination == base );
+        f.faults.stage = site.stage;
+        f.faults.skip = site.skip;
+        f.faults.kind = kind;
 
-                    const auto &state = f.check_single_success( outcomes );
-                    SYMSALA_CHECK( f.storage( state ).is_array() );
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = f.faults.stage,
-                        .expected = QueryStage::None,
-                    } );
-                    f.check_byte( state, {
-                        .actual = f.byte_at( state, base ),
-                        .expected = { f.ctx.bv_val( 41, 8 ), f.ctx.TRUE },
-                    } );
-                } );
-            }
-        }
+        const auto outcomes = f.memory.store( *f.state, destination,
+            1, f.ctx.bv_val( 41, 8 ) );
+
+        const auto &state = f.check_single_success( outcomes );
+        SYMSALA_CHECK( f.storage( state ).is_array() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.stage,
+            .expected = QueryStage::None,
+        } );
+        f.check_byte( state, {
+            .actual = f.byte_at( state, base ),
+            .expected = { f.ctx.bv_val( 41, 8 ), f.ctx.TRUE },
+        } );
     } );
 }
 
@@ -374,91 +368,90 @@ SYMSALA_TEST( disabled_store )
 
 SYMSALA_TEST( memory_faults )
 {
-    for_pointer_widths( [ & ]( u32 bits )
-    {
-        for ( const auto kind : { mem::FaultKind::InvalidAccess, mem::FaultKind::UseAfterLifetime,
-                mem::FaultKind::PermissionDenied, mem::FaultKind::Misaligned } )
+    const std::array kind_cases =
         {
-            subtest( std::to_string( int( kind ) ), [ & ]
-            {
-                PathFixedStoreFixture f( bits );
+            mem::FaultKind::InvalidAccess,
+            mem::FaultKind::UseAfterLifetime,
+            mem::FaultKind::PermissionDenied,
+            mem::FaultKind::Misaligned,
+        };
 
-                const auto base = f.allocate( 2,
-                    { .write = kind != mem::FaultKind::PermissionDenied } );
-                const auto destination = f.address();
-                auto target = base;
-                auto spec = f.spec( f.ctx.TRUE );
-                if ( kind == mem::FaultKind::InvalidAccess )
-                    target = f.pointer( 0 );
-                if ( kind == mem::FaultKind::UseAfterLifetime )
-                    f.check_single_success( f.memory.deallocate( *f.state, base ) );
-                if ( kind == mem::FaultKind::Misaligned )
-                    spec.access.alignment = 2;
-                f.state->path_cond.add( destination == target );
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, const auto kind )
+    {
+        PathFixedStoreFixture f( bits );
 
-                const auto outcomes = f.memory.store( *f.state, destination,
-                    f.ctx.bv_val( 41, 8 ), spec );
+        const auto base = f.allocate( 2,
+            { .write = kind != mem::FaultKind::PermissionDenied } );
+        const auto destination = f.address();
+        auto target = base;
+        auto spec = f.spec( f.ctx.TRUE );
+        if ( kind == mem::FaultKind::InvalidAccess )
+            target = f.pointer( 0 );
+        if ( kind == mem::FaultKind::UseAfterLifetime )
+            f.check_single_success( f.memory.deallocate( *f.state, base ) );
+        if ( kind == mem::FaultKind::Misaligned )
+            spec.access.alignment = 2;
+        f.state->path_cond.add( destination == target );
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = outcomes.size(),
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK( !outcomes[ 0 ].result.has_value() );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = outcomes[ 0 ].result.error().fault().kind,
-                    .expected = kind,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.faults.models,
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK( f.storage( *outcomes[ 0 ].state ).is_pages() );
-                f.check_byte( *outcomes[ 0 ].state, {
-                    .actual = f.byte_at( *outcomes[ 0 ].state, base ),
-                    .expected = { f.ctx.bv_zero( 8 ), f.ctx.TRUE },
-                } );
-            } );
-        }
+        const auto outcomes = f.memory.store( *f.state, destination,
+            f.ctx.bv_val( 41, 8 ), spec );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = outcomes.size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK( !outcomes[ 0 ].result.has_value() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = outcomes[ 0 ].result.error().fault().kind,
+            .expected = kind,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.models,
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK( f.storage( *outcomes[ 0 ].state ).is_pages() );
+        f.check_byte( *outcomes[ 0 ].state, {
+            .actual = f.byte_at( *outcomes[ 0 ].state, base ),
+            .expected = { f.ctx.bv_zero( 8 ), f.ctx.TRUE },
+        } );
     } );
 }
 
 SYMSALA_TEST( malformed_operands )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array wrong_pointer_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, wrong_pointer_cases ),
+        [ & ]( u32 bits, const bool wrong_pointer )
     {
-        for ( const bool wrong_pointer : { false, true } )
-        {
-            subtest( wrong_pointer ? "pointer_width" : "value_width", [ & ]
-            {
-                PathFixedStoreFixture f( bits );
+        PathFixedStoreFixture f( bits );
 
-                const auto base = f.allocate( 1 );
-                const auto destination = f.ctx.fresh( "address",
-                    f.ctx.bv_sort( wrong_pointer ? bits / 2 : bits ) );
-                const auto value = f.ctx.bv_val( 41, wrong_pointer ? 8 : 16 );
-                f.state->path_cond.add( destination == f.ctx.bv_val( 1, destination.width() ) );
+        const auto base = f.allocate( 1 );
+        const auto destination = f.ctx.fresh( "address",
+            f.ctx.bv_sort( wrong_pointer ? bits / 2 : bits ) );
+        const auto value = f.ctx.bv_val( 41, wrong_pointer ? 8 : 16 );
+        f.state->path_cond.add( destination == f.ctx.bv_val( 1, destination.width() ) );
 
-                const auto outcomes = f.memory.store( *f.state, destination, 1, value );
+        const auto outcomes = f.memory.store( *f.state, destination, 1, value );
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = outcomes.size(),
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK( !outcomes[ 0 ].result.has_value() );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = outcomes[ 0 ].result.error().incomplete().kind,
-                    .expected = mem::IncompleteKind::Unsupported,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.faults.models,
-                    .expected = 0u,
-                } );
-                f.check_byte( *outcomes[ 0 ].state, {
-                    .actual = f.byte_at( *outcomes[ 0 ].state, base ),
-                    .expected = { f.ctx.bv_zero( 8 ), f.ctx.TRUE },
-                } );
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = outcomes.size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK( !outcomes[ 0 ].result.has_value() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = outcomes[ 0 ].result.error().incomplete().kind,
+            .expected = mem::IncompleteKind::Unsupported,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.models,
+            .expected = 0u,
+        } );
+        f.check_byte( *outcomes[ 0 ].state, {
+            .actual = f.byte_at( *outcomes[ 0 ].state, base ),
+            .expected = { f.ctx.bv_zero( 8 ), f.ctx.TRUE },
+        } );
     } );
 }
 

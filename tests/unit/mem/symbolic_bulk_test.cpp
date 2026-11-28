@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/symbolic_bulk.hpp"
 
@@ -335,7 +336,8 @@ SYMSALA_TEST( copy_permission_priority )
 
 SYMSALA_TEST( permissions_and_boundaries )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         SymbolicBulkFixture f( bits );
 
@@ -356,7 +358,10 @@ SYMSALA_TEST( permissions_and_boundaries )
         } );
 
         const auto address = f.address();
-        for ( const auto kind : { 0, 1, 2 } )
+        const std::array kind_cases = { 0, 1, 2 };
+
+        for_subtests( combinations( kind_cases ),
+            [ & ]( const auto kind )
         {
             auto zero = kind == 0
                 ? f.memory.fill( f.memory.fork( f.state ),
@@ -372,7 +377,7 @@ SYMSALA_TEST( permissions_and_boundaries )
             } );
             SYMSALA_CHECK( zero[ 0 ].is_success() && zero[ 0 ].guard.is_true() );
             SYMSALA_CHECK( f.storage( zero[ 0 ].state() ).is_pages() );
-        }
+        } );
         f.allocate( f.memory.layout().max() - 4, mem::StorageDuration::Heap,
             mem::InitialContents::Uninitialized );
         const auto last = f.pointer( f.memory.layout().max() );

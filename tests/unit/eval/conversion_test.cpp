@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/evaluator.hpp"
 #include "utils.hpp"
 
@@ -219,20 +220,21 @@ SYMSALA_TEST( symbolic_low_bits )
 
 SYMSALA_TEST( pointer_conversion )
 {
-    for ( const auto ptr_bits : { 32u, 64u } )
+    const std::array ptr_bits_cases = { 32u, 64u };
+    const std::array int_bits_cases = { 8u, 16u, 32u, 64u };
+
+    for_subtests( combinations( ptr_bits_cases, int_bits_cases ),
+        [ & ]( const auto ptr_bits, const auto int_bits )
     {
-        for ( const auto int_bits : { 8u, 16u, 32u, 64u } )
-        {
-            const auto ptr_value = high_bit( ptr_bits ) | 0xa5;
-            const auto int_value = high_bit( int_bits ) | 0xa5;
+        const auto ptr_value = high_bit( ptr_bits ) | 0xa5;
+        const auto int_value = high_bit( int_bits ) | 0xa5;
 
-            check_conversion_case( Opcode::P2I, u_mod, ptr_bits, int_bits,
-                ptr_value, ptr_value & mask( int_bits ), ptr_bits );
+        check_conversion_case( Opcode::P2I, u_mod, ptr_bits, int_bits,
+            ptr_value, ptr_value & mask( int_bits ), ptr_bits );
 
-            check_conversion_case( Opcode::I2P, u_mod, int_bits, ptr_bits,
-                int_value, int_value & mask( ptr_bits ), ptr_bits );
-        }
-    }
+        check_conversion_case( Opcode::I2P, u_mod, int_bits, ptr_bits,
+            int_value, int_value & mask( ptr_bits ), ptr_bits );
+    } );
 
     check_symbolic_conversion_case( Opcode::P2I, 64, 32, 64 );
     check_symbolic_conversion_case( Opcode::P2I, 32, 64, 32 );

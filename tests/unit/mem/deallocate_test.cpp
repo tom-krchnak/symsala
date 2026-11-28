@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory.hpp"
 #include "eval/fixture/evaluator.hpp"
@@ -130,14 +131,18 @@ SYMSALA_TEST( alias_retirement )
 
 SYMSALA_TEST( invalid_free_atomicity )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
         const auto address = f.allocate( 4 );
         f.store( address, f.ctx.bv_val( 99, 32 ) );
 
-        for ( const auto offset : { 1u, 3u, 4u } )
+        const std::array offset_cases = { 1u, 3u, 4u };
+
+        for_subtests( combinations( offset_cases ),
+            [ & ]( const auto offset )
         {
             const auto invalid_free_step = f.memory.deallocate(
                 std::move( f.state ), f.offset( address, offset ) );
@@ -150,7 +155,7 @@ SYMSALA_TEST( invalid_free_atomicity )
                 .actual = f.load( address, 4 ).numeral_u64(),
                 .expected = 99u,
             } );
-        }
+        } );
 
         const auto invalid_free_step_2 = f.memory.deallocate(
             std::move( f.state ), f.pointer( f.memory.layout().max() ) );
@@ -166,12 +171,19 @@ SYMSALA_TEST( invalid_free_atomicity )
 
 SYMSALA_TEST( non_heap_objects )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
-        for ( const auto duration : { mem::StorageDuration::Global,
-            mem::StorageDuration::Stack } )
+        const std::array duration_cases =
+            {
+                mem::StorageDuration::Global,
+                mem::StorageDuration::Stack,
+            };
+
+        for_subtests( combinations( duration_cases ),
+            [ & ]( const auto duration )
         {
             const auto address = f.allocate( 4, duration );
             f.store( address, f.ctx.bv_val( 17, 32 ) );
@@ -187,7 +199,7 @@ SYMSALA_TEST( non_heap_objects )
                 .actual = f.load( address, 4 ).numeral_u64(),
                 .expected = 17u,
             } );
-        }
+        } );
     } );
 }
 
@@ -492,7 +504,8 @@ SYMSALA_TEST( adjacent_bases )
 
 SYMSALA_TEST( alignment_padding )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -507,14 +520,17 @@ SYMSALA_TEST( alignment_padding )
             .actual = aligned.numeral_u64(),
             .expected = 16u,
         } );
-        for ( const auto address : { 2u, 8u, 15u, 20u } )
+        const std::array address_cases = { 2u, 8u, 15u, 20u };
+
+        for_subtests( combinations( address_cases ),
+            [ & ]( const auto address )
         {
             f.check_fault( {
                 .step = f.memory.deallocate(
                     std::move( f.state ), f.pointer( address ) ),
                 .expected = mem::FaultKind::InvalidFree,
             } );
-        }
+        } );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.load( first, 1 ).numeral_u64(),
@@ -1062,13 +1078,21 @@ SYMSALA_TEST( null_constant )
 
 SYMSALA_TEST( non_heap_instruction )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         EvaluatorFixture f( { pointer_bytes( bits ) }, {}, bits );
 
         f.add( Opcode::FREE, { { 0, Descriptor::LOCAL } } );
 
-        for ( const auto duration : { mem::StorageDuration::Global, mem::StorageDuration::Stack } )
+        const std::array duration_cases =
+            {
+                mem::StorageDuration::Global,
+                mem::StorageDuration::Stack,
+            };
+
+        for_subtests( combinations( duration_cases ),
+            [ & ]( const auto duration )
         {
             mem::AllocRequest request
             {
@@ -1091,7 +1115,7 @@ SYMSALA_TEST( non_heap_instruction )
                 .actual = f.state->frame().loc.instr,
                 .expected = 0u,
             } );
-        }
+        } );
     } );
 }
 

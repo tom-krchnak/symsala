@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/array_storage.hpp"
 
@@ -563,38 +564,38 @@ SYMSALA_TEST( symbolic_initializedness )
 
 SYMSALA_TEST( copy_snapshots )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array backwards_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, backwards_cases ),
+        [ & ]( u32 bits, const auto backwards )
     {
-        for ( const auto backwards : { false, true } )
+        ArrayStorageFixture f( bits );
+
+        f.storage().write( 255, u8( 1 ) );
+        f.storage().write( 256, u8( 2 ) );
+        f.storage().write( 258, u8( 4 ) );
+        f.promote();
+        const u64 source = backwards ? 255 : 256;
+        const u64 destination = backwards ? 256 : 255;
+        const auto snapshot = f.storage();
+        f.storage().copy( destination, source, 4 );
+
+        for ( u64 i = 0; i < 4; ++i )
         {
-            ArrayStorageFixture f( bits );
+            const auto old = snapshot.read( source + i );
 
-            f.storage().write( 255, u8( 1 ) );
-            f.storage().write( 256, u8( 2 ) );
-            f.storage().write( 258, u8( 4 ) );
-            f.promote();
-            const u64 source = backwards ? 255 : 256;
-            const u64 destination = backwards ? 256 : 255;
-            const auto snapshot = f.storage();
-            f.storage().copy( destination, source, 4 );
-
-            for ( u64 i = 0; i < 4; ++i )
-            {
-                const auto old = snapshot.read( source + i );
-
-                f.check_byte( {
-                    .actual = f.storage().read( destination + i ),
-                    .expected = {
-                        .value = old.value,
-                        .initialized = old.initialized,
-                    },
-                } );
-            }
-
-            const auto layout_max = f.memory.layout().max();
-            f.storage().copy( destination, destination, 4 );
-            f.storage().copy( layout_max, layout_max, 0 );
+            f.check_byte( {
+                .actual = f.storage().read( destination + i ),
+                .expected = {
+                    .value = old.value,
+                    .initialized = old.initialized,
+                },
+            } );
         }
+
+        const auto layout_max = f.memory.layout().max();
+        f.storage().copy( destination, destination, 4 );
+        f.storage().copy( layout_max, layout_max, 0 );
     } );
 }
 

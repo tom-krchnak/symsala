@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/executor.hpp"
 
@@ -425,13 +426,21 @@ SYMSALA_TEST( uninitialized_statics )
 
 SYMSALA_TEST( invalid_entry_signature )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         const auto pointer_bytes = test::pointer_bytes( bits );
 
-        for ( const auto params : { std::initializer_list< u64 >{ 2 },
-            { pointer_bytes, 4 }, { pointer_bytes, 8, pointer_bytes },
-            { pointer_bytes, 4, pointer_bytes, 4 } } )
+        const std::array< std::initializer_list< u64 >, 4 > params_cases =
+        {{
+            { 2 },
+            { pointer_bytes, 4 },
+            { pointer_bytes, 8, pointer_bytes },
+            { pointer_bytes, 4, pointer_bytes, 4 },
+        }};
+
+        for_subtests( combinations( params_cases ),
+            [ & ]( const auto params )
         {
             ExecutorFixture f( bits );
 
@@ -448,7 +457,7 @@ SYMSALA_TEST( invalid_entry_signature )
                 .expected = mem::IncompleteKind::Unsupported,
             } );
             SYMSALA_CHECK( !f.state().terminal->location );
-        }
+        } );
     } );
 }
 
@@ -539,86 +548,86 @@ SYMSALA_TEST( zero_size_storage )
 
 SYMSALA_TEST( setup_memory_failure )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array stack_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, stack_cases ),
+        [ & ]( u32 bits, const auto stack )
     {
-        for ( const auto stack : { false, true } )
+        ExecutorFixture f( bits );
+
+        const auto main = f.function();
+        f.global( 1 );
+        const auto size = f.config.layout.max();
+        if ( stack )
         {
-            ExecutorFixture f( bits );
+            f.program.function_ref( main ).push_back_local_variable()
+                .set_num_bytes( size );
+        }
+        else
+            f.global( size );
 
-            const auto main = f.function();
-            f.global( 1 );
-            const auto size = f.config.layout.max();
-            if ( stack )
-            {
-                f.program.function_ref( main ).push_back_local_variable()
-                    .set_num_bytes( size );
-            }
-            else
-                f.global( size );
+        f.emit( main, 0, Opcode::RET );
 
-            f.emit( main, 0, Opcode::RET );
-
-            for ( unsigned attempt = 0; attempt < 2; ++attempt )
-            {
-                SYMSALA_CHECK_THROWS_AS( exc::ExecError,
-                    f.run() );
-                f.check_incomplete( {
-                    .expected = mem::IncompleteKind::ResourceLimit,
-                } );
-                SYMSALA_CHECK( f.state().frames.empty() );
-            }
+        for ( unsigned attempt = 0; attempt < 2; ++attempt )
+        {
+            SYMSALA_CHECK_THROWS_AS( exc::ExecError,
+                f.run() );
+            f.check_incomplete( {
+                .expected = mem::IncompleteKind::ResourceLimit,
+            } );
+            SYMSALA_CHECK( f.state().frames.empty() );
         }
     } );
 }
 
 SYMSALA_TEST( native_object_sizes )
 {
-    for_pointer_widths( [ & ]( u32 bits )
-    {
-        for ( const auto stack : { false, true } )
-        {
-            ExecutorFixture f( bits );
+    const std::array stack_cases = { false, true };
 
-            const auto main = f.function();
+    for_subtests( combinations( pointer_widths, stack_cases ),
+        [ & ]( u32 bits, const auto stack )
+    {
+        ExecutorFixture f( bits );
+
+        const auto main = f.function();
+        if ( stack )
+        {
+            f.program.function_ref( main ).push_back_local_variable()
+                .set_num_bytes( u64( 1 ) << 32 );
+        }
+        else
+            f.global( u64( 1 ) << 32 );
+
+        f.emit( main, 0, Opcode::RET );
+
+        if ( bits == 32 )
+        {
             if ( stack )
             {
-                f.program.function_ref( main ).push_back_local_variable()
-                    .set_num_bytes( u64( 1 ) << 32 );
-            }
-            else
-                f.global( u64( 1 ) << 32 );
-
-            f.emit( main, 0, Opcode::RET );
-
-            if ( bits == 32 )
-            {
-                if ( stack )
-                {
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = f.run(),
-                        .expected = exec::RunResult::Incomplete,
-                    } );
-                }
-                else
-                {
-                    SYMSALA_CHECK_THROWS_AS( exc::ExecError,
-                        f.run() );
-                }
-
-                f.check_incomplete( {
-                    .expected = mem::IncompleteKind::Unsupported,
-                } );
-            }
-            else
-            {
-                const auto run_result = f.run();
-
                 SYMSALA_CHECK_EQUAL( {
-                    .actual = run_result,
-                    .expected = exec::RunResult::Exhausted,
+                    .actual = f.run(),
+                    .expected = exec::RunResult::Incomplete,
                 } );
-                f.check_completed();
             }
+            else
+            {
+                SYMSALA_CHECK_THROWS_AS( exc::ExecError,
+                    f.run() );
+            }
+
+            f.check_incomplete( {
+                .expected = mem::IncompleteKind::Unsupported,
+            } );
+        }
+        else
+        {
+            const auto run_result = f.run();
+
+            SYMSALA_CHECK_EQUAL( {
+                .actual = run_result,
+                .expected = exec::RunResult::Exhausted,
+            } );
+            f.check_completed();
         }
     } );
 }

@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/executor.hpp"
 #include "mem/data.hpp"
@@ -445,7 +446,8 @@ SYMSALA_TEST( root_return )
 {
     using Status = exec::State::Status;
 
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         ExecutorFixture f( bits );
 
@@ -467,7 +469,10 @@ SYMSALA_TEST( root_return )
         } );
 
         const auto &allocator = f.allocator( f.state() );
-        for ( const auto &address : { f.state().constants[ 0 ], f.state().statics[ 0 ] } )
+        const std::array address_cases = { f.state().constants[ 0 ], f.state().statics[ 0 ] };
+
+        for_subtests( combinations( address_cases ),
+            [ & ]( const auto &address )
         {
             const auto *allocation = allocator.find( *address.numeral_u64() );
 
@@ -476,7 +481,7 @@ SYMSALA_TEST( root_return )
                 .actual = allocation->duration,
                 .expected = mem::StorageDuration::Global,
             } );
-        }
+        } );
     } );
 }
 

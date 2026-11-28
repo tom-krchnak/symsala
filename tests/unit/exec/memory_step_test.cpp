@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory_step.hpp"
 #include "fixture/query_failure.hpp"
@@ -9,61 +10,61 @@ namespace sala::sym::test
 
 SYMSALA_TEST( conditional_store )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array initialized_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, initialized_cases ),
+        [ & ]( u32 bits, const auto initialized )
     {
-        for ( const auto initialized : { false, true } )
+        MemoryStepFixture f( bits );
+
+        const auto address = f.allocate( initialized
+            ? mem::InitialContents::Zero
+            : mem::InitialContents::Uninitialized );
+        auto spec = f.store_spec();
+        spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+        f.store( address, f.value( 7, 32 ), spec );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.successes.size(),
+            .expected = 2u,
+        } );
+        SYMSALA_CHECK( f.failures.empty() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.successes[ 0 ],
+            .expected = f.state,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.states.states().size(),
+            .expected = 2u,
+        } );
+
+        for ( const auto *state : f.successes )
         {
-            MemoryStepFixture f( bits );
-
-            const auto address = f.allocate( initialized
-                ? mem::InitialContents::Zero
-                : mem::InitialContents::Uninitialized );
-            auto spec = f.store_spec();
-            spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
-            f.store( address, f.value( 7, 32 ), spec );
-
             SYMSALA_CHECK_EQUAL( {
-                .actual = f.successes.size(),
-                .expected = 2u,
+                .actual = state->frame().loc.instr,
+                .expected = 1u,
             } );
-            SYMSALA_CHECK( f.failures.empty() );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.successes[ 0 ],
-                .expected = f.state,
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.states.states().size(),
-                .expected = 2u,
-            } );
+            SYMSALA_CHECK( f.feasible( *state ) );
+        }
 
-            for ( const auto *state : f.successes )
-            {
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = state->frame().loc.instr,
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK( f.feasible( *state ) );
-            }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.memory->load( *f.successes[ 0 ], address, 4 )
+                .numeral_u64(),
+            .expected = 7u,
+        } );
 
+        if ( initialized )
+        {
             SYMSALA_CHECK_EQUAL( {
-                .actual = f.memory->load( *f.successes[ 0 ], address, 4 )
+                .actual = f.memory->load( *f.successes[ 1 ], address, 4 )
                     .numeral_u64(),
-                .expected = 7u,
+                .expected = 0u,
             } );
-
-            if ( initialized )
-            {
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.memory->load( *f.successes[ 1 ], address, 4 )
-                        .numeral_u64(),
-                    .expected = 0u,
-                } );
-            }
-            else
-            {
-                SYMSALA_CHECK_THROWS_AS( exc::Error,
-                    f.memory->load( *f.successes[ 1 ], address, 4 ) );
-            }
+        }
+        else
+        {
+            SYMSALA_CHECK_THROWS_AS( exc::Error,
+                f.memory->load( *f.successes[ 1 ], address, 4 ) );
         }
     } );
 }
@@ -99,75 +100,80 @@ SYMSALA_TEST( conditional_load )
 
 SYMSALA_TEST( load_fault_fallback )
 {
-    for_pointer_widths( [ & ]( u32 bits )
-    {
-        for ( const auto kind : { mem::FaultKind::InvalidAccess, mem::FaultKind::OutOfBounds,
-            mem::FaultKind::Uninitialized, mem::FaultKind::UseAfterLifetime,
-            mem::FaultKind::PermissionDenied } )
+    const std::array kind_cases =
         {
-            MemoryStepFixture f( bits );
+            mem::FaultKind::InvalidAccess,
+            mem::FaultKind::OutOfBounds,
+            mem::FaultKind::Uninitialized,
+            mem::FaultKind::UseAfterLifetime,
+            mem::FaultKind::PermissionDenied,
+        };
 
-            auto address = f.allocate( kind == mem::FaultKind::Uninitialized
-                ? mem::InitialContents::Uninitialized
-                : mem::InitialContents::Zero );
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, const auto kind )
+    {
+        MemoryStepFixture f( bits );
 
-            if ( kind == mem::FaultKind::InvalidAccess )
-                address = f.value( 0, bits );
-            else if ( kind == mem::FaultKind::OutOfBounds )
-                address = address + f.value( 1, bits );
-            else if ( kind == mem::FaultKind::UseAfterLifetime )
-                f.memory->deallocate( *f.state, address );
-            else if ( kind == mem::FaultKind::PermissionDenied )
-            {
-                address = f.memory->allocate( *f.state, mem::AllocRequest{
-                    .size = f.value( 4, bits ), .contents = mem::InitialContents::Zero,
-                    .permissions = { .read = false } } );
-            }
+        auto address = f.allocate( kind == mem::FaultKind::Uninitialized
+            ? mem::InitialContents::Uninitialized
+            : mem::InitialContents::Zero );
 
-            auto spec = f.load_spec();
-            spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
-            spec.fallback = f.value( 42, 32 );
-            f.load( address, spec );
-
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.successes.size(),
-                .expected = 1u,
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.failures.size(),
-                .expected = 1u,
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.successes[ 0 ],
-                .expected = f.state,
-            } );
-
-            const auto &failed = *f.failures[ 0 ];
-
-            SYMSALA_CHECK_EQUAL( {
-                .actual = failed.terminal->error.fault().kind,
-                .expected = kind,
-            } );
-            SYMSALA_CHECK_EXPR( f.solvers, {
-                .actual = failed.terminal->guard,
-                .expected = spec.enable,
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = failed.frame().loc.instr,
-                .expected = 0u,
-            } );
-            SYMSALA_CHECK( f.feasible( failed ) );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.values[ 0 ].numeral_u64(),
-                .expected = 42u,
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.state->frame().loc.instr,
-                .expected = 1u,
-            } );
-            SYMSALA_CHECK_THROWS_AS( exc::Error,
-                f.peek( *f.failures[ 0 ], failed.frame().locals[ 1 ], 4 ) );
+        if ( kind == mem::FaultKind::InvalidAccess )
+            address = f.value( 0, bits );
+        else if ( kind == mem::FaultKind::OutOfBounds )
+            address = address + f.value( 1, bits );
+        else if ( kind == mem::FaultKind::UseAfterLifetime )
+            f.memory->deallocate( *f.state, address );
+        else if ( kind == mem::FaultKind::PermissionDenied )
+        {
+            address = f.memory->allocate( *f.state, mem::AllocRequest{
+                .size = f.value( 4, bits ), .contents = mem::InitialContents::Zero,
+                .permissions = { .read = false } } );
         }
+
+        auto spec = f.load_spec();
+        spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+        spec.fallback = f.value( 42, 32 );
+        f.load( address, spec );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.successes.size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.failures.size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.successes[ 0 ],
+            .expected = f.state,
+        } );
+
+        const auto &failed = *f.failures[ 0 ];
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = failed.terminal->error.fault().kind,
+            .expected = kind,
+        } );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = failed.terminal->guard,
+            .expected = spec.enable,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = failed.frame().loc.instr,
+            .expected = 0u,
+        } );
+        SYMSALA_CHECK( f.feasible( failed ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.values[ 0 ].numeral_u64(),
+            .expected = 42u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state->frame().loc.instr,
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.peek( *f.failures[ 0 ], failed.frame().locals[ 1 ], 4 ) );
     } );
 }
 
@@ -373,35 +379,35 @@ SYMSALA_TEST( store_bounds_failure )
 
 SYMSALA_TEST( store_path_pruning )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array enabled_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, enabled_cases ),
+        [ & ]( u32 bits, const auto enabled )
     {
-        for ( const auto enabled : { false, true } )
-        {
-            MemoryStepFixture f( bits );
+        MemoryStepFixture f( bits );
 
-            const auto address = f.allocate();
-            f.memory->store( *f.state, address, 4, f.value( 17, 32 ) );
-            auto spec = f.store_spec();
-            spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
-            f.state->path_cond.add( enabled
-                ? spec.enable
-                : !spec.enable );
-            f.store( address, f.value( 7, 32 ), spec );
+        const auto address = f.allocate();
+        f.memory->store( *f.state, address, 4, f.value( 17, 32 ) );
+        auto spec = f.store_spec();
+        spec.enable = f.ctx.fresh( "enable", f.ctx.bool_sort() );
+        f.state->path_cond.add( enabled
+            ? spec.enable
+            : !spec.enable );
+        f.store( address, f.value( 7, 32 ), spec );
 
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.successes.size(),
-                .expected = 1u,
-            } );
-            SYMSALA_CHECK( f.failures.empty() );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.states.states().size(),
-                .expected = 1u,
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.memory->load( *f.state, address, 4 ).numeral_u64(),
-                .expected = enabled ? 7u : 17u,
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.successes.size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK( f.failures.empty() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.states.states().size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.memory->load( *f.state, address, 4 ).numeral_u64(),
+            .expected = enabled ? 7u : 17u,
+        } );
     } );
 }
 

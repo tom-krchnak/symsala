@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/allocation.hpp"
 #include "utils/string.hpp"
@@ -180,68 +181,67 @@ SYMSALA_TEST( non_freeable_stack )
 
 SYMSALA_TEST( product_overflow )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         const auto ptr = test::pointer_bytes( bits );
 
-        for ( const auto overflow : { false, true } )
+        const std::array overflow_cases = { false, true };
+
+        for_subtests( combinations( overflow_cases ),
+            [ & ]( const auto overflow )
         {
-            subtest( ( overflow
-                ? "product_overflow"
-                : "capacity_failure" ), [ = ]
-            {
-                AllocationFixture f( bits );
+            AllocationFixture f( bits );
 
-                const auto max = f.config.layout.max();
+            const auto max = f.config.layout.max();
 
-                const auto main = f.function( "main", { ptr } );
-                const auto count = f.constant( overflow
-                    ? ( u64( 1 ) << ( bits - 1 ) )
-                    : 1, ptr );
-                const auto element = f.constant( overflow
-                    ? 2
-                    : max, ptr );
-                const auto sentinel = f.constant( 42, ptr );
+            const auto main = f.function( "main", { ptr } );
+            const auto count = f.constant( overflow
+                ? ( u64( 1 ) << ( bits - 1 ) )
+                : 1, ptr );
+            const auto element = f.constant( overflow
+                ? 2
+                : max, ptr );
+            const auto sentinel = f.constant( 42, ptr );
 
-                f.emit( main, 0, Opcode::COPY, "lc", { 0, sentinel } );
-                f.emit( main, 0, Opcode::ALLOCA, "lcc", { 0, count, element } );
-                f.emit( main, 0, Opcode::RET );
+            f.emit( main, 0, Opcode::COPY, "lc", { 0, sentinel } );
+            f.emit( main, 0, Opcode::ALLOCA, "lcc", { 0, count, element } );
+            f.emit( main, 0, Opcode::RET );
 
-                const auto run_result = f.run();
+            const auto run_result = f.run();
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = run_result,
-                    .expected = exec::RunResult::Incomplete,
-                } );
-                f.check_incomplete( {
-                    .expected = mem::IncompleteKind::ResourceLimit,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state().terminal->location->instr,
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state().frame().loc.instr,
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK( f.state().frame().dynamic_scopes.empty() );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.local_pointer( f.state(), 0 ),
-                    .expected = 42u,
-                } );
-
-                const auto &reason = f.failure< mem::Incomplete >().reason;
-
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = util::contains( reason, "pointer width" ),
-                    .expected = overflow,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.allocator( f.state() ).size(),
-                    .expected = 4u,
-                } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = run_result,
+                .expected = exec::RunResult::Incomplete,
             } );
-        }
+            f.check_incomplete( {
+                .expected = mem::IncompleteKind::ResourceLimit,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.state().terminal->location->instr,
+                .expected = 1u,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.state().frame().loc.instr,
+                .expected = 1u,
+            } );
+            SYMSALA_CHECK( f.state().frame().dynamic_scopes.empty() );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.local_pointer( f.state(), 0 ),
+                .expected = 42u,
+            } );
+
+            const auto &reason = f.failure< mem::Incomplete >().reason;
+
+            SYMSALA_CHECK_EQUAL( {
+                .actual = util::contains( reason, "pointer width" ),
+                .expected = overflow,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.allocator( f.state() ).size(),
+                .expected = 4u,
+            } );
+        } );
     } );
 }
 
@@ -628,45 +628,42 @@ SYMSALA_TEST( path_prunes_overflow )
 
 SYMSALA_TEST( uninitialized_operands )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         const auto ptr = test::pointer_bytes( bits );
 
-        for ( const auto count_fault : { false, true } )
+        const std::array count_fault_cases = { false, true };
+
+        for_subtests( combinations( count_fault_cases ),
+            [ & ]( const auto count_fault )
         {
-            const auto name = count_fault
-                ? "uninitialized_count"
-                : "uninitialized_element_size";
+            AllocationFixture f( bits );
 
-            subtest( name, [ = ]
-            {
-                AllocationFixture f( bits );
+            const auto main = f.function( "main", { ptr, ptr } );
+            const auto one = f.constant( 1, 1 );
 
-                const auto main = f.function( "main", { ptr, ptr } );
-                const auto one = f.constant( 1, 1 );
+            if ( count_fault )
+                f.emit( main, 0, Opcode::ALLOCA, "llc", { 0, 1, one } );
+            else
+                f.emit( main, 0, Opcode::ALLOCA, "lcl", { 0, one, 1 } );
+            f.emit( main, 0, Opcode::RET );
 
-                if ( count_fault )
-                    f.emit( main, 0, Opcode::ALLOCA, "llc", { 0, 1, one } );
-                else
-                    f.emit( main, 0, Opcode::ALLOCA, "lcl", { 0, one, 1 } );
-                f.emit( main, 0, Opcode::RET );
+            const auto run_result = f.run();
 
-                const auto run_result = f.run();
-
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = run_result,
-                    .expected = exec::RunResult::Exhausted,
-                } );
-                f.check_fault( {
-                    .expected = mem::FaultKind::Uninitialized,
-                } );
-                SYMSALA_CHECK( f.state().frame().dynamic_scopes.empty() );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state().terminal->location->instr,
-                    .expected = 0u,
-                } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = run_result,
+                .expected = exec::RunResult::Exhausted,
             } );
-        }
+            f.check_fault( {
+                .expected = mem::FaultKind::Uninitialized,
+            } );
+            SYMSALA_CHECK( f.state().frame().dynamic_scopes.empty() );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.state().terminal->location->instr,
+                .expected = 0u,
+            } );
+        } );
     } );
 }
 

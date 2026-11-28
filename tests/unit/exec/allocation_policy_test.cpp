@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/allocation.hpp"
 #include "fixture/allocation_policy.hpp"
@@ -19,76 +20,73 @@ SYMSALA_TEST( policy_modes )
 
 SYMSALA_TEST( heap_success_and_null )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array size_cases = { 0u, 4u };
+
+    for_subtests( combinations( pointer_widths, size_cases ),
+        [ & ]( u32 bits, const auto size )
     {
-        for ( const auto size : { 0u, 4u } )
+        AllocationPolicyFixture f( bits );
+
+        f.set_local( 1, 17 );
+        const auto before = f.allocator( f.state->mem ).size();
+        auto arms = f.heap( *f.state, f.extent( size ) );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = 2u,
+        } );
+
+        unsigned success = 0;
+        unsigned failed = 0;
+        for ( auto &arm : arms )
         {
-            subtest( "heap_success_and_null_" + std::to_string( size ), [ = ]
-            {
-                AllocationPolicyFixture f( bits );
-
-                f.set_local( 1, 17 );
-                const auto before = f.allocator( f.state->mem ).size();
-                auto arms = f.heap( *f.state, f.extent( size ) );
-
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = arms.size(),
-                    .expected = 2u,
-                } );
-
-                unsigned success = 0;
-                unsigned failed = 0;
-                for ( auto &arm : arms )
-                {
-                    SYMSALA_CHECK( arm.result.has_value() );
-                    SYMSALA_CHECK( f.feasible( *arm.state ) );
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = f.memory->load( *arm.state,
-                            arm.state->frame().locals[ 1 ], 4 ).numeral_u64(),
-                        .expected = 17u,
-                    } );
-
-                    const auto address = *arm.result.value().numeral_u64();
-                    const auto &allocator = f.allocator( arm.state->mem );
-
-                    if ( address == 0 )
-                    {
-                        ++failed;
-                        SYMSALA_CHECK_EQUAL( {
-                            .actual = allocator.size(),
-                            .expected = before,
-                        } );
-                    }
-                    else
-                    {
-                        ++success;
-                        SYMSALA_CHECK_EQUAL( {
-                            .actual = allocator.size(),
-                            .expected = before + 1,
-                        } );
-                        SYMSALA_CHECK_EQUAL( {
-                            .actual = allocator.find( address )->size,
-                            .expected = size,
-                        } );
-                        SYMSALA_CHECK_EQUAL( {
-                            .actual = allocator.find( address )->duration,
-                            .expected = mem::StorageDuration::Heap,
-                        } );
-                    }
-
-                    SYMSALA_CHECK( arm.state->inputs.empty() );
-                }
-
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = success,
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = failed,
-                    .expected = 1u,
-                } );
+            SYMSALA_CHECK( arm.result.has_value() );
+            SYMSALA_CHECK( f.feasible( *arm.state ) );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.memory->load( *arm.state,
+                    arm.state->frame().locals[ 1 ], 4 ).numeral_u64(),
+                .expected = 17u,
             } );
+
+            const auto address = *arm.result.value().numeral_u64();
+            const auto &allocator = f.allocator( arm.state->mem );
+
+            if ( address == 0 )
+            {
+                ++failed;
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = allocator.size(),
+                    .expected = before,
+                } );
+            }
+            else
+            {
+                ++success;
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = allocator.size(),
+                    .expected = before + 1,
+                } );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = allocator.find( address )->size,
+                    .expected = size,
+                } );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = allocator.find( address )->duration,
+                    .expected = mem::StorageDuration::Heap,
+                } );
+            }
+
+            SYMSALA_CHECK( arm.state->inputs.empty() );
         }
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = success,
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = failed,
+            .expected = 1u,
+        } );
     } );
 }
 
@@ -305,87 +303,80 @@ SYMSALA_TEST( independent_choices )
 
 SYMSALA_TEST( realloc_failure_snapshot )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array capacity_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, capacity_cases ),
+        [ & ]( u32 bits, const auto capacity )
     {
-        for ( const auto capacity : { false, true } )
+        AllocationPolicyFixture f( bits );
+
+        const auto max = f.config.layout.max();
+
+        const auto old = f.memory->allocate( *f.state,
+            mem::AllocRequest{ .size = f.extent( 4 ) } );
+        f.memory->store( *f.state, old, 4, f.ctx.bv_val( 0x12345678, 32 ) );
+        const auto base = *old.numeral_u64();
+        auto arms = f.resize( old, f.extent( capacity
+            ? max
+            : 8 ) );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = 2u,
+        } );
+
+        unsigned nulls = 0;
+        for ( auto &arm : arms )
         {
-            const auto name = capacity
-                ? "realloc_capacity_preserves_old_object"
-                : "realloc_null_preserves_old_object";
+            SYMSALA_CHECK( f.feasible( *arm.state ) );
+            const auto &data = mem::memory_data( arm.state->mem );
 
-            subtest( name, [ = ]
+            if ( !arm.result.has_value() )
             {
-                AllocationPolicyFixture f( bits );
+                SYMSALA_CHECK( capacity );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = arm.result.error().incomplete().kind,
+                    .expected = mem::IncompleteKind::ResourceLimit,
+                } );
+                SYMSALA_CHECK( data.allocator.find( base )->live );
+            }
+            else if ( arm.result.value().numeral_u64() == 0 )
+            {
+                ++nulls;
+                SYMSALA_CHECK( data.allocator.find( base )->live );
+            }
+            else
+            {
+                SYMSALA_CHECK( !capacity );
+                SYMSALA_CHECK( !data.allocator.find( base )->live );
 
-                const auto max = f.config.layout.max();
-
-                const auto old = f.memory->allocate( *f.state,
-                    mem::AllocRequest{ .size = f.extent( 4 ) } );
-                f.memory->store( *f.state, old, 4, f.ctx.bv_val( 0x12345678, 32 ) );
-                const auto base = *old.numeral_u64();
-                auto arms = f.resize( old, f.extent( capacity
-                    ? max
-                    : 8 ) );
+                const auto address = *arm.result.value().numeral_u64();
 
                 SYMSALA_CHECK_EQUAL( {
-                    .actual = arms.size(),
-                    .expected = 2u,
+                    .actual = data.allocator.find( address )->size,
+                    .expected = 8u,
                 } );
-
-                unsigned nulls = 0;
-                for ( auto &arm : arms )
-                {
-                    SYMSALA_CHECK( f.feasible( *arm.state ) );
-                    const auto &data = mem::memory_data( arm.state->mem );
-
-                    if ( !arm.result.has_value() )
-                    {
-                        SYMSALA_CHECK( capacity );
-                        SYMSALA_CHECK_EQUAL( {
-                            .actual = arm.result.error().incomplete().kind,
-                            .expected = mem::IncompleteKind::ResourceLimit,
-                        } );
-                        SYMSALA_CHECK( data.allocator.find( base )->live );
-                    }
-                    else if ( arm.result.value().numeral_u64() == 0 )
-                    {
-                        ++nulls;
-                        SYMSALA_CHECK( data.allocator.find( base )->live );
-                    }
-                    else
-                    {
-                        SYMSALA_CHECK( !capacity );
-                        SYMSALA_CHECK( !data.allocator.find( base )->live );
-
-                        const auto address = *arm.result.value().numeral_u64();
-
-                        SYMSALA_CHECK_EQUAL( {
-                            .actual = data.allocator.find( address )->size,
-                            .expected = 8u,
-                        } );
-                        SYMSALA_CHECK( data.storage.read( address + 4 ).initialized.is_false() );
-                        SYMSALA_CHECK_EQUAL( {
-                            .actual = f.memory->load( *arm.state,
-                                arm.result.value(), 4 ).numeral_u64(),
-                            .expected = 0x12345678u,
-                        } );
-
-                        continue;
-                    }
-
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = f.memory->load(
-                            *arm.state, old, 4 ).numeral_u64(),
-                        .expected = 0x12345678u,
-                    } );
-                }
-
+                SYMSALA_CHECK( data.storage.read( address + 4 ).initialized.is_false() );
                 SYMSALA_CHECK_EQUAL( {
-                    .actual = nulls,
-                    .expected = 1u,
+                    .actual = f.memory->load( *arm.state,
+                        arm.result.value(), 4 ).numeral_u64(),
+                    .expected = 0x12345678u,
                 } );
+
+                continue;
+            }
+
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.memory->load(
+                    *arm.state, old, 4 ).numeral_u64(),
+                .expected = 0x12345678u,
             } );
         }
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = nulls,
+            .expected = 1u,
+        } );
     } );
 }
 
@@ -734,7 +725,8 @@ SYMSALA_TEST( symbolic_realloc_zero_and_null )
 
 SYMSALA_TEST( symbolic_realloc_invalid_targets )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         AllocationPolicyFixture f( bits );
 
@@ -789,19 +781,20 @@ SYMSALA_TEST( symbolic_realloc_invalid_targets )
             .expected = eligible,
         } );
 
-        for ( const auto &target : { f.extent( 0 ), old } )
-        {
-            for ( const auto &choice : { nulls, replacements } )
-            {
-                auto solver = solver_with_path( f.solvers, before_path.constraints() );
-                solver.add( choice && pointer == target );
+        const std::array target_cases = { f.extent( 0 ), old };
+        const std::array choice_cases = { nulls, replacements };
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = solver.check(),
-                    .expected = smt::SolverStatus::SAT,
-                } );
-            }
-        }
+        for_subtests( combinations( target_cases, choice_cases ),
+            [ & ]( const auto &target, const auto &choice )
+        {
+            auto solver = solver_with_path( f.solvers, before_path.constraints() );
+            solver.add( choice && pointer == target );
+
+            SYMSALA_CHECK_EQUAL( {
+                .actual = solver.check(),
+                .expected = smt::SolverStatus::SAT,
+            } );
+        } );
     } );
 }
 

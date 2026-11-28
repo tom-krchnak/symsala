@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory.hpp"
 
@@ -570,7 +571,8 @@ SYMSALA_TEST( disabled_null_access )
 
 SYMSALA_TEST( low_bit_access )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -582,7 +584,10 @@ SYMSALA_TEST( low_bit_access )
         store_spec.access.value_bits = 1;
         store_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
 
-        for ( const auto byte : { 0xfeu, 0xffu } )
+        const std::array byte_cases = { 0xfeu, 0xffu };
+
+        for_subtests( combinations( byte_cases ),
+            [ & ]( const auto byte )
         {
             f.store( address, f.ctx.bv_val( byte, 8 ) );
 
@@ -597,11 +602,14 @@ SYMSALA_TEST( low_bit_access )
                 .actual = value.numeral_u64(),
                 .expected = byte & 1,
             } );
-        }
+        } );
 
         f.store( f.offset( address, 1 ), f.ctx.bv_val( 0xab, 8 ) );
 
-        for ( const auto bit : { 0u, 1u } )
+        const std::array bit_cases = { 0u, 1u };
+
+        for_subtests( combinations( bit_cases ),
+            [ & ]( const auto bit )
         {
             MemoryFixture::accept( f.state, f.memory.store( std::move( f.state ),
                 address, f.ctx.bv_val( bit, 1 ), store_spec ) );
@@ -614,7 +622,7 @@ SYMSALA_TEST( low_bit_access )
                 .actual = f.load( f.offset( address, 1 ), 1 ).numeral_u64(),
                 .expected = 0xabu,
             } );
-        }
+        } );
     } );
 }
 
@@ -680,7 +688,8 @@ SYMSALA_TEST( symbolic_low_bit_access )
 
 SYMSALA_TEST( unsupported_sub_byte_layout )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -688,37 +697,41 @@ SYMSALA_TEST( unsupported_sub_byte_layout )
         auto load_spec = f.load_spec( 1 );
         auto store_spec = f.store_spec( 1 );
 
-        for ( const auto width : { 1u, 2u, 7u, 8u, 9u } )
-        {
-            for ( const auto policy : { mem::SubBytePolicy::ByteMultiple,
-                mem::SubBytePolicy::LowBit } )
+        const std::array width_cases = { 1u, 2u, 7u, 8u, 9u };
+        const std::array policy_cases =
             {
-                if ( ( width == 8 && policy == mem::SubBytePolicy::ByteMultiple )
-                        || ( width == 1 && policy == mem::SubBytePolicy::LowBit ) )
-                    continue;
+                mem::SubBytePolicy::ByteMultiple,
+                mem::SubBytePolicy::LowBit,
+            };
 
-                load_spec.access.value_bits = width;
-                load_spec.access.sub_byte = policy;
-                store_spec.access.value_bits = width;
-                store_spec.access.sub_byte = policy;
+        for_subtests( combinations( width_cases, policy_cases ),
+            [ & ]( const auto width, const auto policy )
+        {
+            if ( ( width == 8 && policy == mem::SubBytePolicy::ByteMultiple )
+                    || ( width == 1 && policy == mem::SubBytePolicy::LowBit ) )
+                return;
 
-                const auto unsupported_step = f.memory.load(
-                    std::move( f.state ), address, load_spec );
+            load_spec.access.value_bits = width;
+            load_spec.access.sub_byte = policy;
+            store_spec.access.value_bits = width;
+            store_spec.access.sub_byte = policy;
 
-                f.check_incomplete( {
-                    .step = unsupported_step,
-                    .expected = mem::IncompleteKind::Unsupported,
-                } );
+            const auto unsupported_step = f.memory.load(
+                std::move( f.state ), address, load_spec );
 
-                const auto unsupported_step_2 = f.memory.store( std::move( f.state ),
-                    address, f.ctx.bv_val( 1, width ), store_spec );
+            f.check_incomplete( {
+                .step = unsupported_step,
+                .expected = mem::IncompleteKind::Unsupported,
+            } );
 
-                f.check_incomplete( {
-                    .step = unsupported_step_2,
-                    .expected = mem::IncompleteKind::Unsupported,
-                } );
-            }
-        }
+            const auto unsupported_step_2 = f.memory.store( std::move( f.state ),
+                address, f.ctx.bv_val( 1, width ), store_spec );
+
+            f.check_incomplete( {
+                .step = unsupported_step_2,
+                .expected = mem::IncompleteKind::Unsupported,
+            } );
+        } );
         load_spec.access.value_bits = 1;
         load_spec.access.byte_extent = 2;
         load_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
@@ -740,7 +753,8 @@ SYMSALA_TEST( unsupported_sub_byte_layout )
 
 SYMSALA_TEST( empty_access )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -748,7 +762,10 @@ SYMSALA_TEST( empty_access )
         auto load_spec = f.load_spec( 1 );
         auto store_spec = f.store_spec( 1 );
 
-        for ( const auto empty_width : { false, true } )
+        const std::array empty_width_cases = { false, true };
+
+        for_subtests( combinations( empty_width_cases ),
+            [ & ]( const auto empty_width )
         {
             load_spec.access.value_bits = empty_width ? 0 : 8;
             load_spec.access.byte_extent = empty_width ? 1 : 0;
@@ -770,7 +787,7 @@ SYMSALA_TEST( empty_access )
                 .step = invalid_access_step_2,
                 .expected = mem::FaultKind::InvalidAccess,
             } );
-        }
+        } );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.load( address, 1 ).numeral_u64(),
@@ -992,7 +1009,8 @@ SYMSALA_TEST( conditional_store_faults )
 
 SYMSALA_TEST( conditional_unsupported_access )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -1037,7 +1055,10 @@ SYMSALA_TEST( conditional_unsupported_access )
             } );
         };
 
-        for ( const auto &pointer : { address, symbolic } )
+        const std::array pointer_cases = { address, symbolic };
+
+        for_subtests( combinations( pointer_cases ),
+            [ & ]( const auto &pointer )
         {
             load_spec.access.byte_order = ByteOrder::Big;
             store_spec.access.byte_order = load_spec.access.byte_order;
@@ -1052,7 +1073,7 @@ SYMSALA_TEST( conditional_unsupported_access )
                 .actual = MemoryFixture::success( loaded, 1 ).value(),
                 .expected = *load_spec.fallback,
             } );
-        }
+        } );
         auto wrong_value = f.memory.store( f.memory.fork( f.state ),
             address, f.ctx.bv_val( 7, 8 ), store_spec );
 
@@ -1062,7 +1083,8 @@ SYMSALA_TEST( conditional_unsupported_access )
 
 SYMSALA_TEST( enable_and_fallback_types )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -1070,22 +1092,35 @@ SYMSALA_TEST( enable_and_fallback_types )
         const auto address = f.allocate( 4 );
         auto load_spec = f.load_spec( 4 );
         auto store_spec = f.store_spec( 4 );
-        for ( const auto &enable : { f.ctx.bool_val( false ),
-            f.ctx.fresh( "enable", f.ctx.bool_sort() ) } )
+        const std::array enable_cases =
+            {
+                f.ctx.bool_val( false ),
+                f.ctx.fresh( "enable", f.ctx.bool_sort() ),
+            };
+
+        for_subtests( combinations( enable_cases ),
+            [ & ]( const auto &enable )
         {
             load_spec.enable = enable;
             load_spec.fallback.reset();
             SYMSALA_CHECK_THROWS_AS( exc::Error,
                 f.memory.load( std::move( f.state ), address, load_spec ) );
 
-            for ( const auto &fallback : { Expr{}, f.ctx.bool_val( false ),
-                f.ctx.bv_val( 0, 8 ) } )
+            const std::array fallback_cases =
+                {
+                    Expr{},
+                    f.ctx.bool_val( false ),
+                    f.ctx.bv_val( 0, 8 ),
+                };
+
+            for_subtests( combinations( fallback_cases ),
+                [ & ]( const auto &fallback )
             {
                 load_spec.fallback = fallback;
                 SYMSALA_CHECK_THROWS_AS( exc::Error,
                     f.memory.load( std::move( f.state ), address, load_spec ) );
-            }
-        }
+            } );
+        } );
 
         load_spec.fallback = other.terms().bv_val( 0, 32 );
 
@@ -1094,8 +1129,15 @@ SYMSALA_TEST( enable_and_fallback_types )
 
         load_spec.fallback = f.ctx.bv_val( 0, 32 );
 
-        for ( const auto &enable : { Expr{}, f.ctx.bv_val( 1, 1 ),
-            other.terms().bool_val( false ) } )
+        const std::array invalid_enable_cases =
+            {
+                Expr{},
+                f.ctx.bv_val( 1, 1 ),
+                other.terms().bool_val( false ),
+            };
+
+        for_subtests( combinations( invalid_enable_cases ),
+            [ & ]( const auto &enable )
         {
             load_spec.enable = enable;
             store_spec.enable = enable;
@@ -1105,7 +1147,7 @@ SYMSALA_TEST( enable_and_fallback_types )
             SYMSALA_CHECK_THROWS_AS( exc::Error,
                 f.memory.store( std::move( f.state ), address,
                     f.ctx.bv_val( 1, 32 ), store_spec ) );
-        }
+        } );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.load( address, 4 ).numeral_u64(),

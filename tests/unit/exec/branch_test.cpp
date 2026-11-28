@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/branch.hpp"
 #include "exec/exec.hpp"
 #include "search/dfs.hpp"
@@ -472,54 +473,51 @@ SYMSALA_TEST( both_unknown_arms )
 
 SYMSALA_TEST( query_failure_isolation )
 {
-    for ( const auto kind : { exec::QueryFailureKind::Unsupported,
-        exec::QueryFailureKind::Failure } )
-    {
-        for ( const auto skip : { 0u, 1u } )
+    const std::array kind_cases =
         {
-            const auto prefix = kind == exec::QueryFailureKind::Unsupported
-                ? std::string( "unsupported_arm_" )
-                : std::string( "failed_arm_" );
+            exec::QueryFailureKind::Unsupported,
+            exec::QueryFailureKind::Failure,
+        };
+    const std::array skip_cases = { 0u, 1u };
 
-            subtest( prefix + std::to_string( skip ), [ = ]
-            {
-                FaultBranchFixture f;
+    for_subtests( combinations( kind_cases, skip_cases ),
+        [ & ]( const auto kind, const auto skip )
+    {
+        FaultBranchFixture f;
 
-                const auto condition = f.ctx.fresh( "condition", f.ctx.bool_sort() );
-                f.faults.stage = QueryStage::Check;
-                f.faults.kind = kind;
-                f.faults.skip = skip;
+        const auto condition = f.ctx.fresh( "condition", f.ctx.bool_sort() );
+        f.faults.stage = QueryStage::Check;
+        f.faults.kind = kind;
+        f.faults.skip = skip;
 
-                const auto arms = f.fork( condition );
+        const auto arms = f.fork( condition );
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = arms.size(),
-                    .expected = 2u,
-                } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = 2u,
+        } );
 
-                const auto &failed = arms[ skip ];
-                const auto &feasible = arms[ 1 - skip ];
+        const auto &failed = arms[ skip ];
+        const auto &feasible = arms[ 1 - skip ];
 
-                SYMSALA_CHECK( failed.failure.has_value() );
+        SYMSALA_CHECK( failed.failure.has_value() );
 
-                const auto expected = kind == exec::QueryFailureKind::Unsupported
-                    ? mem::IncompleteKind::Unsupported
-                    : mem::IncompleteKind::SolverFailure;
+        const auto expected = kind == exec::QueryFailureKind::Unsupported
+            ? mem::IncompleteKind::Unsupported
+            : mem::IncompleteKind::SolverFailure;
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = failed.failure->kind,
-                    .expected = expected,
-                } );
-                SYMSALA_CHECK( util::contains( failed.failure->reason, f.faults.reason ) );
-                SYMSALA_CHECK( !feasible.failure );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = feasible.state,
-                    .expected = f.state,
-                } );
-                SYMSALA_CHECK( failed.state->path_cond.constraints().empty() );
-            } );
-        }
-    }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = failed.failure->kind,
+            .expected = expected,
+        } );
+        SYMSALA_CHECK( util::contains( failed.failure->reason, f.faults.reason ) );
+        SYMSALA_CHECK( !feasible.failure );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = feasible.state,
+            .expected = f.state,
+        } );
+        SYMSALA_CHECK( failed.state->path_cond.constraints().empty() );
+    } );
 }
 
 } // namespace sala::sym::test

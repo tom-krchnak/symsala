@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/symbolic_pointer.hpp"
 #include "eval/fixture/evaluator.hpp"
@@ -203,7 +204,8 @@ SYMSALA_TEST( invalid_range_atomicity )
 
 SYMSALA_TEST( lifetimes_and_permissions )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -212,14 +214,17 @@ SYMSALA_TEST( lifetimes_and_permissions )
         f.deallocate( heap );
         f.retire_scope( 7 );
 
-        for ( const auto &dead : { heap, stack } )
+        const std::array dead_cases = { heap, stack };
+
+        for_subtests( combinations( dead_cases ),
+            [ & ]( const auto &dead )
         {
             f.check_fault( {
                 .step = f.memory.symbolize( std::move( f.state ), dead,
                     f.pointer( 4 ) ),
                 .expected = mem::FaultKind::UseAfterLifetime,
             } );
-        }
+        } );
 
         const auto readonly = f.allocate_with_permissions( 4, { .write = false } );
         const auto permission_denied_step = f.memory.symbolize(

@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/allocation.hpp"
 
@@ -339,11 +340,15 @@ SYMSALA_TEST( uninitialized_size )
 
 SYMSALA_TEST( operand_widths )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         const auto ptr = test::pointer_bytes( bits );
 
-        for ( const auto wrong_destination : { false, true } )
+        const std::array wrong_destination_cases = { false, true };
+
+        for_subtests( combinations( wrong_destination_cases ),
+            [ & ]( const auto wrong_destination )
         {
             AllocationFixture f( bits );
 
@@ -369,7 +374,7 @@ SYMSALA_TEST( operand_widths )
                 .actual = f.state().frame().loc.instr,
                 .expected = 0u,
             } );
-        }
+        } );
     } );
 }
 

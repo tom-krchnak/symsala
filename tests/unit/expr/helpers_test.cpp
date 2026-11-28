@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "smt/error.hpp"
 
@@ -60,13 +61,19 @@ SYMSALA_TEST( bitvector_constants )
 {
     ExprHelpersFixture f;
 
-    for ( const auto bits : { 1u, 8u, 16u, 32u, 64u, 65u, 128u } )
+    const std::array bits_cases = { 1u, 8u, 16u, 32u, 64u, 65u, 128u };
+
+    for_subtests( combinations( bits_cases ),
+        [ & ]( const auto bits )
     {
         const auto zero = f.ctx.bv_zero( bits );
         const auto one = f.ctx.bv_one( bits );
         const auto ones = f.ctx.bv_ones( bits );
 
-        for ( const auto &value : { zero, one, ones } )
+        const std::array value_cases = { zero, one, ones };
+
+        for_subtests( combinations( value_cases ),
+            [ & ]( const auto &value )
         {
             SYMSALA_CHECK( value.is_bv() );
             SYMSALA_CHECK_EQUAL( {
@@ -77,7 +84,7 @@ SYMSALA_TEST( bitvector_constants )
                 .actual = &value.ctx(),
                 .expected = &f.ctx,
             } );
-        }
+        } );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = zero.numeral_u64(),
@@ -103,7 +110,7 @@ SYMSALA_TEST( bitvector_constants )
                 .expected = f.bv( std::numeric_limits< u64 >::max(), 64 ),
             } );
         }
-    }
+    } );
 }
 
 SYMSALA_TEST( bitvector_width_and_owner )

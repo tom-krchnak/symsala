@@ -1,4 +1,5 @@
 #include "fixture/compare.hpp"
+#include "fixture/combinations.hpp"
 
 
 namespace sala::sym::test
@@ -22,47 +23,41 @@ SYMSALA_TEST( unsigned_first_difference )
         { 255, 0, 1, 255 },
     };
 
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths, cases ),
+        [ & ]( u32 bits, const auto &entry )
     {
-        for ( const auto &entry : cases )
+        CompareFixture f( bits );
+
+        const auto ptr = f.pointer_bytes();
+        const auto main = f.function( "main", { ptr, ptr, ptr } );
+        const auto memcmp = f.comparison_function();
+        const auto left = f.global( entry.bytes );
+        const auto right = f.global( entry.bytes );
+        const auto result_slot = f.global( 4 );
+        const auto a = f.constant( entry.left, entry.bytes );
+        const auto b = f.constant( entry.right, entry.bytes );
+        const auto size = f.constant( entry.bytes, ptr );
+        f.emit( main, 0, Opcode::COPY, "sc", { left, a } );
+        f.emit( main, 0, Opcode::COPY, "sc", { right, b } );
+        f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, result_slot } );
+        f.emit( main, 0, Opcode::ADDRESS, "ls", { 1, left } );
+        f.emit( main, 0, Opcode::ADDRESS, "ls", { 2, right } );
+        f.emit( main, 0, Opcode::CALL, "flllc", { memcmp, 0, 1, 2, size } );
+        f.emit( main, 0, Opcode::RET );
+
+        for ( unsigned run = 0; run < 2; ++run )
         {
-            subtest( std::to_string( entry.left ) + ":"
-                + std::to_string( entry.right ), [ & ]
-            {
-                CompareFixture f( bits );
+            const auto result = f.run();
 
-                const auto ptr = f.pointer_bytes();
-                const auto main = f.function( "main", { ptr, ptr, ptr } );
-                const auto memcmp = f.comparison_function();
-                const auto left = f.global( entry.bytes );
-                const auto right = f.global( entry.bytes );
-                const auto result_slot = f.global( 4 );
-                const auto a = f.constant( entry.left, entry.bytes );
-                const auto b = f.constant( entry.right, entry.bytes );
-                const auto size = f.constant( entry.bytes, ptr );
-                f.emit( main, 0, Opcode::COPY, "sc", { left, a } );
-                f.emit( main, 0, Opcode::COPY, "sc", { right, b } );
-                f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, result_slot } );
-                f.emit( main, 0, Opcode::ADDRESS, "ls", { 1, left } );
-                f.emit( main, 0, Opcode::ADDRESS, "ls", { 2, right } );
-                f.emit( main, 0, Opcode::CALL, "flllc", { memcmp, 0, 1, 2, size } );
-                f.emit( main, 0, Opcode::RET );
-
-                for ( unsigned run = 0; run < 2; ++run )
-                {
-                    const auto result = f.run();
-
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = result,
-                        .expected = exec::RunResult::Exhausted,
-                    } );
-                    f.check_completed();
-                    SYMSALA_CHECK( !f.state().comparison );
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = f.result_bits( f.state(), result_slot ),
-                        .expected = entry.result,
-                    } );
-                }
+            SYMSALA_CHECK_EQUAL( {
+                .actual = result,
+                .expected = exec::RunResult::Exhausted,
+            } );
+            f.check_completed();
+            SYMSALA_CHECK( !f.state().comparison );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.result_bits( f.state(), result_slot ),
+                .expected = entry.result,
             } );
         }
     } );
@@ -107,51 +102,51 @@ SYMSALA_TEST( zero_length )
 
 SYMSALA_TEST( validates_after_difference )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array left_missing_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, left_missing_cases ),
+        [ & ]( u32 bits, const bool left_missing )
     {
-        for ( const bool left_missing : { false, true } )
-        {
-            CompareFixture f( bits );
+        CompareFixture f( bits );
 
-            const auto ptr = f.pointer_bytes();
-            const auto main = f.function( "main", { ptr, ptr, ptr } );
-            const auto memcmp = f.comparison_function();
-            const auto other = f.global( 2 );
-            const auto result_slot = f.global( 4 );
-            const auto two = f.constant( 2, ptr );
-            const auto byte = f.constant( 41, 1 );
-            const auto initialized = f.constant( 0x1122, 2 );
-            const auto sentinel = f.constant( 0x12345678, 4 );
-            f.emit( main, 0, Opcode::COPY, "sc", { other, initialized } );
-            f.emit( main, 0, Opcode::COPY, "sc", { result_slot, sentinel } );
-            f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, result_slot } );
-            f.emit( main, 0, Opcode::MALLOC, "lc", { 1, two } );
-            f.emit( main, 0, Opcode::STORE, "lc", { 1, byte } );
-            f.emit( main, 0, Opcode::ADDRESS, "ls", { 2, other } );
-            f.emit( main, 0, Opcode::CALL, "flllc", { memcmp, 0,
-                left_missing ? 1u : 2u, left_missing ? 2u : 1u, two } );
-            f.emit( main, 0, Opcode::RET );
+        const auto ptr = f.pointer_bytes();
+        const auto main = f.function( "main", { ptr, ptr, ptr } );
+        const auto memcmp = f.comparison_function();
+        const auto other = f.global( 2 );
+        const auto result_slot = f.global( 4 );
+        const auto two = f.constant( 2, ptr );
+        const auto byte = f.constant( 41, 1 );
+        const auto initialized = f.constant( 0x1122, 2 );
+        const auto sentinel = f.constant( 0x12345678, 4 );
+        f.emit( main, 0, Opcode::COPY, "sc", { other, initialized } );
+        f.emit( main, 0, Opcode::COPY, "sc", { result_slot, sentinel } );
+        f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, result_slot } );
+        f.emit( main, 0, Opcode::MALLOC, "lc", { 1, two } );
+        f.emit( main, 0, Opcode::STORE, "lc", { 1, byte } );
+        f.emit( main, 0, Opcode::ADDRESS, "ls", { 2, other } );
+        f.emit( main, 0, Opcode::CALL, "flllc", { memcmp, 0,
+            left_missing ? 1u : 2u, left_missing ? 2u : 1u, two } );
+        f.emit( main, 0, Opcode::RET );
 
-            const auto result = f.run();
+        const auto result = f.run();
 
-            SYMSALA_CHECK_EQUAL( {
-                .actual = result,
-                .expected = exec::RunResult::Exhausted,
-            } );
-            f.check_fault( { .expected = mem::FaultKind::Uninitialized } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.result_bits( f.state(), result_slot ),
-                .expected = 0x12345678u,
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.state().frame().loc.instr,
-                .expected = 6u,
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.state().comparison->offset,
-                .expected = 1u,
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = result,
+            .expected = exec::RunResult::Exhausted,
+        } );
+        f.check_fault( { .expected = mem::FaultKind::Uninitialized } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.result_bits( f.state(), result_slot ),
+            .expected = 0x12345678u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state().frame().loc.instr,
+            .expected = 6u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state().comparison->offset,
+            .expected = 1u,
+        } );
     } );
 }
 
@@ -286,44 +281,44 @@ SYMSALA_TEST( invalid_return_buffer )
 
 SYMSALA_TEST( invalid_sources )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array retired_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, retired_cases ),
+        [ & ]( u32 bits, const bool retired )
     {
-        for ( const bool retired : { false, true } )
+        CompareFixture f( bits );
+
+        const auto ptr = f.pointer_bytes();
+        const auto main = f.function( "main", { ptr, ptr } );
+        const auto memcmp = f.comparison_function();
+        const auto result_slot = f.global( 4 );
+        const auto zero = f.constant( 0, ptr );
+        const auto one = f.constant( 1, ptr );
+        const auto sentinel = f.constant( 0x12345678, 4 );
+        f.emit( main, 0, Opcode::COPY, "sc", { result_slot, sentinel } );
+        f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, result_slot } );
+        if ( retired )
         {
-            CompareFixture f( bits );
-
-            const auto ptr = f.pointer_bytes();
-            const auto main = f.function( "main", { ptr, ptr } );
-            const auto memcmp = f.comparison_function();
-            const auto result_slot = f.global( 4 );
-            const auto zero = f.constant( 0, ptr );
-            const auto one = f.constant( 1, ptr );
-            const auto sentinel = f.constant( 0x12345678, 4 );
-            f.emit( main, 0, Opcode::COPY, "sc", { result_slot, sentinel } );
-            f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, result_slot } );
-            if ( retired )
-            {
-                f.emit( main, 0, Opcode::MALLOC, "lc", { 1, one } );
-                f.emit( main, 0, Opcode::FREE, "l", { 1 } );
-            }
-            else
-                f.emit( main, 0, Opcode::COPY, "lc", { 1, zero } );
-            f.emit( main, 0, Opcode::CALL, "flllc", { memcmp, 0, 1, 1, one } );
-
-            const auto result = f.run();
-
-            SYMSALA_CHECK_EQUAL( {
-                .actual = result,
-                .expected = exec::RunResult::Exhausted,
-            } );
-            f.check_fault( { .expected = retired
-                ? mem::FaultKind::UseAfterLifetime
-                : mem::FaultKind::InvalidAccess } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = f.result_bits( f.state(), result_slot ),
-                .expected = 0x12345678u,
-            } );
+            f.emit( main, 0, Opcode::MALLOC, "lc", { 1, one } );
+            f.emit( main, 0, Opcode::FREE, "l", { 1 } );
         }
+        else
+            f.emit( main, 0, Opcode::COPY, "lc", { 1, zero } );
+        f.emit( main, 0, Opcode::CALL, "flllc", { memcmp, 0, 1, 1, one } );
+
+        const auto result = f.run();
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = result,
+            .expected = exec::RunResult::Exhausted,
+        } );
+        f.check_fault( { .expected = retired
+            ? mem::FaultKind::UseAfterLifetime
+            : mem::FaultKind::InvalidAccess } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.result_bits( f.state(), result_slot ),
+            .expected = 0x12345678u,
+        } );
     } );
 }
 
@@ -406,46 +401,43 @@ SYMSALA_TEST( aliased_result_waits_for_validation )
 
 SYMSALA_TEST( invalid_signatures )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array kind_cases = { 0u, 1u, 2u, 3u };
+
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, unsigned kind )
     {
-        for ( unsigned kind = 0; kind < 4; ++kind )
-        {
-            subtest( std::to_string( kind ), [ & ]
-            {
-                CompareFixture f( bits );
+        CompareFixture f( bits );
 
-                const auto ptr = f.pointer_bytes();
-                const auto main = f.function( "main", { ptr } );
-                const auto memcmp = kind == 0
-                    ? f.external( "memcmp", { ptr, ptr, ptr } )
-                    : f.external( "memcmp", { ptr, ptr, ptr, kind == 1 ? ptr - 1 : ptr } );
-                const auto result_slot = f.global( 4 );
-                const auto sentinel = f.constant( 0x12345678, 4 );
-                const auto zero = f.constant( 0, ptr );
-                const auto byte = f.constant( 0, 1 );
-                f.emit( main, 0, Opcode::COPY, "sc", { result_slot, sentinel } );
-                f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, result_slot } );
-                if ( kind == 2 )
-                    f.emit( main, 0, Opcode::CALL, "flcc", { memcmp, 0, zero, zero } );
-                else if ( kind == 3 )
-                    f.emit( main, 0, Opcode::CALL, "flccc", { memcmp, 0, zero, zero, byte } );
-                else
-                    f.emit( main, 0, Opcode::CALL, "flccc", { memcmp, 0, zero, zero, zero } );
+        const auto ptr = f.pointer_bytes();
+        const auto main = f.function( "main", { ptr } );
+        const auto memcmp = kind == 0
+            ? f.external( "memcmp", { ptr, ptr, ptr } )
+            : f.external( "memcmp", { ptr, ptr, ptr, kind == 1 ? ptr - 1 : ptr } );
+        const auto result_slot = f.global( 4 );
+        const auto sentinel = f.constant( 0x12345678, 4 );
+        const auto zero = f.constant( 0, ptr );
+        const auto byte = f.constant( 0, 1 );
+        f.emit( main, 0, Opcode::COPY, "sc", { result_slot, sentinel } );
+        f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, result_slot } );
+        if ( kind == 2 )
+            f.emit( main, 0, Opcode::CALL, "flcc", { memcmp, 0, zero, zero } );
+        else if ( kind == 3 )
+            f.emit( main, 0, Opcode::CALL, "flccc", { memcmp, 0, zero, zero, byte } );
+        else
+            f.emit( main, 0, Opcode::CALL, "flccc", { memcmp, 0, zero, zero, zero } );
 
-                const auto result = f.run();
+        const auto result = f.run();
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = result,
-                    .expected = exec::RunResult::Incomplete,
-                } );
-                f.check_incomplete();
-                SYMSALA_CHECK( !f.state().comparison );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.result_bits( f.state(), result_slot ),
-                    .expected = 0x12345678u,
-                } );
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = result,
+            .expected = exec::RunResult::Incomplete,
+        } );
+        f.check_incomplete();
+        SYMSALA_CHECK( !f.state().comparison );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.result_bits( f.state(), result_slot ),
+            .expected = 0x12345678u,
+        } );
     } );
 }
 

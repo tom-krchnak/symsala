@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/evaluator.hpp"
 #include "utils.hpp"
@@ -450,57 +451,58 @@ SYMSALA_TEST( halt_result )
 
 SYMSALA_TEST( wide_comparison_branch )
 {
-    for ( const auto bits : { 16u, 32u, 64u } )
+    const std::array bits_cases = { 16u, 32u, 64u };
+
+    for_subtests( combinations( bits_cases ),
+        [ & ]( const auto bits )
     {
         const std::array< u64, 3 > values = { 0, 0x100, 1ull << ( bits - 1 ) };
 
-        for ( const auto value : values )
+        for_subtests( combinations( values ),
+            [ & ]( const auto value )
         {
-            subtest( concat( bits, "_value_", value ), [ = ]
-            {
-                EvaluatorFixture f{ { bits / 8, bits / 8, 1 } };
+            EvaluatorFixture f{ { bits / 8, bits / 8, 1 } };
 
-                f.set_local( 0, value );
-                f.set_local( 1, 0 );
-                f.add_binary( Opcode::UNEQUAL, 2, 0, 1, u_mod );
+            f.set_local( 0, value );
+            f.set_local( 1, 0 );
+            f.add_binary( Opcode::UNEQUAL, 2, 0, 1, u_mod );
 
-                const auto false_block = f.add_block();
-                const auto true_block = f.add_block();
-                f.add( Opcode::BRANCH, { { 2, Descriptor::LOCAL } } );
-                f.successors( 0, { false_block, true_block } );
+            const auto false_block = f.add_block();
+            const auto true_block = f.add_block();
+            f.add( Opcode::BRANCH, { { 2, Descriptor::LOCAL } } );
+            f.successors( 0, { false_block, true_block } );
 
-                const auto comparison = f.evaluate( 2 );
-                const auto expected = f.value( value != 0, 8 );
+            const auto comparison = f.evaluate( 2 );
+            const auto expected = f.value( value != 0, 8 );
 
-                SYMSALA_CHECK_EXPR( f.solvers, {
-                    .actual = comparison,
-                    .expected = expected,
-                } );
-
-                f.pc( 0, 1 );
-                const auto result = f.evaluator->step( *f.state );
-                const auto &branch = result_as< Result::Branch >( result );
-                const auto condition = f.ctx.bool_val( value != 0 );
-
-                SYMSALA_CHECK_EXPR( f.solvers, {
-                    .actual = branch.condition,
-                    .expected = condition,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = branch.false_block,
-                    .expected = false_block,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = branch.true_block,
-                    .expected = true_block,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state->frame().loc.instr,
-                    .expected = 1u,
-                } );
+            SYMSALA_CHECK_EXPR( f.solvers, {
+                .actual = comparison,
+                .expected = expected,
             } );
-        }
-    }
+
+            f.pc( 0, 1 );
+            const auto result = f.evaluator->step( *f.state );
+            const auto &branch = result_as< Result::Branch >( result );
+            const auto condition = f.ctx.bool_val( value != 0 );
+
+            SYMSALA_CHECK_EXPR( f.solvers, {
+                .actual = branch.condition,
+                .expected = condition,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = branch.false_block,
+                .expected = false_block,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = branch.true_block,
+                .expected = true_block,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.state->frame().loc.instr,
+                .expected = 1u,
+            } );
+        } );
+    } );
 }
 
 SYMSALA_TEST( active_frame_and_immediate_store )

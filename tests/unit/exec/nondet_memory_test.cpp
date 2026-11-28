@@ -1,4 +1,5 @@
 #include "fixture/nondet_memory.hpp"
+#include "fixture/combinations.hpp"
 #include "utils/string.hpp"
 
 
@@ -172,57 +173,58 @@ SYMSALA_TEST( zero_length )
 
 SYMSALA_TEST( fault_snapshots )
 {
-    for_pointer_widths( [ & ]( u32 bits )
-    {
-        for ( const auto kind : { mem::FaultKind::InvalidAccess,
-                mem::FaultKind::OutOfBounds, mem::FaultKind::UseAfterLifetime } )
+    const std::array kind_cases =
         {
-            subtest( std::to_string( int( kind ) ), [ & ]
-            {
-                NondetMemoryFixture f( bits );
+            mem::FaultKind::InvalidAccess,
+            mem::FaultKind::OutOfBounds,
+            mem::FaultKind::UseAfterLifetime,
+        };
 
-                const auto ptr = f.pointer_bytes();
-                const auto main = f.function( "main", { ptr } );
-                const auto memory = f.memory_function();
-                const auto buffer = f.global( 4 );
-                const auto initial = f.constant( 0x44332211, 4 );
-                const auto zero = f.constant( 0, ptr );
-                const auto four = f.constant( 4, ptr );
-                const auto size = f.constant( kind == mem::FaultKind::OutOfBounds
-                    ? 5 : 4, ptr );
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, const auto kind )
+    {
+        NondetMemoryFixture f( bits );
 
-                f.emit( main, 0, Opcode::COPY, "sc", { buffer, initial } );
-                if ( kind == mem::FaultKind::InvalidAccess )
-                    f.emit( main, 0, Opcode::COPY, "lc", { 0, zero } );
-                else if ( kind == mem::FaultKind::UseAfterLifetime )
-                {
-                    f.emit( main, 0, Opcode::MALLOC, "lc", { 0, four } );
-                    f.emit( main, 0, Opcode::STORE, "lc", { 0, initial } );
-                    f.emit( main, 0, Opcode::FREE, "l", { 0 } );
-                }
-                else
-                    f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, buffer } );
-                f.emit( main, 0, Opcode::CALL, "flc", { memory, 0, size } );
-                f.emit( main, 0, Opcode::RET );
+        const auto ptr = f.pointer_bytes();
+        const auto main = f.function( "main", { ptr } );
+        const auto memory = f.memory_function();
+        const auto buffer = f.global( 4 );
+        const auto initial = f.constant( 0x44332211, 4 );
+        const auto zero = f.constant( 0, ptr );
+        const auto four = f.constant( 4, ptr );
+        const auto size = f.constant( kind == mem::FaultKind::OutOfBounds
+            ? 5 : 4, ptr );
 
-                const auto result = f.run();
+        f.emit( main, 0, Opcode::COPY, "sc", { buffer, initial } );
+        if ( kind == mem::FaultKind::InvalidAccess )
+            f.emit( main, 0, Opcode::COPY, "lc", { 0, zero } );
+        else if ( kind == mem::FaultKind::UseAfterLifetime )
+        {
+            f.emit( main, 0, Opcode::MALLOC, "lc", { 0, four } );
+            f.emit( main, 0, Opcode::STORE, "lc", { 0, initial } );
+            f.emit( main, 0, Opcode::FREE, "l", { 0 } );
+        }
+        else
+            f.emit( main, 0, Opcode::ADDRESS, "ls", { 0, buffer } );
+        f.emit( main, 0, Opcode::CALL, "flc", { memory, 0, size } );
+        f.emit( main, 0, Opcode::RET );
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = result,
-                    .expected = exec::RunResult::Exhausted,
-                } );
-                f.check_fault( { .expected = kind } );
-                SYMSALA_CHECK( f.state().inputs.empty() );
+        const auto result = f.run();
 
-                const auto address = *f.state().statics[ buffer ].numeral_u64();
-                for ( u64 i = 0; i < 4; ++i )
-                {
-                    const auto byte = f.storage( f.state() ).read( address + i );
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = byte.value.numeral_u64(),
-                        .expected = ( 0x44332211u >> ( 8 * i ) ) & 0xffu,
-                    } );
-                }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = result,
+            .expected = exec::RunResult::Exhausted,
+        } );
+        f.check_fault( { .expected = kind } );
+        SYMSALA_CHECK( f.state().inputs.empty() );
+
+        const auto address = *f.state().statics[ buffer ].numeral_u64();
+        for ( u64 i = 0; i < 4; ++i )
+        {
+            const auto byte = f.storage( f.state() ).read( address + i );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = byte.value.numeral_u64(),
+                .expected = ( 0x44332211u >> ( 8 * i ) ) & 0xffu,
             } );
         }
     } );
@@ -362,28 +364,28 @@ SYMSALA_TEST( symbolic_length )
 
 SYMSALA_TEST( uninitialized_arguments )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array pointer_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, pointer_cases ),
+        [ & ]( u32 bits, const bool pointer )
     {
-        for ( const bool pointer : { false, true } )
-        {
-            NondetMemoryFixture f( bits );
+        NondetMemoryFixture f( bits );
 
-            const auto ptr = f.pointer_bytes();
-            const auto main = f.function( "main", { ptr, ptr } );
-            const auto memory = f.memory_function();
-            const auto zero = f.constant( 0, ptr );
-            f.emit( main, 0, Opcode::COPY, "lc", { pointer ? 1u : 0u, zero } );
-            f.emit( main, 0, Opcode::CALL, "fll", { memory, 0, 1 } );
+        const auto ptr = f.pointer_bytes();
+        const auto main = f.function( "main", { ptr, ptr } );
+        const auto memory = f.memory_function();
+        const auto zero = f.constant( 0, ptr );
+        f.emit( main, 0, Opcode::COPY, "lc", { pointer ? 1u : 0u, zero } );
+        f.emit( main, 0, Opcode::CALL, "fll", { memory, 0, 1 } );
 
-            const auto result = f.run();
+        const auto result = f.run();
 
-            SYMSALA_CHECK_EQUAL( {
-                .actual = result,
-                .expected = exec::RunResult::Exhausted,
-            } );
-            f.check_fault( { .expected = mem::FaultKind::Uninitialized } );
-            SYMSALA_CHECK( f.state().inputs.empty() );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = result,
+            .expected = exec::RunResult::Exhausted,
+        } );
+        f.check_fault( { .expected = mem::FaultKind::Uninitialized } );
+        SYMSALA_CHECK( f.state().inputs.empty() );
     } );
 }
 
@@ -440,73 +442,70 @@ SYMSALA_TEST( replay_refusal )
 
 SYMSALA_TEST( invalid_signatures )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array kind_cases = { 0u, 1u, 2u, 3u, 4u, 5u };
+
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, unsigned kind )
     {
-        for ( unsigned kind = 0; kind < 6; ++kind )
-        {
-            subtest( std::to_string( kind ), [ & ]
-            {
-                NondetMemoryFixture f( bits );
+        NondetMemoryFixture f( bits );
 
-                const auto ptr = f.pointer_bytes();
-                const auto main = f.function( "main", { ptr } );
-                const auto memory = kind == 0
-                    ? f.external( "__VERIFIER_nondet_memory", { ptr } )
-                    : f.external( "__VERIFIER_nondet_memory", {
-                        kind == 5 ? ptr - 1 : ptr, kind == 1 ? ptr - 1 : ptr } );
-                const auto zero = f.constant( 0, ptr );
-                const auto byte = f.constant( 0, 1 );
+        const auto ptr = f.pointer_bytes();
+        const auto main = f.function( "main", { ptr } );
+        const auto memory = kind == 0
+            ? f.external( "__VERIFIER_nondet_memory", { ptr } )
+            : f.external( "__VERIFIER_nondet_memory", {
+                kind == 5 ? ptr - 1 : ptr, kind == 1 ? ptr - 1 : ptr } );
+        const auto zero = f.constant( 0, ptr );
+        const auto byte = f.constant( 0, 1 );
 
-                f.emit( main, 0, Opcode::COPY, "lc", { 0, zero } );
-                if ( kind == 2 )
-                    f.emit( main, 0, Opcode::CALL, "fl", { memory, 0 } );
-                else if ( kind == 3 )
-                    f.emit( main, 0, Opcode::CALL, "flc", { memory, 0, byte } );
-                else if ( kind == 4 )
-                    f.emit( main, 0, Opcode::CALL, "fcc", { memory, byte, zero } );
-                else
-                    f.emit( main, 0, Opcode::CALL, "flc", { memory, 0, zero } );
+        f.emit( main, 0, Opcode::COPY, "lc", { 0, zero } );
+        if ( kind == 2 )
+            f.emit( main, 0, Opcode::CALL, "fl", { memory, 0 } );
+        else if ( kind == 3 )
+            f.emit( main, 0, Opcode::CALL, "flc", { memory, 0, byte } );
+        else if ( kind == 4 )
+            f.emit( main, 0, Opcode::CALL, "fcc", { memory, byte, zero } );
+        else
+            f.emit( main, 0, Opcode::CALL, "flc", { memory, 0, zero } );
 
-                const auto result = f.run();
+        const auto result = f.run();
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = result,
-                    .expected = exec::RunResult::Incomplete,
-                } );
-                f.check_incomplete();
-                SYMSALA_CHECK( f.state().inputs.empty() );
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = result,
+            .expected = exec::RunResult::Incomplete,
+        } );
+        f.check_incomplete();
+        SYMSALA_CHECK( f.state().inputs.empty() );
     } );
 }
 
 SYMSALA_TEST( dispatch_priority )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array target_call_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, target_call_cases ),
+        [ & ]( u32 bits, const bool target_call )
     {
-        for ( const bool target_call : { false, true } )
-        {
-            NondetMemoryFixture f( bits );
+        NondetMemoryFixture f( bits );
 
-            f.generation( target_call ? "__VERIFIER_nondet_memory" : "reach_error" );
-            const auto main = f.function( "main" );
-            const auto memory = f.function( "__VERIFIER_nondet_memory" );
-            f.program.function_ref( memory ).set_external( target_call );
-            const auto target = f.external( "reach_error" );
+        f.generation( target_call ? "__VERIFIER_nondet_memory" : "reach_error" );
+        const auto main = f.function( "main" );
+        const auto memory = f.function( "__VERIFIER_nondet_memory" );
+        f.program.function_ref( memory ).set_external( target_call );
+        const auto target = f.external( "reach_error" );
 
-            f.emit( main, 0, Opcode::CALL, "f", { memory } );
-            f.emit( main, 0, Opcode::CALL, "f", { target } );
-            f.emit( memory, 0, Opcode::RET );
+        f.emit( main, 0, Opcode::CALL, "f", { memory } );
+        f.emit( main, 0, Opcode::CALL, "f", { target } );
+        f.emit( memory, 0, Opcode::RET );
 
-            const auto result = f.run();
+        const auto result = f.run();
 
-            SYMSALA_CHECK_EQUAL( {
-                .actual = result,
-                .expected = exec::RunResult::Covered,
-            } );
-            SYMSALA_CHECK( f.covered_state().inputs.empty() );
-            SYMSALA_CHECK( f.check_test().concrete.inputs.empty() );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = result,
+            .expected = exec::RunResult::Covered,
+        } );
+        SYMSALA_CHECK( f.covered_state().inputs.empty() );
+        SYMSALA_CHECK( f.check_test().concrete.inputs.empty() );
     } );
 }
 

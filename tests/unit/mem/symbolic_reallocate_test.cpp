@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/symbolic_reallocate.hpp"
 
 
@@ -7,7 +8,8 @@ namespace sala::sym::test
 
 SYMSALA_TEST( exact_prefix_and_growth )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         SymbolicReallocateFixture f( bits );
 
@@ -46,7 +48,10 @@ SYMSALA_TEST( exact_prefix_and_growth )
                 .expected = !empty,
             } );
 
-            for ( u64 offset = 0; offset < 10; ++offset )
+            const std::array offset_cases = { 0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u };
+
+            for_subtests( combinations( offset_cases ),
+                [ & ]( u64 offset )
             {
                 const auto actual = f.byte_at( state, f.offset( replacement, offset ) );
                 const auto source = f.byte_at( before, f.offset( old, offset ) );
@@ -70,7 +75,7 @@ SYMSALA_TEST( exact_prefix_and_growth )
                         .expected = source,
                     } );
                 }
-            }
+            } );
         } );
 
         f.check_equivalent( {
@@ -83,7 +88,8 @@ SYMSALA_TEST( exact_prefix_and_growth )
 
 SYMSALA_TEST( allocation_sizes_and_bases )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         SymbolicReallocateFixture f( bits );
 
@@ -115,7 +121,10 @@ SYMSALA_TEST( allocation_sizes_and_bases )
                 .expected = f.ctx.TRUE,
             } );
 
-            for ( u64 offset = 0; offset < 5; ++offset )
+            const std::array offset_cases = { 0u, 1u, 2u, 3u, 4u };
+
+            for_subtests( combinations( offset_cases ),
+                [ & ]( u64 offset )
             {
                 const auto actual = f.byte_at( state, f.offset( replacement, offset ) );
                 const auto source = f.byte_at( before, f.offset( old, offset ) );
@@ -129,7 +138,7 @@ SYMSALA_TEST( allocation_sizes_and_bases )
                     .actual = preserved && actual.value != source.value,
                     .expected = f.ctx.FALSE,
                 } );
-            }
+            } );
         } );
 
         f.check_equivalent( {
@@ -190,7 +199,8 @@ SYMSALA_TEST( conditional_initializedness )
 
 SYMSALA_TEST( unsigned_prefix_minimum )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         SymbolicReallocateFixture f( bits );
 
@@ -210,13 +220,16 @@ SYMSALA_TEST( unsigned_prefix_minimum )
 
         f.check_successes( step, [ & ]( const mem::State &state, const Expr &replacement )
         {
-            for ( u64 offset = 0; offset < 5; ++offset )
+            const std::array offset_cases = { 0u, 1u, 2u, 3u, 4u };
+
+            for_subtests( combinations( offset_cases ),
+                [ & ]( u64 offset )
             {
                 f.check_byte( {
                     .actual = f.byte_at( state, f.offset( replacement, offset ) ),
                     .expected = f.byte( 0, offset < 3 ),
                 } );
-            }
+            } );
 
             f.check_equivalent( {
                 .actual = f.live_base( state, old ),

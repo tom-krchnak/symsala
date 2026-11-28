@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory.hpp"
 #include "fixture/symbolic_bulk.hpp"
@@ -203,7 +204,8 @@ SYMSALA_TEST( same_size_replacement )
 
 SYMSALA_TEST( symbolic_and_uninitialized_bytes )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -223,7 +225,10 @@ SYMSALA_TEST( symbolic_and_uninitialized_bytes )
             .actual = f.load( f.offset( fresh, 6 ), 1 ).numeral_u64(),
             .expected = 0xabu,
         } );
-        for ( const auto offset : { 0u, 2u, 3u, 4u, 5u, 7u, 8u, 11u } )
+        const std::array offset_cases = { 0u, 2u, 3u, 4u, 5u, 7u, 8u, 11u };
+
+        for_subtests( combinations( offset_cases ),
+            [ & ]( const auto offset )
         {
             const auto uninitialized_step = f.memory.load( std::move( f.state ),
                 f.offset( fresh, offset ), f.load_spec( 1 ) );
@@ -232,7 +237,7 @@ SYMSALA_TEST( symbolic_and_uninitialized_bytes )
                 .step = uninitialized_step,
                 .expected = mem::FaultKind::Uninitialized,
             } );
-        }
+        } );
     } );
 }
 
@@ -390,7 +395,8 @@ SYMSALA_TEST( zero_extent_retirement )
 
 SYMSALA_TEST( invalid_pointer_zero_extent )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -399,20 +405,26 @@ SYMSALA_TEST( invalid_pointer_zero_extent )
         const auto global = f.allocate( 4, mem::StorageDuration::Global );
         f.store( old, f.ctx.bv_val( 99, 32 ) );
 
-        for ( const auto &pointer : { f.offset( old, 1 ), stack, global,
-            f.pointer( f.memory.layout().max() ) } )
-        {
-            for ( const auto size : { 0u, 4u } )
+        const std::array pointer_cases =
             {
-                const auto invalid_free_step = f.memory.reallocate(
-                    std::move( f.state ), pointer, f.pointer( size ) );
+                f.offset( old, 1 ),
+                stack,
+                global,
+                f.pointer( f.memory.layout().max() ),
+            };
+        const std::array size_cases = { 0u, 4u };
 
-                f.check_fault( {
-                    .step = invalid_free_step,
-                    .expected = mem::FaultKind::InvalidFree,
-                } );
-            }
-        }
+        for_subtests( combinations( pointer_cases, size_cases ),
+            [ & ]( const auto &pointer, const auto size )
+        {
+            const auto invalid_free_step = f.memory.reallocate(
+                std::move( f.state ), pointer, f.pointer( size ) );
+
+            f.check_fault( {
+                .step = invalid_free_step,
+                .expected = mem::FaultKind::InvalidFree,
+            } );
+        } );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.load( old, 4 ).numeral_u64(),
@@ -431,7 +443,8 @@ SYMSALA_TEST( invalid_pointer_zero_extent )
 
 SYMSALA_TEST( retired_pointer )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -440,7 +453,10 @@ SYMSALA_TEST( retired_pointer )
         f.deallocate( heap );
         f.retire_scope( 9 );
 
-        for ( const auto &pointer : { heap, stack } )
+        const std::array pointer_cases = { heap, stack };
+
+        for_subtests( combinations( pointer_cases ),
+            [ & ]( const auto &pointer )
         {
             const auto invalid_free_step = f.memory.reallocate(
                 std::move( f.state ), pointer, f.pointer( 4 ) );
@@ -449,55 +465,52 @@ SYMSALA_TEST( retired_pointer )
                 .step = invalid_free_step,
                 .expected = mem::FaultKind::InvalidFree,
             } );
-        }
+        } );
     } );
 }
 
 SYMSALA_TEST( symbolic_outcomes )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array kind_cases = { 0u, 1u, 2u, 3u };
+
+    for_subtests( combinations( pointer_widths, kind_cases ),
+        [ & ]( u32 bits, const auto kind )
     {
-        for ( const auto kind : { 0u, 1u, 2u, 3u } )
-        {
-            subtest( std::to_string( kind ), [ = ]
-            {
-                SymbolicBulkFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
-                const auto old = f.allocate( 4 );
-                const auto symbolic = f.symbolic_pointer( "realloc_arg" );
-                const auto pointer = kind == 0
-                    ? old
-                    : kind == 3
-                        ? f.pointer( 0 )
-                        : symbolic;
-                const auto size = kind == 0 || kind == 3
-                    ? symbolic
-                    : f.pointer( kind == 1 ? 4 : 0 );
-                const auto eligible = symbolic == f.pointer( 0 ) || symbolic == old;
-                const auto expected = kind == 0 || kind == 3
-                    ? ule( size, f.pointer( f.memory.layout().max() - 4 ) )
-                    : eligible;
+        const auto old = f.allocate( 4 );
+        const auto symbolic = f.symbolic_pointer( "realloc_arg" );
+        const auto pointer = kind == 0
+            ? old
+            : kind == 3
+                ? f.pointer( 0 )
+                : symbolic;
+        const auto size = kind == 0 || kind == 3
+            ? symbolic
+            : f.pointer( kind == 1 ? 4 : 0 );
+        const auto eligible = symbolic == f.pointer( 0 ) || symbolic == old;
+        const auto expected = kind == 0 || kind == 3
+            ? ule( size, f.pointer( f.memory.layout().max() - 4 ) )
+            : eligible;
 
-                const auto step = f.memory.reallocate(
-                    f.memory.fork( f.state ), pointer, size );
+        const auto step = f.memory.reallocate(
+            f.memory.fork( f.state ), pointer, size );
 
-                f.check_partition( step );
-                f.check_equivalent( {
-                    .actual = f.success_guard( step ),
-                    .expected = expected,
-                } );
-                f.check_equivalent( {
-                    .actual = f.fault_guard( step, mem::FaultKind::InvalidFree ),
-                    .expected = kind == 0 || kind == 3
-                        ? f.ctx.FALSE
-                        : !eligible,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.load( old, 4 ).numeral_u64(),
-                    .expected = 0u,
-                } );
-            } );
-        }
+        f.check_partition( step );
+        f.check_equivalent( {
+            .actual = f.success_guard( step ),
+            .expected = expected,
+        } );
+        f.check_equivalent( {
+            .actual = f.fault_guard( step, mem::FaultKind::InvalidFree ),
+            .expected = kind == 0 || kind == 3
+                ? f.ctx.FALSE
+                : !eligible,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.load( old, 4 ).numeral_u64(),
+            .expected = 0u,
+        } );
     } );
 }
 
@@ -559,7 +572,8 @@ SYMSALA_TEST( invalid_arguments )
 
 SYMSALA_TEST( failure_snapshot )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         MemoryFixture f( bits );
 
@@ -568,7 +582,10 @@ SYMSALA_TEST( failure_snapshot )
         f.allocate( f.memory.layout().max() - 4, mem::StorageDuration::Heap,
             mem::InitialContents::Uninitialized );
 
-        for ( const auto size : { 2u, 4u, 8u } )
+        const std::array size_cases = { 2u, 4u, 8u };
+
+        for_subtests( combinations( size_cases ),
+            [ & ]( const auto size )
         {
             const auto resource_limit_step = f.memory.reallocate(
                 std::move( f.state ), old, f.pointer( size ) );
@@ -586,7 +603,7 @@ SYMSALA_TEST( failure_snapshot )
                 .actual = f.allocator( f.state ).size(),
                 .expected = 2u,
             } );
-        }
+        } );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.reallocate( old, 0 ).numeral_u64(),

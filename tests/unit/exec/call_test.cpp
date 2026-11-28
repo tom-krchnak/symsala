@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/executor.hpp"
 
@@ -59,73 +60,72 @@ SYMSALA_TEST( nested_calls )
 
 SYMSALA_TEST( mutual_recursion )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         const auto ptr = test::pointer_bytes( bits );
 
-        for ( const auto mutual : { false, true } )
+        const std::array mutual_cases = { false, true };
+
+        for_subtests( combinations( mutual_cases ),
+            [ & ]( const auto mutual )
         {
-            subtest( ( mutual
-                ? "mutual_recursion"
-                : "recursion" ), [ = ]
+            ExecutorFixture f( bits );
+
+            const auto main = f.function( "main", { 4, ptr } );
+            const auto factorial = f.function( "factorial",
+                { 1, 4, 4, ptr }, { ptr, 4 } );
+            const auto other = mutual
+                ? f.function( "other", { 1, 4, 4, ptr }, { ptr, 4 } )
+                : factorial;
+            const auto zero = f.constant( 0, 4 );
+            const auto one = f.constant( 1, 4 );
+            const auto four = f.constant( 4, 4 );
+
+            f.emit( main, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
+            f.emit( main, 0, Opcode::CALL, "flc", { factorial, 1, four } );
+            const auto good = f.expect_equal( main, 0, { 0, D::LOCAL }, 24, 4 );
+            f.emit( main, good, Opcode::RET );
+
+            for ( unsigned i = 0; i < ( mutual
+                ? 2u
+                : 1u ); ++i )
             {
-                ExecutorFixture f( bits );
-
-                const auto main = f.function( "main", { 4, ptr } );
-                const auto factorial = f.function( "factorial",
-                    { 1, 4, 4, ptr }, { ptr, 4 } );
-                const auto other = mutual
-                    ? f.function( "other", { 1, 4, 4, ptr }, { ptr, 4 } )
+                const auto function = i == 0
+                    ? factorial
+                    : other;
+                const auto callee = i == 0
+                    ? other
                     : factorial;
-                const auto zero = f.constant( 0, 4 );
-                const auto one = f.constant( 1, 4 );
-                const auto four = f.constant( 4, 4 );
+                const auto recurse = f.block( function );
+                const auto base = f.block( function );
 
-                f.emit( main, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
-                f.emit( main, 0, Opcode::CALL, "flc", { factorial, 1, four } );
-                const auto good = f.expect_equal( main, 0, { 0, D::LOCAL }, 24, 4 );
-                f.emit( main, good, Opcode::RET );
+                f.emit( function, 0, Opcode::EQUAL, "lpc", { 0, 1, zero }, "u" );
+                f.emit( function, 0, Opcode::BRANCH, "l", { 0 } );
 
-                for ( unsigned i = 0; i < ( mutual
-                    ? 2u
-                    : 1u ); ++i )
-                {
-                    const auto function = i == 0
-                        ? factorial
-                        : other;
-                    const auto callee = i == 0
-                        ? other
-                        : factorial;
-                    const auto recurse = f.block( function );
-                    const auto base = f.block( function );
+                auto &branch = f.program.function_ref( function ).basic_block_ref( 0 );
+                branch.push_back_successor( recurse );
+                branch.push_back_successor( base );
 
-                    f.emit( function, 0, Opcode::EQUAL, "lpc", { 0, 1, zero }, "u" );
-                    f.emit( function, 0, Opcode::BRANCH, "l", { 0 } );
+                f.emit( function, base, Opcode::STORE, "pc", { 0, one } );
+                f.emit( function, base, Opcode::RET );
 
-                    auto &branch = f.program.function_ref( function ).basic_block_ref( 0 );
-                    branch.push_back_successor( recurse );
-                    branch.push_back_successor( base );
+                f.emit( function, recurse, Opcode::SUB, "lpc", { 1, 1, one }, "u" );
+                f.emit( function, recurse, Opcode::ADDRESS, "ll", { 3, 2 } );
+                f.emit( function, recurse, Opcode::CALL, "fll", { callee, 3, 1 } );
+                f.emit( function, recurse, Opcode::MUL, "llp", { 2, 2, 1 }, "u" );
+                f.emit( function, recurse, Opcode::STORE, "pl", { 0, 2 } );
+                f.emit( function, recurse, Opcode::RET );
+            }
 
-                    f.emit( function, base, Opcode::STORE, "pc", { 0, one } );
-                    f.emit( function, base, Opcode::RET );
+            const auto run_result = f.run();
 
-                    f.emit( function, recurse, Opcode::SUB, "lpc", { 1, 1, one }, "u" );
-                    f.emit( function, recurse, Opcode::ADDRESS, "ll", { 3, 2 } );
-                    f.emit( function, recurse, Opcode::CALL, "fll", { callee, 3, 1 } );
-                    f.emit( function, recurse, Opcode::MUL, "llp", { 2, 2, 1 }, "u" );
-                    f.emit( function, recurse, Opcode::STORE, "pl", { 0, 2 } );
-                    f.emit( function, recurse, Opcode::RET );
-                }
-
-                const auto run_result = f.run();
-
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = run_result,
-                    .expected = exec::RunResult::Exhausted,
-                } );
-                f.check_completed();
+            SYMSALA_CHECK_EQUAL( {
+                .actual = run_result,
+                .expected = exec::RunResult::Exhausted,
             } );
-        }
+            f.check_completed();
+        } );
     } );
 }
 
@@ -215,49 +215,44 @@ SYMSALA_TEST( argument_fault )
 
 SYMSALA_TEST( argument_width )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    const std::array wrong_width_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, wrong_width_cases ),
+        [ & ]( u32 bits, const auto wrong_width )
     {
-        for ( const auto wrong_width : { false, true } )
-        {
-            subtest( ( wrong_width
-                ? "argument_width"
-                : "argument_count" ), [ = ]
-            {
-                ExecutorFixture f( bits );
+        ExecutorFixture f( bits );
 
-                const auto main = f.function();
-                const auto callee = f.function( "callee", {}, { 4 } );
-                const auto argument = f.constant( 7, 2 );
-                if ( wrong_width )
-                    f.emit( main, 0, Opcode::CALL, "fc", { callee, argument } );
-                else
-                    f.emit( main, 0, Opcode::CALL, "f", { callee } );
-                f.emit( main, 0, Opcode::RET );
-                f.emit( callee, 0, Opcode::RET );
+        const auto main = f.function();
+        const auto callee = f.function( "callee", {}, { 4 } );
+        const auto argument = f.constant( 7, 2 );
+        if ( wrong_width )
+            f.emit( main, 0, Opcode::CALL, "fc", { callee, argument } );
+        else
+            f.emit( main, 0, Opcode::CALL, "f", { callee } );
+        f.emit( main, 0, Opcode::RET );
+        f.emit( callee, 0, Opcode::RET );
 
-                const auto run_result = f.run();
+        const auto run_result = f.run();
 
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = run_result,
-                    .expected = exec::RunResult::Incomplete,
-                } );
-                f.check_incomplete( {
-                    .expected = mem::IncompleteKind::Unsupported,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state().frames.size(),
-                    .expected = 1u,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state().terminal->location->func,
-                    .expected = main,
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = f.state().terminal->location->instr,
-                    .expected = 0u,
-                } );
-            } );
-        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = run_result,
+            .expected = exec::RunResult::Incomplete,
+        } );
+        f.check_incomplete( {
+            .expected = mem::IncompleteKind::Unsupported,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state().frames.size(),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state().terminal->location->func,
+            .expected = main,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state().terminal->location->instr,
+            .expected = 0u,
+        } );
     } );
 }
 

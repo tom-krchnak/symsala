@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/symbolic_bulk.hpp"
 
@@ -555,13 +556,20 @@ SYMSALA_TEST( exhausted_cursor_promotion )
 
 SYMSALA_TEST( initialized_concrete_extent )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         SymbolicAllocatorFixture f( bits );
 
         f.allocate_symbolic( f.extent() );
-        for ( const auto contents : {
-            mem::InitialContents::Zero, mem::InitialContents::Symbolic } )
+        const std::array contents_cases_ =
+            {
+                mem::InitialContents::Zero,
+                mem::InitialContents::Symbolic,
+            };
+
+        for_subtests( combinations( contents_cases_ ),
+            [ & ]( const auto contents )
         {
             const auto base = f.install( f.memory.allocate(
                 f.memory.fork( f.state ), mem::AllocRequest
@@ -602,189 +610,186 @@ SYMSALA_TEST( initialized_concrete_extent )
                     .expected = first.value,
                 } );
             }
-        }
+        } );
     } );
 }
 
 SYMSALA_TEST( exact_initialization_extent )
 {
-    for_pointer_widths( [ & ]( u32 bits )
-    {
-        for ( const auto contents : {
-            mem::InitialContents::Uninitialized, mem::InitialContents::Zero,
-            mem::InitialContents::Symbolic } )
+    const std::array contents_cases =
         {
-            const auto mode = std::to_string( static_cast< unsigned >( contents ) );
-            subtest( "symbolic_initial_contents_exact_extent_" + mode, [ = ]
+            mem::InitialContents::Uninitialized,
+            mem::InitialContents::Zero,
+            mem::InitialContents::Symbolic,
+        };
+
+    for_subtests( combinations( pointer_widths, contents_cases ),
+        [ & ]( u32 bits, const auto contents )
+    {
+        SymbolicBulkFixture f( bits );
+
+        const auto neighbor = f.allocate( 2 );
+        f.store( neighbor, f.ctx.bv_val( 0x1234, 16 ) );
+        const auto before = f.memory.fork( f.state );
+        const auto size = f.extent();
+
+        auto step = f.memory.allocate( f.memory.fork( f.state ),
+            mem::AllocRequest
             {
-                SymbolicBulkFixture f( bits );
+                .size = size,
+                .alignment = 8,
+                .contents = contents,
+                .permissions = { true, false }
+            } );
 
-                const auto neighbor = f.allocate( 2 );
-                f.store( neighbor, f.ctx.bv_val( 0x1234, 16 ) );
-                const auto before = f.memory.fork( f.state );
-                const auto size = f.extent();
+        f.check_partition( step );
+        const auto base = f.install( std::move( step ) ).base;
+        const auto index = f.address();
+        const auto actual = f.byte_at( f.state, index );
+        const auto old = f.byte_at( before, index );
+        const auto inside = uge( index, base )
+            && ult( zext( index, 1 ) - zext( base, 1 ), zext( size, 1 ) );
+        const auto initialized = contents == mem::InitialContents::Uninitialized
+            ? old.initialized
+            : ite( inside, f.ctx.TRUE, old.initialized );
 
-                auto step = f.memory.allocate( f.memory.fork( f.state ),
-                    mem::AllocRequest
-                    {
-                        .size = size,
-                        .alignment = 8,
-                        .contents = contents,
-                        .permissions = { true, false }
-                    } );
+        f.check_equivalent( {
+            .actual = actual.initialized,
+            .expected = initialized,
+        } );
 
-                f.check_partition( step );
-                const auto base = f.install( std::move( step ) ).base;
-                const auto index = f.address();
-                const auto actual = f.byte_at( f.state, index );
-                const auto old = f.byte_at( before, index );
-                const auto inside = uge( index, base )
-                    && ult( zext( index, 1 ) - zext( base, 1 ), zext( size, 1 ) );
-                const auto initialized = contents == mem::InitialContents::Uninitialized
-                    ? old.initialized
-                    : ite( inside, f.ctx.TRUE, old.initialized );
-
-                f.check_equivalent( {
-                    .actual = actual.initialized,
-                    .expected = initialized,
-                } );
-
-                if ( contents == mem::InitialContents::Zero )
-                {
-                    f.check_equivalent( {
-                        .actual = actual.value,
-                        .expected = ite( inside, f.ctx.bv_zero( 8 ), old.value ),
-                    } );
-                }
-                else
-                {
-                    f.check_equivalent( {
-                        .actual = !inside && actual.value != old.value,
-                        .expected = f.ctx.FALSE,
-                    } );
-                }
-
-                auto loaded = f.memory.load(
-                    f.memory.fork( f.state ), base, f.load_spec( 1 ) );
-
-                f.check_partition( loaded );
-                const auto nonempty = size != f.pointer( 0 );
-
-                f.check_equivalent( {
-                    .actual = f.success_guard( loaded ),
-                    .expected = contents == mem::InitialContents::Uninitialized
-                        ? f.ctx.FALSE
-                        : nonempty,
-                } );
-                if ( contents == mem::InitialContents::Uninitialized )
-                {
-                    f.check_equivalent( {
-                        .actual = f.fault_guard( loaded, mem::FaultKind::Uninitialized ),
-                        .expected = nonempty,
-                    } );
-                }
-                f.check_equivalent( {
-                    .actual = f.fault_guard( loaded, mem::FaultKind::InvalidAccess ),
-                    .expected = !nonempty,
-                } );
-
-                auto stored = f.memory.store( f.memory.fork( f.state ), base,
-                    f.ctx.bv_zero( 8 ), f.store_spec( 1 ) );
-
-                f.check_equivalent( {
-                    .actual = f.fault_guard( stored, mem::FaultKind::PermissionDenied ),
-                    .expected = nonempty,
-                } );
-                f.check_equivalent( {
-                    .actual = f.byte_at( f.state, neighbor ).value,
-                    .expected = f.ctx.bv_val( 0x34, 8 ),
-                } );
-                SYMSALA_CHECK( f.allocator( before ).is_concrete() );
-                SYMSALA_CHECK( f.storage( before ).is_pages() );
-
-                f.path.push_back( size == f.pointer( 0 ) );
-
-                f.check_equivalent( {
-                    .actual = f.byte_at( f.state, base ).initialized,
-                    .expected = f.ctx.FALSE,
-                } );
-                f.check_equivalent( {
-                    .actual = f.byte_at( f.state, f.offset( base, 1 ) ).initialized,
-                    .expected = f.ctx.FALSE,
-                } );
+        if ( contents == mem::InitialContents::Zero )
+        {
+            f.check_equivalent( {
+                .actual = actual.value,
+                .expected = ite( inside, f.ctx.bv_zero( 8 ), old.value ),
             } );
         }
+        else
+        {
+            f.check_equivalent( {
+                .actual = !inside && actual.value != old.value,
+                .expected = f.ctx.FALSE,
+            } );
+        }
+
+        auto loaded = f.memory.load(
+            f.memory.fork( f.state ), base, f.load_spec( 1 ) );
+
+        f.check_partition( loaded );
+        const auto nonempty = size != f.pointer( 0 );
+
+        f.check_equivalent( {
+            .actual = f.success_guard( loaded ),
+            .expected = contents == mem::InitialContents::Uninitialized
+                ? f.ctx.FALSE
+                : nonempty,
+        } );
+        if ( contents == mem::InitialContents::Uninitialized )
+        {
+            f.check_equivalent( {
+                .actual = f.fault_guard( loaded, mem::FaultKind::Uninitialized ),
+                .expected = nonempty,
+            } );
+        }
+        f.check_equivalent( {
+            .actual = f.fault_guard( loaded, mem::FaultKind::InvalidAccess ),
+            .expected = !nonempty,
+        } );
+
+        auto stored = f.memory.store( f.memory.fork( f.state ), base,
+            f.ctx.bv_zero( 8 ), f.store_spec( 1 ) );
+
+        f.check_equivalent( {
+            .actual = f.fault_guard( stored, mem::FaultKind::PermissionDenied ),
+            .expected = nonempty,
+        } );
+        f.check_equivalent( {
+            .actual = f.byte_at( f.state, neighbor ).value,
+            .expected = f.ctx.bv_val( 0x34, 8 ),
+        } );
+        SYMSALA_CHECK( f.allocator( before ).is_concrete() );
+        SYMSALA_CHECK( f.storage( before ).is_pages() );
+
+        f.path.push_back( size == f.pointer( 0 ) );
+
+        f.check_equivalent( {
+            .actual = f.byte_at( f.state, base ).initialized,
+            .expected = f.ctx.FALSE,
+        } );
+        f.check_equivalent( {
+            .actual = f.byte_at( f.state, f.offset( base, 1 ) ).initialized,
+            .expected = f.ctx.FALSE,
+        } );
     } );
 }
 
 SYMSALA_TEST( initialization_at_limit )
 {
-    for_pointer_widths( [ & ]( u32 bits )
-    {
-        for ( const auto contents : {
-            mem::InitialContents::Uninitialized, mem::InitialContents::Zero,
-            mem::InitialContents::Symbolic } )
+    const std::array contents_cases =
         {
-            const auto mode = std::to_string( static_cast< unsigned >( contents ) );
+            mem::InitialContents::Uninitialized,
+            mem::InitialContents::Zero,
+            mem::InitialContents::Symbolic,
+        };
 
-            subtest( "initial_contents_capacity_and_last_address_" + mode, [ = ]
-            {
-                SymbolicBulkFixture f( bits );
+    for_subtests( combinations( pointer_widths, contents_cases ),
+        [ & ]( u32 bits, const auto contents )
+    {
+        SymbolicBulkFixture f( bits );
 
-                f.allocate( f.memory.layout().max() - 1, mem::StorageDuration::Heap,
-                    mem::InitialContents::Uninitialized );
-                const auto before = f.memory.fork( f.state );
-                const auto size = f.extent();
+        f.allocate( f.memory.layout().max() - 1, mem::StorageDuration::Heap,
+            mem::InitialContents::Uninitialized );
+        const auto before = f.memory.fork( f.state );
+        const auto size = f.extent();
 
-                auto step = f.memory.allocate( f.memory.fork( f.state ),
-                    mem::AllocRequest{ .size = size, .contents = contents } );
+        auto step = f.memory.allocate( f.memory.fork( f.state ),
+            mem::AllocRequest{ .size = size, .contents = contents } );
 
-                f.check_partition( step );
-                f.check_equivalent( {
-                    .actual = f.success_guard( step ),
-                    .expected = ule( size, f.pointer( 1 ) ),
-                } );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = step.size(),
-                    .expected = 2u,
-                } );
-                SYMSALA_CHECK( step[ 1 ].is_incomplete() );
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = step[ 1 ].incomplete().kind,
-                    .expected = mem::IncompleteKind::ResourceLimit,
-                } );
+        f.check_partition( step );
+        f.check_equivalent( {
+            .actual = f.success_guard( step ),
+            .expected = ule( size, f.pointer( 1 ) ),
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = step.size(),
+            .expected = 2u,
+        } );
+        SYMSALA_CHECK( step[ 1 ].is_incomplete() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = step[ 1 ].incomplete().kind,
+            .expected = mem::IncompleteKind::ResourceLimit,
+        } );
 
-                const auto last = f.install( std::move( step ) ).base;
+        const auto last = f.install( std::move( step ) ).base;
 
-                f.check_equivalent( {
-                    .actual = last,
-                    .expected = f.pointer( f.memory.layout().max() ),
-                } );
+        f.check_equivalent( {
+            .actual = last,
+            .expected = f.pointer( f.memory.layout().max() ),
+        } );
 
-                const auto expected = contents == mem::InitialContents::Uninitialized
-                    ? f.ctx.FALSE
-                    : size == f.pointer( 1 );
+        const auto expected = contents == mem::InitialContents::Uninitialized
+            ? f.ctx.FALSE
+            : size == f.pointer( 1 );
 
-                f.check_equivalent( {
-                    .actual = f.byte_at( f.state, last ).initialized,
-                    .expected = expected,
-                } );
-                f.check_equivalent( {
-                    .actual = f.byte_at( f.state, f.pointer( 0 ) ).initialized,
-                    .expected = f.ctx.FALSE,
-                } );
-                f.check_equivalent( {
-                    .actual = f.byte_at( before, last ).initialized,
-                    .expected = f.ctx.FALSE,
-                } );
+        f.check_equivalent( {
+            .actual = f.byte_at( f.state, last ).initialized,
+            .expected = expected,
+        } );
+        f.check_equivalent( {
+            .actual = f.byte_at( f.state, f.pointer( 0 ) ).initialized,
+            .expected = f.ctx.FALSE,
+        } );
+        f.check_equivalent( {
+            .actual = f.byte_at( before, last ).initialized,
+            .expected = f.ctx.FALSE,
+        } );
 
-                if ( contents == mem::InitialContents::Zero )
-                {
-                    f.check_equivalent( {
-                        .actual = f.byte_at( f.state, last ).value,
-                        .expected = f.ctx.bv_zero( 8 ),
-                    } );
-                }
+        if ( contents == mem::InitialContents::Zero )
+        {
+            f.check_equivalent( {
+                .actual = f.byte_at( f.state, last ).value,
+                .expected = f.ctx.bv_zero( 8 ),
             } );
         }
     } );
@@ -922,12 +927,16 @@ SYMSALA_TEST( zero_size_free )
 
 SYMSALA_TEST( unsupported_request_atomicity )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         SymbolicAllocatorFixture f( bits );
 
         const auto size = f.extent();
-        for ( const auto alignment : { 0u, 3u } )
+        const std::array alignment_cases = { 0u, 3u };
+
+        for_subtests( combinations( alignment_cases ),
+            [ & ]( const auto alignment )
         {
             const auto unsupported_step = f.memory.allocate( f.memory.fork( f.state ),
                 mem::AllocRequest{ .size = size, .alignment = alignment } );
@@ -936,7 +945,7 @@ SYMSALA_TEST( unsupported_request_atomicity )
                 .step = unsupported_step,
                 .expected = mem::IncompleteKind::Unsupported,
             } );
-        }
+        } );
 
         const auto unsupported_step_2 = f.memory.allocate( f.memory.fork( f.state ),
             mem::AllocRequest{ .size = size, .duration = mem::StorageDuration::Stack } );

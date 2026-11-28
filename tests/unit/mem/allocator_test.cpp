@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory_inspection.hpp"
 #include "fixture/allocator.hpp"
@@ -185,11 +186,15 @@ SYMSALA_TEST( zero_size_allocations )
 
 SYMSALA_TEST( invalid_request_atomicity )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         AllocatorFixture f( bits );
 
-        for ( const auto alignment : { 0u, 3u } )
+        const std::array alignment_cases = { 0u, 3u };
+
+        for_subtests( combinations( alignment_cases ),
+            [ & ]( const auto alignment )
         {
             const auto result = f.ledger.allocate( f.layout,
                 mem::AllocRequest{ .alignment = alignment }, 4 );
@@ -199,7 +204,7 @@ SYMSALA_TEST( invalid_request_atomicity )
                 .actual = result.error().incomplete().kind,
                 .expected = mem::IncompleteKind::Unsupported,
             } );
-        }
+        } );
 
         const auto result = f.ledger.allocate( f.layout,
             mem::AllocRequest{ .duration = mem::StorageDuration::Stack }, 4 );
@@ -537,7 +542,8 @@ SYMSALA_TEST( padding_and_capacity )
 
 SYMSALA_TEST( zero_size_at_limit )
 {
-    for_pointer_widths( [ & ]( u32 bits )
+    for_subtests( combinations( pointer_widths ),
+        [ & ]( u32 bits )
     {
         AllocatorFixture f( bits );
 
@@ -563,7 +569,10 @@ SYMSALA_TEST( zero_size_at_limit )
         SYMSALA_CHECK( !f.ledger.deallocate( empty.base ) );
         SYMSALA_CHECK( !f.ledger.find( empty.base )->live );
 
-        for ( const auto size : { u64( 0 ), u64( 1 ) } )
+        const std::array size_cases = { u64( 0 ), u64( 1 ) };
+
+        for_subtests( combinations( size_cases ),
+            [ & ]( const auto size )
         {
             const auto result = f.ledger.allocate(
                 f.layout, mem::AllocRequest{}, size );
@@ -577,7 +586,7 @@ SYMSALA_TEST( zero_size_at_limit )
                 .actual = f.ledger.size(),
                 .expected = 2u,
             } );
-        }
+        } );
     } );
 }
 

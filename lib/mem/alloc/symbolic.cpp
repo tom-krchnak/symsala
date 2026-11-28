@@ -177,14 +177,16 @@ Expr SymbolicAllocator::deallocate( const Expr &ptr )
     auto valid = ptr == ctx.bv_zero( _layout.ptr_bits );
     auto next = _allocations;
 
-    for ( auto &allocation : next )
+    for ( std::size_t i = 0; i < next.size(); ++i )
     {
+        const auto &allocation = next[ i ];
         if ( allocation.duration != StorageDuration::Heap )
             continue;
 
         const auto match = allocation.present && ( ptr == allocation.base );
         valid = valid || ( match && allocation.alive );
-        allocation.alive = ( allocation.alive && !match ).simplify();
+        auto alive = ( allocation.alive && !match ).simplify();
+        next.mutate( i ).alive = std::move( alive );
     }
 
     valid = valid.simplify();
@@ -194,14 +196,16 @@ Expr SymbolicAllocator::deallocate( const Expr &ptr )
 
 void SymbolicAllocator::retire_scope( ScopeId scope )
 {
-    for ( auto &allocation : _allocations )
+    for ( std::size_t i = 0; i < _allocations.size(); ++i )
     {
+        const auto &allocation = _allocations[ i ];
         if ( allocation.duration != StorageDuration::Stack )
             continue;
         if ( allocation.scope != scope )
             continue;
 
-        allocation.alive = _ctx->bool_val( false );
+        auto dead = _ctx->bool_val( false );
+        _allocations.mutate( i ).alive = std::move( dead );
     }
 }
 

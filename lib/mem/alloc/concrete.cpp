@@ -57,18 +57,33 @@ ConcreteAllocator::AllocResult ConcreteAllocator::allocate( TargetLayout layout,
     return allocation;
 }
 
+std::size_t ConcreteAllocator::find_index( u64 address ) const
+{
+    std::size_t first = 0;
+    std::size_t after = _allocs.size();
+    while ( first < after )
+    {
+        const auto middle = first + ( after - first ) / 2;
+        if ( _allocs[ middle ].base <= address )
+            first = middle + 1;
+        else
+            after = middle;
+    }
+
+    if ( first == 0 )
+        return _allocs.size();
+
+    const auto &allocation = _allocs[ first - 1 ];
+    if ( address - allocation.base >= std::max< u64 >( allocation.size, 1 ) )
+        return _allocs.size();
+
+    return first - 1;
+}
+
 const ConcreteAllocator::Allocation *ConcreteAllocator::find( u64 address ) const
 {
-    const auto after = std::upper_bound( _allocs.begin(), _allocs.end(), address,
-        []( u64 addr, const Allocation &alloc ) { return addr < alloc.base; } );
-    if ( after == _allocs.begin() )
-        return nullptr;
-
-    const auto &allocation = *std::prev( after );
-    if ( address - allocation.base >= std::max< u64 >( allocation.size, 1 ) )
-        return nullptr;
-
-    return &allocation;
+    const auto index = find_index( address );
+    return index == _allocs.size() ? nullptr : &_allocs[ index ];
 }
 
 opt< Fault > ConcreteAllocator::check_access(
@@ -120,22 +135,22 @@ opt< Fault > ConcreteAllocator::deallocate( u64 address )
     if ( !allocation->live )
         return InvalidFree( "allocation is already freed" );
 
-    const auto index = allocation - _allocs.data();
-    _allocs[ index ].live = false;
+    _allocs.mutate( find_index( address ) ).live = false;
 
     return {};
 }
 
 void ConcreteAllocator::retire_scope( ScopeId scope )
 {
-    for ( auto &allocation : _allocs )
+    for ( std::size_t i = 0; i < _allocs.size(); ++i )
     {
+        const auto &allocation = _allocs[ i ];
         if ( allocation.duration != StorageDuration::Stack )
             continue;
-        if ( allocation.scope != scope )
+        if ( allocation.scope != scope || !allocation.live )
             continue;
 
-        allocation.live = false;
+        _allocs.mutate( i ).live = false;
     }
 }
 

@@ -66,6 +66,7 @@ add_custom_target(symsala-unit-tests
         expr-floating-test
 
         mem-allocator-test
+        mem-metadata-test
         mem-deallocate-test
         mem-retire-test
         mem-copy-test

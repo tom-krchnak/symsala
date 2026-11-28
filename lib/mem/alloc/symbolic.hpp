@@ -4,6 +4,7 @@
 #include "mem/error.hpp"
 #include "mem/types.hpp"
 #include "utils/expected.hpp"
+#include "utils/chunked.hpp"
 
 #include <vector>
 
@@ -60,7 +61,7 @@ struct SymbolicAllocator
 
     void import( Allocation );
 
-    const std::vector< Allocation > &allocations() const
+    const util::Chunked< Allocation > &allocations() const
     {
         return _allocations;
     }
@@ -80,7 +81,7 @@ private:
     Expr::Context *_ctx;
     TargetLayout _layout;
 
-    std::vector< Allocation > _allocations;
+    util::Chunked< Allocation > _allocations;
 
     Expr _next_address;
     ObjectId _next_object;

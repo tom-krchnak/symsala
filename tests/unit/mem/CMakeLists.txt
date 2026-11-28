@@ -1,4 +1,5 @@
 add_unit_test(mem-allocator allocator_test.cpp)
+add_unit_test(mem-metadata metadata_test.cpp)
 add_unit_test(mem-deallocate deallocate_test.cpp)
 add_unit_test(mem-retire retire_test.cpp)
 add_unit_test(mem-copy copy_test.cpp)

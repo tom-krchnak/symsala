@@ -85,4 +85,5 @@ add_custom_target(symsala-unit-tests
 
         symsala-output-test
         utils-string-test
+        utils-chunked-test
 )

@@ -74,6 +74,16 @@ Expr::Op Expr::op() const
     return ctx().backend().op( _handle );
 }
 
+u32 Expr::child_count() const
+{
+    return ctx().backend().child_count( _handle );
+}
+
+Expr Expr::child( u32 index ) const
+{
+    return Expr( _owner, ctx().backend().child( _handle, index ) );
+}
+
 opt< u64 > Expr::numeral_u64() const
 {
     return ctx().backend().numeral_u64( _handle );

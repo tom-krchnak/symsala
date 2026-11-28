@@ -12,6 +12,7 @@
 #include "output/session.hpp"
 #include "search/search.hpp"
 #include "smt/context.hpp"
+#include "smt/error.hpp"
 
 
 namespace sala::sym::exec
@@ -111,10 +112,34 @@ private:
 
     void external_call( State &, eval::Call & );
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );
+    void compare_step( State & );
+    void compare_read( State & );
+    void compare_finish( State & );
     void input( State &, eval::Call &, InputType );
     void generate_test( const State & );
 
     void jump( State &, u32 block );
 };
+
+template< typename Action >
+void Executor::attempt( State &state, Action &&action )
+{
+    try
+    {
+        action();
+    }
+    catch ( const exc::Unsupported &error )
+    {
+        fail( state, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
+    }
+    catch ( const smt::Unsupported &error )
+    {
+        fail( state, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
+    }
+    catch ( const smt::BackendFailure &error )
+    {
+        fail( state, mem::SolverFailure( error.what() ), _ctx.bool_val( true ) );
+    }
+}
 
 } // namespace sala::sym

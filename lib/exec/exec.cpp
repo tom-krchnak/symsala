@@ -110,27 +110,6 @@ void Executor::fail( State &state, Terminal::Error error, Expr guard )
     update_search( state, {} );
 }
 
-template< typename Action >
-void Executor::attempt( State &state, Action &&action )
-{
-    try
-    {
-        action();
-    }
-    catch ( const exc::Unsupported &error )
-    {
-        fail( state, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
-    }
-    catch ( const smt::Unsupported &error )
-    {
-        fail( state, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
-    }
-    catch ( const smt::BackendFailure &error )
-    {
-        fail( state, mem::SolverFailure( error.what() ), _ctx.bool_val( true ) );
-    }
-}
-
 
 void Executor::init()
 {
@@ -367,6 +346,12 @@ void Executor::execute()
         State &state = _search->take();
         if ( state.status() != State::Status::Running )
             continue;
+
+        if ( state.comparison )
+        {
+            attempt( state, [ & ] { compare_step( state ); } );
+            continue;
+        }
 
         for ( auto &[ child, result ] : _eval.step( state ) )
         {

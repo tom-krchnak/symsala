@@ -123,6 +123,16 @@ struct InputEvent
     std::string unsupported;
 };
 
+struct CompareScan
+{
+    Expr destination;
+    Expr left;
+    Expr right;
+    Expr length;
+    Expr result;
+    u64 offset = 0;
+};
+
 struct State
 {
     enum class Status
@@ -159,6 +169,7 @@ struct State
     std::vector< Frame > frames;
 
     std::vector< InputEvent > inputs;
+    opt< CompareScan > comparison;
 
 
     Frame &frame() { return frames.back(); }

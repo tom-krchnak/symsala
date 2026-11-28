@@ -100,6 +100,25 @@ void Executor::external_call( State &state, eval::Call &call )
             request, overflow ), call.args[ 0 ] );
     }
 
+    if ( name == "memcmp" )
+    {
+        check_pointer_arguments( _program.function( call.function ), call,
+            _memory.layout().ptr_bits, 4 );
+
+        state.comparison = CompareScan{
+            .destination = call.args[ 0 ],
+            .left = call.args[ 1 ],
+            .right = call.args[ 2 ],
+            .length = call.args[ 3 ],
+            .result = _ctx.bv_zero( 32 ),
+        };
+
+        State *successors[] = { &state };
+        update_search( state, successors );
+
+        return;
+    }
+
     if ( name == "__VERIFIER_nondet_memory" )
     {
         check_pointer_arguments( _program.function( call.function ), call,

@@ -452,6 +452,9 @@ void Executor::handle( State &state, eval::Jump &&target )
 
 void Executor::handle( State &state, eval::Branch &&branch )
 {
+    if ( _config.fold_branches && fold_branch( state, branch ) )
+        return;
+
     BranchTransitions transitions( _states, _queries );
     const auto arms = transitions.apply( state, branch );
     if ( arms.empty() )

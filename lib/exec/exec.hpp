@@ -14,6 +14,8 @@
 #include "smt/context.hpp"
 #include "smt/error.hpp"
 
+#include <array>
+
 
 namespace sala::sym::exec
 {
@@ -110,6 +112,18 @@ private:
     void handle( State &, eval::Branch && );
     void handle( State &, eval::Call && );
     void handle( State &, eval::FloatToInt && );
+
+    struct BranchFold
+    {
+        std::array< u32, 2 > arms;
+        u32 join;
+        u32 destination;
+    };
+
+    opt< BranchFold > find_fold( ProgramLocation ) const;
+    opt< Expr > fold_value( const State &, const Instr & );
+    bool fold_branch( State &, const eval::Branch & );
+    bool fold_diamond( State &, const eval::Branch & );
 
     void external_call( State &, eval::Call & );
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );

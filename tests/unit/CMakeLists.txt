@@ -40,6 +40,7 @@ add_custom_target(symsala-unit-tests
         exec-path-cond-test
         exec-queries-test
         exec-range-facts-test
+        exec-branch-fold-test
         exec-query-failures-test
         exec-executor-test
         exec-call-test

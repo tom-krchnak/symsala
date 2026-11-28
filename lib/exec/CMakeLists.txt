@@ -2,6 +2,7 @@ target_sources(symsala-lib
     PRIVATE
         branch.cpp
         branch.hpp
+        branch_fold.cpp
         compare.cpp
         conversion.cpp
         exec.cpp

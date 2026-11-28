@@ -58,6 +58,10 @@ struct MemoryAccess
     MemoryOutcomes< Unit > store( State &, const Expr &, u64 bytes, const Expr & );
     MemoryOutcomes< Unit > store( State &, const Expr &,
         const Expr &, const mem::StoreSpec & );
+
+    opt< Expr > probe_load( const State &, const Expr &, u64 bytes );
+    opt< mem::State > probe_store( const State &, const Expr &, u64 bytes, const Expr & );
+
     MemoryOutcomes< Unit > deallocate( State &, const Expr & );
     MemoryOutcomes< Unit > copy( State &, const Expr &, const Expr &,
         const Expr &, mem::OverlapPolicy );

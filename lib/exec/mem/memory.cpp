@@ -81,6 +81,33 @@ MemoryOutcomes< Unit > MemoryAccess::store( State &state,
     return store( state, address, value, store_spec( bytes ) );
 }
 
+opt< Expr > MemoryAccess::probe_load( const State &state,
+    const Expr &address, u64 bytes )
+{
+    auto step = _memory->load( fork( state.mem ), address, load_spec( bytes ) );
+    const bool unconditional = step.size() == 1
+        && step[ 0 ].is_success() && step[ 0 ].guard.is_true();
+
+    if ( !unconditional )
+        return {};
+
+    return step[ 0 ].value();
+}
+
+opt< mem::State > MemoryAccess::probe_store( const State &state,
+    const Expr &address, u64 bytes, const Expr &value )
+{
+    auto step = _memory->store( fork( state.mem ), address,
+        value, store_spec( bytes ) );
+    const bool unconditional = step.size() == 1
+        && step[ 0 ].is_success() && step[ 0 ].guard.is_true();
+
+    if ( !unconditional )
+        return {};
+
+    return std::move( step[ 0 ].state() );
+}
+
 Expr MemoryAccess::store_address( const State &state, const Expr &address,
     const Expr &value, const mem::StoreSpec &spec )
 {

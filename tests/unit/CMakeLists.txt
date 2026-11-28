@@ -29,6 +29,7 @@ add_custom_target(symsala-unit-tests
     DEPENDS
         core-program-test
         core-framework-test
+        core-test-case-test
         eval-arithmetic-test
         eval-conversion-test
         eval-control-test
@@ -40,6 +41,7 @@ add_custom_target(symsala-unit-tests
         exec-executor-test
         exec-call-test
         exec-external-test
+        exec-nondet-test
         exec-malloc-test
         exec-alloca-test
         exec-stack-test

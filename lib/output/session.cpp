@@ -135,9 +135,10 @@ void warning( const fs::path &directory, std::string_view message ) noexcept
 
 } // namespace
 
-Session::Session( const Config &config, unsigned program_bits,
+Session::Session( const Config &config, u32 program_bits,
         const std::string &target )
     : _config( config )
+    , _program_bits( program_bits )
 {
     try
     {
@@ -270,33 +271,12 @@ std::string Session::publish( const ConcreteTestCase &test )
     std::string body;
     for ( const auto &input : test.inputs )
     {
-        std::string value;
-        const char *type;
+        const auto info = input_info( input.type, _program_bits );
+        if ( input.width != info.width )
+            throw FAILURE( "testcase input width does not match the program data model" );
 
-        switch ( input.type )
-        {
-            case InputType::Int:
-            {
-                const auto input_value = input.bits < 0x80000000u
-                    ? std::int64_t( input.bits )
-                    : std::int64_t( input.bits ) - ( std::int64_t( 1 ) << 32 );
-
-                type = "int";
-                value = std::to_string( input_value );
-                break;
-            }
-            case InputType::UInt:
-            {
-                type = "unsigned int";
-                value = std::to_string( input.bits );
-                break;
-            }
-            default:
-                UNREACHABLE( "invalid testcase input type" );
-        }
-
-        body += "  <input type=\"" + std::string( type )
-            + "\">" + value + "</input>\n";
+        body += "  <input type=\"" + std::string( info.c_type )
+            + "\">" + input_decimal( input ) + "</input>\n";
     }
 
     std::ostringstream name;

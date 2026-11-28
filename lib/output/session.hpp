@@ -21,7 +21,7 @@ struct Failure : exc::Error
 
 struct Session
 {
-    Session( const Config &, unsigned program_bits, const std::string &target );
+    Session( const Config &, u32 program_bits, const std::string &target );
 
     const std::filesystem::path &directory() const
     {
@@ -33,6 +33,7 @@ struct Session
 private:
 
     Config _config;
+    u32 _program_bits;
 
     std::filesystem::path _directory;
 

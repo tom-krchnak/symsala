@@ -114,9 +114,13 @@ struct Terminal
 
 struct InputEvent
 {
-    InputType type;
+    opt< InputType > type;
+
+    u32 width;
     Expr value;
     ProgramLocation location;
+
+    std::string unsupported;
 };
 
 struct State

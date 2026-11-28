@@ -23,7 +23,7 @@ RESULTS = {
 }
 
 
-def execute(command, work, name, timeout, deadline):
+def execute(command, work, name, timeout, deadline, expected_status=0):
     timeout = min(timeout, deadline - time.monotonic())
     if timeout <= 0:
         raise RuntimeError(f"{name}: total case deadline exhausted")
@@ -64,7 +64,7 @@ def execute(command, work, name, timeout, deadline):
     stdout = (work / f"{name}.stdout").read_text()
     stderr = (work / f"{name}.stderr").read_text()
 
-    if status:
+    if status != expected_status:
         raise RuntimeError(f"{name}: exit {status}\n{stderr[-4000:]}\n{stdout[-4000:]}")
 
     return stdout, stderr
@@ -129,6 +129,8 @@ def run_case(args):
 
     if args.expect == "incomplete" and not args.stderr_contains:
         raise ValueError("incomplete expectations require --stderr-contains")
+    if args.expect_generation_failure and args.expect != "covered":
+        raise ValueError("generation failure requires independently confirmed coverage")
 
     for timeout in (args.timeout, args.testcoca_timeout, args.total_timeout):
         if not math.isfinite(timeout) or timeout <= 0:
@@ -169,9 +171,11 @@ def run_case(args):
         "--data-model", "LP64",
         "--output-dir", run,
         optimized,
-    ], work, "executor", args.timeout, deadline)
+    ], work, "executor", args.timeout, deadline,
+        expected_status=1 if args.expect_generation_failure else 0)
 
-    check_result(stdout, stderr, args.expect, args.stderr_contains)
+    check_result(stdout, stderr, args.expect,
+        args.stderr_contains or args.expect_generation_failure)
 
     suite = run / "tests"
     metadata = ET.parse(suite / "metadata.xml").getroot()
@@ -188,13 +192,20 @@ def run_case(args):
         raise ValueError("metadata has the wrong architecture")
 
     tests = sorted(suite.glob("test*.xml"))
-    if len(tests) != (1 if args.expect == "covered" else 0):
+    expected_tests = (
+        1 if args.expect == "covered"
+            and not args.expect_generation_failure else 0
+    )
+    if len(tests) != expected_tests:
         raise ValueError(f"unexpected generated testcases: {tests}")
 
     print(stdout, end="" if stdout.endswith("\n") else "\n")
 
     # Native validation must use the source owned by the generated output.
     local_source.unlink()
+    if args.expect_generation_failure:
+        print("Test generation: refused non-replayable input as expected")
+        return
     if args.expect != "covered":
         return
 
@@ -217,6 +228,7 @@ def main():
     prop.add_argument("--property", type=Path)
     prop.add_argument("--target")
     parser.add_argument("--expect", choices=RESULTS, required=True)
+    parser.add_argument("--expect-generation-failure")
     parser.add_argument("--search", choices=("dfs", "astar"), default="dfs")
     parser.add_argument("--stderr-contains")
     parser.add_argument("--timeout", type=float, default=20)

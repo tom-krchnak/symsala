@@ -546,10 +546,14 @@ void Executor::input( State &state, eval::Call &call, InputType type )
             || call.args[ 0 ].width() != ptr_bits )
         throw UNSUPPORTED( "nondeterministic input signature" );
 
-    const auto value = _ctx.fresh( "input", _ctx.bv_sort( 32 ) );
-    state.inputs.push_back( InputEvent{ type, value, state.frame().loc } );
+    const auto info = input_info( type, ptr_bits );
+    const auto value = type == InputType::Bool
+        ? zext( _ctx.fresh( "input", _ctx.bv_sort( 1 ) ), 7 )
+        : _ctx.fresh( "input", _ctx.bv_sort( info.width ) );
+    state.inputs.push_back( InputEvent{ type, info.width, value, state.frame().loc,
+        info.replayable ? std::string{} : function.name() } );
 
-    for ( auto &outcome : _memory.store( state, call.args[ 0 ], 4, value ) )
+    for ( auto &outcome : _memory.store( state, call.args[ 0 ], info.width / 8, value ) )
     {
         if ( outcome.result.has_value() )
             handle( *outcome.state, eval::Advance{} );
@@ -568,6 +572,13 @@ void Executor::generate_test( const State &state )
         std::vector< Expr > terms;
         terms.reserve( state.inputs.size() );
         for ( const auto &event : state.inputs )
+        {
+            if ( !event.unsupported.empty() )
+                throw EXEC_ERROR( "testcase cannot replay ", event.unsupported );
+            if ( !event.type || !input_info( *event.type, _memory.layout().ptr_bits ).replayable )
+                throw EXEC_ERROR( "testcase contains a non-replayable input effect" );
+        }
+        for ( const auto &event : state.inputs )
             terms.push_back( event.value );
 
         const auto values = _queries.get_values( terms, state.path_cond.constraints() );
@@ -584,13 +595,21 @@ void Executor::generate_test( const State &state )
         for ( std::size_t i = 0; i < state.inputs.size(); ++i )
         {
             const auto &value = values.value()[ i ];
-            ASSERT( value.is_bv() && value.width() == 32,
+            const auto &event = state.inputs[ i ];
+            const auto info = input_info( *event.type, _memory.layout().ptr_bits );
+            ASSERT( event.width == info.width && value.is_bv()
+                && value.width() == event.width && value.is_numeral(),
                 "model returned a testcase input with the wrong sort" );
 
-            const auto bits = value.numeral_u64();
-            ASSERT( bits.has_value(), "model did not return a concrete testcase input" );
+            const auto low = event.width <= 64
+                ? value.numeral_u64()
+                : value.extract( 63, 0 ).simplify().numeral_u64();
+            const auto high = event.width <= 64
+                ? opt< u64 >{ 0 }
+                : value.extract( event.width - 1, 64 ).simplify().numeral_u64();
+            ASSERT( low && high, "model did not return a concrete testcase input" );
 
-            test_case.inputs.push_back( { state.inputs[ i ].type, *bits } );
+            test_case.inputs.push_back( { *event.type, event.width, *low, *high } );
         }
 
         auto &gen_test = _analysis.generated( std::move( test_case ) );

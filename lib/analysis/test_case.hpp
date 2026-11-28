@@ -13,13 +13,40 @@ enum class InputType
 {
     Int,
     UInt,
+    Char,
+    UChar,
+    Bool,
+    Short,
+    UShort,
+    Long,
+    ULong,
+    SizeT,
+    ULongLong,
+    UInt128,
+    Float,
+    Double,
 };
+
+struct InputInfo
+{
+    const char *c_type;
+    u32 width;
+    bool is_signed;
+    bool replayable = true;
+};
+
+InputInfo input_info( InputType, u32 pointer_bits );
 
 struct ConcreteInput
 {
     InputType type;
-    u64 bits;
+    u32 width;
+
+    u64 low = 0;
+    u64 high = 0;
 };
+
+std::string input_decimal( const ConcreteInput & );
 
 struct ConcreteTestCase
 {

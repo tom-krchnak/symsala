@@ -6,6 +6,7 @@
 #include "expr/expr.hpp"
 #include "exec/path_cond.hpp"
 #include "core/statistics.hpp"
+#include "utils/chunked.hpp"
 #include <mem/memory.hpp>
 
 #include <limits>
@@ -196,7 +197,7 @@ struct State
     std::vector< Expr > statics;
     std::vector< Frame > frames;
 
-    std::vector< InputEvent > inputs;
+    util::Chunked< InputEvent > inputs;
     opt< ExternalScan > comparison;
 
 

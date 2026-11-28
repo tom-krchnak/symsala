@@ -78,6 +78,8 @@ static opt< ScanKind > scan_kind( std::string_view name )
         { "strcmp", ScanKind::Strcmp },
         { "strncmp", ScanKind::Strncmp },
         { "strstr", ScanKind::Strstr },
+        { "strcpy", ScanKind::Strcpy },
+        { "strncpy", ScanKind::Strncpy },
     };
 
     for ( const auto &[label, kind] : kinds )
@@ -134,10 +136,15 @@ void Executor::external_call( State &state, eval::Call &call )
     if ( const auto kind = scan_kind( name ) )
     {
         const auto bits = _memory.layout().ptr_bits;
-        const bool character = *kind == ScanKind::Strchr || *kind == ScanKind::Strrchr;
-        const bool bounded = *kind == ScanKind::Memcmp || *kind == ScanKind::Strncmp;
-        const bool comparison = bounded || *kind == ScanKind::Strcmp;
-        std::vector< u32 > widths( *kind == ScanKind::Strlen ? 2 : bounded ? 4 : 3, bits );
+        const bool character = *kind == ScanKind::Strchr
+            || *kind == ScanKind::Strrchr;
+        const bool bounded = *kind == ScanKind::Memcmp
+            || *kind == ScanKind::Strncmp || *kind == ScanKind::Strncpy;
+        const bool comparison = *kind == ScanKind::Memcmp
+            || *kind == ScanKind::Strcmp || *kind == ScanKind::Strncmp;
+
+        const auto width_count = *kind == ScanKind::Strlen ? 2 : bounded ? 4 : 3;
+        std::vector< u32 > widths( width_count, bits );
 
         if ( character )
             widths[ 2 ] = 32;

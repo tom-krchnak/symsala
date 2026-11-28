@@ -21,7 +21,7 @@ struct StringsFixture : CompareFixture
         if ( name == "strchr" || name == "strrchr" )
             return external( name, { ptr, ptr, 4 } );
 
-        if ( name == "strncmp" )
+        if ( name == "strncmp" || name == "strncpy" )
             return external( name, { ptr, ptr, ptr, ptr } );
 
         return external( name, { ptr, ptr, ptr } );

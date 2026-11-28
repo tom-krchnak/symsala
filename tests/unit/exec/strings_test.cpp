@@ -572,6 +572,8 @@ SYMSALA_TEST( invalid_signatures )
             "strcmp",
             "strncmp",
             "strstr",
+            "strcpy",
+            "strncpy",
         };
     const std::array mode_cases = { 0u, 1u, 2u };
 
@@ -592,7 +594,7 @@ SYMSALA_TEST( invalid_signatures )
             function = f.external( name, { ret, ptr } );
         else if ( character )
             function = f.external( name, { ret, ptr, 4 } );
-        else if ( name == "strncmp" )
+        else if ( name == "strncmp" || name == "strncpy" )
             function = f.external( name, { ret, ptr, ptr, ptr } );
         else
             function = f.external( name, { ret, ptr, ptr } );
@@ -608,7 +610,7 @@ SYMSALA_TEST( invalid_signatures )
             f.emit( main, 0, Opcode::CALL, "fl", { function, 0 } );
         else if ( name == "strlen" )
             f.emit( main, 0, Opcode::CALL, "flc", { function, 0, argument } );
-        else if ( name == "strncmp" )
+        else if ( name == "strncmp" || name == "strncpy" )
             f.emit( main, 0, Opcode::CALL, "flllc", { function, 0, 1, 1, argument } );
         else
             f.emit( main, 0, Opcode::CALL, "fllc", { function, 0, 1, argument } );
@@ -675,6 +677,8 @@ SYMSALA_TEST( dispatch_priority )
             "strcmp",
             "strncmp",
             "strstr",
+            "strcpy",
+            "strncpy",
         };
     const std::array intercepted_cases = { false, true };
 

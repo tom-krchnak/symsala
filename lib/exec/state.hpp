@@ -132,19 +132,33 @@ enum class ScanKind
     Strcmp,
     Strncmp,
     Strstr,
+    Strcpy,
+    Strncpy,
+};
+
+enum class CopyPhase
+{
+    Read,
+    Check,
+    Write,
 };
 
 struct ExternalScan
 {
     ScanKind kind;
+
     Expr destination;
     Expr left;
     Expr right;
     Expr length;
+
     Expr character;
     Expr result;
+
     u64 offset = 0;
     u64 matched = 0;
+
+    CopyPhase copy_phase = CopyPhase::Read;
 };
 
 struct State

@@ -27,6 +27,9 @@ void Executor::external_step( State &state )
             return string_step( state );
         case ScanKind::Strstr:
             return substring_step( state );
+        case ScanKind::Strcpy:
+        case ScanKind::Strncpy:
+            return copy_step( state );
     }
     UNREACHABLE();
 }

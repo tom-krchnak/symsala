@@ -123,6 +123,17 @@ private:
     void substring_needle( State &, const Expr &needle );
     void substring_match( State &, const Expr &needle, const Expr &byte );
     void substring_mismatch( State &, const Expr &byte );
+
+    void copy_step( State & );
+    void copy_read( State & );
+    void copy_source_byte( State &, const Expr & );
+    void copy_source_done( State &, u64 bytes );
+    void copy_prepare( State & );
+    void copy_overlap( State & );
+    void copy_write( State & );
+    void copy_emit( State & );
+    void copy_store( State &, const Expr & );
+
     void scan_next( State &, bool matched = false );
     void scan_finish( State &, u64 bytes, const Expr & );
 

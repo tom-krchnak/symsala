@@ -84,6 +84,28 @@ struct ByteStorage
         _storage = std::move( candidate );
     }
 
+    opt< u64 > read_native( u64 address, u32 bytes ) const
+    {
+        check_address( address );
+        ASSERT( bytes > 0 && bytes <= 8 );
+        ASSERT( bytes - 1 <= _layout.max() - address );
+
+        if ( !is_pages() || _layout.byte_order != ByteOrder::Little )
+            return {};
+
+        u64 value = 0;
+        for ( u32 i = 0; i < bytes; ++i )
+        {
+            const auto &byte = pages().read( address + i );
+            if ( !byte.is_concrete() )
+                return {};
+
+            value |= u64( byte.concrete() ) << ( i * 8 );
+        }
+
+        return value;
+    }
+
     StorageByte read( u64 address ) const
     {
         check_address( address );

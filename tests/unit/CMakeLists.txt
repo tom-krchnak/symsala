@@ -70,6 +70,7 @@ add_custom_target(symsala-unit-tests
         mem-retire-test
         mem-copy-test
         mem-access-test
+        mem-fast-paths-test
         mem-fixture-helpers-test
         mem-symbolic-pointer-test
         mem-symbolic-bulk-test

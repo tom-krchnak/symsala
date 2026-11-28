@@ -1,4 +1,5 @@
 #include "exec/eval/eval.hpp"
+#include "exec/eval/native.hpp"
 #include "expr/context.hpp"
 #include "smt/error.hpp"
 
@@ -488,6 +489,8 @@ void Evaluator::evaluate( State &state,
         check_widths( v[ 0 ], v[ 1 ] );
         if ( floating )
             save( floating_arithmetic( opcode, v[ 0 ], v[ 1 ] ) );
+        else if ( auto value = native_binary( opcode, sign, v[ 0 ], v[ 1 ] ) )
+            save( *value );
         else
             save( operation( v[ 0 ], v[ 1 ] ).simplify() );
     };

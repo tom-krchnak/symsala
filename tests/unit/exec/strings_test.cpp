@@ -8,7 +8,7 @@ SYMSALA_TEST( lengths )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        constexpr std::array< std::string, 3 > cases =
+        const std::array< std::string, 3 > cases =
             { "", "abc", std::string( 257, 'x' ) };
 
         for ( const auto &text : cases )

@@ -29,6 +29,7 @@ add_custom_target(symsala-unit-tests
     DEPENDS
         core-program-test
         core-framework-test
+        core-combinations-test
         core-test-case-test
         eval-arithmetic-test
         eval-conversion-test

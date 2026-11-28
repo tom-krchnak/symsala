@@ -46,6 +46,15 @@ struct Z3_Backend final : backend::Provider
                 auto width = Z3_get_bv_sort_size( _ctx, native );
                 return owner.bv_sort( width );
             }
+            case Z3_FLOATING_POINT_SORT:
+            {
+                return owner.fp_sort( Z3_fpa_get_ebits( _ctx, native ),
+                    Z3_fpa_get_sbits( _ctx, native ) );
+            }
+            case Z3_ROUNDING_MODE_SORT:
+            {
+                return owner.rounding_sort();
+            }
             case Z3_ARRAY_SORT:
             {
                 const Z3_sort domain = Z3_get_array_sort_domain( _ctx, native );
@@ -279,6 +288,41 @@ struct Z3_Backend final : backend::Provider
             case Z3_OP_SELECT:          return Expr::Op::Select;
             case Z3_OP_STORE:           return Expr::Op::Store;
             case Z3_OP_CONST_ARRAY:     return Expr::Op::ConstArray;
+            case Z3_OP_FPA_ADD:         return Expr::Op::FpAdd;
+            case Z3_OP_FPA_SUB:         return Expr::Op::FpSub;
+            case Z3_OP_FPA_MUL:         return Expr::Op::FpMul;
+            case Z3_OP_FPA_DIV:         return Expr::Op::FpDiv;
+            case Z3_OP_FPA_EQ:          return Expr::Op::FpEq;
+            case Z3_OP_FPA_LT:          return Expr::Op::FpLt;
+            case Z3_OP_FPA_LE:          return Expr::Op::FpLe;
+            case Z3_OP_FPA_GT:          return Expr::Op::FpGt;
+            case Z3_OP_FPA_GE:          return Expr::Op::FpGe;
+            case Z3_OP_FPA_IS_NAN:      return Expr::Op::FpIsNaN;
+            case Z3_OP_FPA_TO_IEEE_BV:  return Expr::Op::FpToBits;
+            case Z3_OP_FPA_TO_FP:
+            {
+                const auto count = Z3_get_app_num_args( _ctx, app );
+                if ( count != 1 && count != 2 )
+                    return Expr::Op::Unknown;
+
+                const auto source = Z3_get_sort_kind( _ctx, Z3_get_sort(
+                    _ctx, Z3_get_app_arg( _ctx, app, count - 1 ) ) );
+                if ( count == 1 )
+                {
+                    return source == Z3_BV_SORT
+                        ? Expr::Op::FpFromBits : Expr::Op::Unknown;
+                }
+
+                if ( source == Z3_BV_SORT )
+                    return Expr::Op::FpFromSBV;
+
+                return source == Z3_FLOATING_POINT_SORT
+                    ? Expr::Op::FpToFp : Expr::Op::Unknown;
+            }
+            case Z3_OP_FPA_TO_FP_UNSIGNED:     return Expr::Op::FpFromUBV;
+            case Z3_OP_FPA_ROUND_TO_INTEGRAL:  return Expr::Op::FpRound;
+            case Z3_OP_FPA_TO_SBV:             return Expr::Op::FpToSBV;
+            case Z3_OP_FPA_TO_UBV:             return Expr::Op::FpToUBV;
 
             default: return Expr::Op::Unknown;
         }
@@ -317,7 +361,8 @@ struct Z3_Backend final : backend::Provider
 
     opt< u64 > numeral_u64( ExprHandle h ) const override
     {
-        if ( op( h ) != Expr::Op::Numeral )
+        if ( op( h ) != Expr::Op::Numeral || Z3_get_sort_kind(
+                _ctx, Z3_get_sort( _ctx, ast( h ) ) ) != Z3_BV_SORT )
             return {};
 
         u64 out = 0;
@@ -449,6 +494,17 @@ private:
             return func( _ctx, a( 0 ), a( 1 ) );
         };
 
+        const auto rounded_binary = [ & ]( auto func )
+        {
+            ASSERT( args.size() == 2 || args.size() == 3,
+                "FP operation arity mismatch" );
+
+            const z3::expr rm( _context,
+                args.size() == 3 ? a( 0 ) : Z3_mk_fpa_rne( _ctx ) );
+
+            return func( _ctx, rm, a( args.size() - 2 ), a( args.size() - 1 ) );
+        };
+
         switch ( op )
         {
             case Expr::Op::Not:
@@ -544,6 +600,73 @@ private:
             {
                 arity( 3 );
                 return Z3_mk_store( _ctx, a( 0 ), a( 1 ), a( 2 ) );
+            }
+
+            case Expr::Op::FpAdd:   return rounded_binary( Z3_mk_fpa_add );
+            case Expr::Op::FpSub:   return rounded_binary( Z3_mk_fpa_sub );
+            case Expr::Op::FpMul:   return rounded_binary( Z3_mk_fpa_mul );
+            case Expr::Op::FpDiv:   return rounded_binary( Z3_mk_fpa_div );
+            case Expr::Op::FpEq:    return binary( Z3_mk_fpa_eq );
+            case Expr::Op::FpLt:    return binary( Z3_mk_fpa_lt );
+            case Expr::Op::FpLe:    return binary( Z3_mk_fpa_leq );
+            case Expr::Op::FpGt:    return binary( Z3_mk_fpa_gt );
+            case Expr::Op::FpGe:    return binary( Z3_mk_fpa_geq );
+            case Expr::Op::FpIsNaN:
+            {
+                arity( 1 );
+                return Z3_mk_fpa_is_nan( _ctx, a( 0 ) );
+            }
+            case Expr::Op::FpToBits:
+            {
+                arity( 1 );
+                return Z3_mk_fpa_to_ieee_bv( _ctx, a( 0 ) );
+            }
+            case Expr::Op::FpFromBits:
+            {
+                arity( 1 );
+                const z3::sort target( _context, Z3_mk_fpa_sort( _ctx, p0, p1 ) );
+                return Z3_mk_fpa_to_fp_bv( _ctx, a( 0 ), target );
+            }
+            case Expr::Op::FpToFp:
+            case Expr::Op::FpFromSBV:
+            case Expr::Op::FpFromUBV:
+            {
+                ASSERT( args.size() == 1 || args.size() == 2,
+                    "FP conversion arity mismatch" );
+
+                const z3::sort target( _context, Z3_mk_fpa_sort( _ctx, p0, p1 ) );
+                const z3::expr rm( _context, args.size() == 2
+                    ? a( 0 ) : Z3_mk_fpa_rne( _ctx ) );
+                const auto term = a( args.size() - 1 );
+
+                if ( op == Expr::Op::FpToFp )
+                    return Z3_mk_fpa_to_fp_float( _ctx, rm, term, target );
+
+                if ( op == Expr::Op::FpFromSBV )
+                    return Z3_mk_fpa_to_fp_signed( _ctx, rm, term, target );
+
+                return Z3_mk_fpa_to_fp_unsigned( _ctx, rm, term, target );
+            }
+            case Expr::Op::FpRound:
+            case Expr::Op::FpToSBV:
+            case Expr::Op::FpToUBV:
+            {
+                ASSERT( args.size() == 1 || args.size() == 2,
+                    "FP integral arity mismatch" );
+
+                const z3::expr rm( _context,
+                    args.size() == 2 ? a( 0 ) : Z3_mk_fpa_rtz( _ctx ) );
+                const auto term = a( args.size() - 1 );
+
+                if ( op == Expr::Op::FpRound )
+                    return Z3_mk_fpa_round_to_integral( _ctx, rm, term );
+
+                ASSERT( p0 != 0, "FP integer width must be nonzero" );
+
+                if ( op == Expr::Op::FpToSBV )
+                    return Z3_mk_fpa_to_sbv( _ctx, rm, term, p0 );
+
+                return Z3_mk_fpa_to_ubv( _ctx, rm, term, p0 );
             }
 
             default: throw Unsupported( "operation has no Z3 scalar builder" );

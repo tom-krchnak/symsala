@@ -59,6 +59,7 @@ add_custom_target(symsala-unit-tests
         exec-coverage-test
 
         expr-helpers-test
+        expr-floating-test
 
         mem-allocator-test
         mem-deallocate-test

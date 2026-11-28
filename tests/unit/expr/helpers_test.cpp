@@ -467,12 +467,9 @@ SYMSALA_TEST( floating_validation )
     const auto target = f.ctx.fp_sort( 8, 24 );
     const auto bits = f.bv( 0x3f800000, 32 );
 
-    SYMSALA_CHECK_THROWS_AS( smt::Unsupported,
-        fp_from_bits( bits, target ) );
-    SYMSALA_CHECK_THROWS_AS( smt::Unsupported,
-        bv_to_fp( bits, target, true ) );
-    SYMSALA_CHECK_THROWS_AS( smt::Unsupported,
-        bv_to_fp( bits, target, false ) );
+    SYMSALA_CHECK( fp_from_bits( bits, target ).is_fp() );
+    SYMSALA_CHECK( bv_to_fp( bits, target, true ).is_fp() );
+    SYMSALA_CHECK( bv_to_fp( bits, target, false ).is_fp() );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         fp_from_bits( f.bv( 1 ), target ) );
     SYMSALA_CHECK_THROWS_AS( exc::Error,

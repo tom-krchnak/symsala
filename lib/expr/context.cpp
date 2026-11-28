@@ -102,6 +102,21 @@ Sort Context::fp_sort( u32 exponent, u32 significand )
     return Sort( this, Kind::Float, exponent + significand, exponent );
 }
 
+Sort Context::rounding_sort() noexcept
+{
+    return Sort( this, Kind::RoundingMode );
+}
+
+Expr Context::rne()
+{
+    return Expr( this, backend().rounding( true ) );
+}
+
+Expr Context::rtz()
+{
+    return Expr( this, backend().rounding( false ) );
+}
+
 Sort Context::array_sort( Sort index, Sort element )
 {
     ASSERT( &index.ctx() == this );
@@ -178,8 +193,14 @@ Expr Context::range_copy( const Expr &dest, const Expr &source, const Expr &leng
 Expr Context::fp_canonical_bits( const Expr &floating )
 {
     ASSERT( floating.valid() && &floating.ctx() == this && floating.is_fp() );
-    const auto width = floating.width();
-    if ( width != 32 && width != 64 )
+    const auto sort = floating.sort();
+    const auto width = sort.width();
+    const bool binary32 = sort.exponent_width() == 8
+        && sort.significand_width() == 24;
+    const bool binary64 = sort.exponent_width() == 11
+        && sort.significand_width() == 53;
+
+    if ( !binary32 && !binary64 )
         throw smt::Unsupported( "canonical FP bits support 32/64-bit formats" );
 
     const auto canonical = bv_val( width == 32 ? 0x7fc00000ULL : 0x7ff8000000000000ULL, width );

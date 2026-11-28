@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mem/ops/utils.hpp"
+#include "mem/ops/reallocate_symbolic.hpp"
 #include "expr/context.hpp"
 
 #include <algorithm>
@@ -27,12 +28,11 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
         return Step::incomplete( guard, "realloc extent must be a bitvector" );
 
     const auto address = concrete( pointer );
-    if ( !address )
-        return Step::incomplete( guard, "symbolic realloc address" );
+    const auto size = concrete( extent );
+    if ( !address || !size || memory_data( std::as_const( state ) ).allocator.is_symbolic() )
+        return reallocate_symbolic( ctx, layout, std::move( state ), pointer, extent );
 
     auto &data = memory_data( state );
-    if ( data.allocator.is_symbolic() )
-        return Step::incomplete( guard, "reallocation with symbolic allocations" );
 
     u64 old_size = 0;
     if ( *address != 0 )
@@ -51,16 +51,6 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
             return Step::invalid_free( guard, "cannot realloc a retired allocation" );
 
         old_size = old->size;
-    }
-
-    const auto length = extent.simplify();
-    const auto size = length.numeral_u64();
-    if ( !size )
-    {
-        if ( length.is_numeral() )
-            return Step::resource_limit( guard, "reallocation extent exceeds 64 bits" );
-
-        return Step::incomplete( guard, "symbolic realloc extent" );
     }
 
     if ( *size == 0 )

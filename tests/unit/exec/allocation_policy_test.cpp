@@ -2,6 +2,7 @@
 #include "fixture/helpers.hpp"
 #include "fixture/allocation.hpp"
 #include "fixture/allocation_policy.hpp"
+#include "mem/fixture/byte.hpp"
 
 #include <limits>
 
@@ -463,8 +464,7 @@ SYMSALA_TEST( allocation_failure_policy_invalid_and_unsupported_reallocs_do_not_
             .expected = mem::FaultKind::InvalidFree,
         } );
 
-        const auto symbolic = f.ctx.fresh( "resize_size", f.ctx.bv_sort( bits ) );
-        const auto unsupported = f.resize( f.extent( 0 ), symbolic );
+        const auto unsupported = f.resize( f.extent( 0 ), f.ctx.TRUE );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = unsupported.size(),
@@ -643,6 +643,258 @@ SYMSALA_TEST( allocation_failure_policy_configuration_rejects_unreplayable_test_
 
         SYMSALA_CHECK_THROWS_AS( exc::Unsupported,
             verify_config( f.config, Program( f.program ) ) );
+    } );
+}
+
+SYMSALA_TEST( allocation_failure_policy_symbolic_realloc_preserves_null_failures_and_zero_size )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        AllocationPolicyFixture f( bits );
+
+        const auto old_size = f.symbolic_pointer( "old_size" );
+        f.state->path_cond.add( old_size == f.extent( 4 ) );
+        const auto old = f.memory->allocate(
+            *f.state, mem::AllocRequest{ .size = old_size } );
+        f.memory->store( *f.state, old, 4, f.ctx.bv_val( 41, 32 ) );
+        f.set_local( 0, old );
+        f.set_local( 1, 29 );
+        const auto size = f.symbolic_pointer( "new_size" );
+        f.state->path_cond.add( ule( size, f.extent( 8 ) ) );
+        const auto before_path = f.state->path_cond;
+        const auto before_count = f.allocator( *f.state ).size();
+        const auto instruction = f.state->frame().loc.instr;
+
+        const auto arms = f.resize( old, size );
+
+        f.check_partition( before_path.constraints(), arms );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = 3u,
+        } );
+
+        unsigned nulls = 0;
+        unsigned replacements = 0;
+        for ( const auto &arm : arms )
+        {
+            SYMSALA_CHECK( arm.result.has_value() );
+            SYMSALA_CHECK( f.feasible( *arm.state ) );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = arm.state->frame().loc.instr,
+                .expected = instruction,
+            } );
+            f.check_equivalent( *arm.state, {
+                .actual = f.memory->load( *arm.state,
+                    arm.state->frame().locals[ 0 ], f.pointer_bytes() ),
+                .expected = old,
+            } );
+            f.check_equivalent( *arm.state, {
+                .actual = f.memory->load( *arm.state,
+                    arm.state->frame().locals[ 1 ], 4 ),
+                .expected = f.ctx.bv_val( 29, 32 ),
+            } );
+
+            if ( arm.result.value().numeral_u64() == 0 )
+            {
+                ++nulls;
+                f.check_equivalent( *arm.state, {
+                    .actual = f.live_base( *arm.state, old ),
+                    .expected = size != f.extent( 0 ),
+                } );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = f.allocator( *arm.state ).size(),
+                    .expected = before_count,
+                } );
+            }
+            else
+            {
+                ++replacements;
+                f.check_equivalent( *arm.state, {
+                    .actual = f.live_base( *arm.state, old ),
+                    .expected = f.ctx.FALSE,
+                } );
+                auto image = arm.state->mem;
+                test::check_byte( f.solvers, {
+                    .actual = f.storage( image ).read( arm.result.value() ),
+                    .expected = { f.ctx.bv_val( 41, 8 ), f.ctx.TRUE },
+                }, arm.state->path_cond.constraints() );
+            }
+        }
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = nulls,
+            .expected = 2u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = replacements,
+            .expected = 1u,
+        } );
+    } );
+}
+
+SYMSALA_TEST( allocation_failure_policy_symbolic_realloc_keeps_invalid_targets_out_of_null_choices )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        AllocationPolicyFixture f( bits );
+
+        const auto old = f.memory->allocate( *f.state,
+            mem::AllocRequest{ .size = f.extent( 4 ) } );
+        const auto pointer = f.symbolic_pointer();
+        const auto eligible = pointer == f.extent( 0 ) || pointer == old;
+        const auto before_path = f.state->path_cond;
+
+        const auto arms = f.resize( pointer, f.extent( 4 ) );
+
+        f.check_partition( before_path.constraints(), arms );
+
+        auto nulls = f.ctx.FALSE;
+        auto replacements = f.ctx.FALSE;
+        auto invalid = f.ctx.FALSE;
+        for ( const auto &arm : arms )
+        {
+            if ( !arm.result.has_value() )
+            {
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = arm.result.error().fault().kind,
+                    .expected = mem::FaultKind::InvalidFree,
+                } );
+                invalid = invalid || arm.guard;
+            }
+            else if ( arm.result.value().numeral_u64() == 0 )
+            {
+                nulls = nulls || arm.guard;
+                f.check_equivalent( *arm.state, {
+                    .actual = f.live_base( *arm.state, old ),
+                    .expected = f.ctx.TRUE,
+                } );
+                SYMSALA_CHECK( f.allocator( *arm.state ).is_concrete() );
+            }
+            else
+            {
+                replacements = replacements || arm.guard;
+                f.check_equivalent( *arm.state, {
+                    .actual = f.live_base( *arm.state, old ),
+                    .expected = pointer != old,
+                } );
+            }
+        }
+
+        f.check_equivalent( before_path.constraints(), {
+            .actual = invalid,
+            .expected = !eligible,
+        } );
+        f.check_equivalent( before_path.constraints(), {
+            .actual = nulls || replacements,
+            .expected = eligible,
+        } );
+
+        for ( const auto &target : { f.extent( 0 ), old } )
+        {
+            for ( const auto &choice : { nulls, replacements } )
+            {
+                auto solver = solver_with_path( f.solvers, before_path.constraints() );
+                solver.add( choice && pointer == target );
+
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = solver.check(),
+                    .expected = smt::SolverStatus::SAT,
+                } );
+            }
+        }
+    } );
+}
+
+SYMSALA_TEST( allocation_failure_policy_never_adds_null_to_symbolic_realloc )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        AllocationPolicyFixture f( bits, AllocFail::Never );
+
+        const auto old = f.memory->allocate( *f.state, mem::AllocRequest{ .size = f.extent( 4 ) } );
+        const auto pointer = f.symbolic_pointer();
+        f.state->path_cond.add( pointer == f.extent( 0 ) || pointer == old );
+        const auto before_path = f.state->path_cond;
+
+        const auto arms = f.resize( pointer, f.extent( 4 ) );
+
+        f.check_partition( before_path.constraints(), arms );
+
+        for ( const auto &arm : arms )
+        {
+            SYMSALA_CHECK( arm.result.has_value() );
+            f.check_equivalent( *arm.state, {
+                .actual = arm.result.value() != f.extent( 0 ),
+                .expected = f.ctx.TRUE,
+            } );
+            f.check_equivalent( *arm.state, {
+                .actual = f.live_base( *arm.state, old ),
+                .expected = pointer != old,
+            } );
+        }
+    } );
+}
+
+SYMSALA_TEST( allocation_failure_policy_symbolic_realloc_capacity_does_not_retire_on_failure )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        AllocationPolicyFixture f( bits );
+
+        const auto old = f.memory->allocate( *f.state,
+            mem::AllocRequest{ .size = f.extent( 4 ) } );
+        const auto used = *old.numeral_u64() + 3;
+        f.memory->allocate( *f.state, mem::AllocRequest{
+            .size = f.extent( f.config.layout.max() - used ) } );
+        const auto size = f.ctx.fresh( "size", f.ctx.bv_sort( 8 ) );
+        const auto before_path = f.state->path_cond;
+        const auto before_count = f.allocator( *f.state ).size();
+
+        const auto arms = f.resize( old, size );
+
+        f.check_partition( before_path.constraints(), arms );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = 3u,
+        } );
+
+        unsigned resources = 0;
+        for ( const auto &arm : arms )
+        {
+            if ( arm.result.has_value() )
+            {
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = arm.result.value().numeral_u64(),
+                    .expected = 0u,
+                } );
+                f.check_equivalent( *arm.state, {
+                    .actual = f.live_base( *arm.state, old ),
+                    .expected = size != f.ctx.bv_zero( 8 ),
+                } );
+            }
+            else
+            {
+                ++resources;
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = arm.result.error().incomplete().kind,
+                    .expected = mem::IncompleteKind::ResourceLimit,
+                } );
+                f.check_equivalent( *arm.state, {
+                    .actual = f.live_base( *arm.state, old ),
+                    .expected = f.ctx.TRUE,
+                } );
+            }
+
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.allocator( *arm.state ).size(),
+                .expected = before_count,
+            } );
+        }
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = resources,
+            .expected = 1u,
+        } );
     } );
 }
 

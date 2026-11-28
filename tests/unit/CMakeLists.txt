@@ -61,6 +61,7 @@ add_custom_target(symsala-unit-tests
         mem-fill-test
         mem-symbolize-test
         mem-reallocate-test
+        mem-symbolic-reallocate-test
         mem-array-storage-test
         mem-symbolic-allocator-test
 

@@ -1,6 +1,7 @@
 #include "framework.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory.hpp"
+#include "fixture/symbolic_bulk.hpp"
 #include "eval/fixture/evaluator.hpp"
 #include "mem/data.hpp"
 
@@ -452,51 +453,51 @@ SYMSALA_TEST( reallocate_freed_or_retired_pointer_cannot_be_reallocated )
     } );
 }
 
-SYMSALA_TEST( reallocate_symbolic_pointer_or_extent_is_unsupported )
+SYMSALA_TEST( reallocate_symbolic_arguments_have_complete_guarded_outcomes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        MemoryFixture f( bits );
+        for ( const auto kind : { 0u, 1u, 2u, 3u } )
+        {
+            subtest( std::to_string( kind ), [ = ]
+            {
+                SymbolicBulkFixture f( bits );
 
-        const auto old = f.allocate( 4 );
-        const auto symbolic = f.symbolic_pointer( "realloc_arg" );
+                const auto old = f.allocate( 4 );
+                const auto symbolic = f.symbolic_pointer( "realloc_arg" );
+                const auto pointer = kind == 0
+                    ? old
+                    : kind == 3
+                        ? f.pointer( 0 )
+                        : symbolic;
+                const auto size = kind == 0 || kind == 3
+                    ? symbolic
+                    : f.pointer( kind == 1 ? 4 : 0 );
+                const auto eligible = symbolic == f.pointer( 0 ) || symbolic == old;
+                const auto expected = kind == 0 || kind == 3
+                    ? ule( size, f.pointer( f.memory.layout().max() - 4 ) )
+                    : eligible;
 
-        const auto unsupported_step = f.memory.reallocate(
-            std::move( f.state ), old, symbolic );
+                const auto step = f.memory.reallocate(
+                    f.memory.fork( f.state ), pointer, size );
 
-        f.check_incomplete( {
-            .step = unsupported_step,
-            .expected = mem::IncompleteKind::Unsupported,
-        } );
-
-        const auto unsupported_step_2 = f.memory.reallocate(
-            std::move( f.state ), symbolic, f.pointer( 4 ) );
-
-        f.check_incomplete( {
-            .step = unsupported_step_2,
-            .expected = mem::IncompleteKind::Unsupported,
-        } );
-
-        const auto unsupported_step_3 = f.memory.reallocate(
-            std::move( f.state ), symbolic, f.pointer( 0 ) );
-
-        f.check_incomplete( {
-            .step = unsupported_step_3,
-            .expected = mem::IncompleteKind::Unsupported,
-        } );
-
-        const auto unsupported_step_4 = f.memory.reallocate(
-            std::move( f.state ), f.pointer( 0 ), symbolic );
-
-        f.check_incomplete( {
-            .step = unsupported_step_4,
-            .expected = mem::IncompleteKind::Unsupported,
-        } );
-
-        SYMSALA_CHECK_EQUAL( {
-            .actual = f.load( old, 4 ).numeral_u64(),
-            .expected = 0u,
-        } );
+                f.check_partition( step );
+                f.check_equivalent( {
+                    .actual = f.success_guard( step ),
+                    .expected = expected,
+                } );
+                f.check_equivalent( {
+                    .actual = f.fault_guard( step, mem::FaultKind::InvalidFree ),
+                    .expected = kind == 0 || kind == 3
+                        ? f.ctx.FALSE
+                        : !eligible,
+                } );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = f.load( old, 4 ).numeral_u64(),
+                    .expected = 0u,
+                } );
+            } );
+        }
     } );
 }
 
@@ -877,14 +878,10 @@ SYMSALA_TEST( reallocate_memoryaccess_failure_preserves_old_heap_and_frame )
         const auto old = f.memory->allocate( *f.state,
             mem::AllocRequest{ .size = f.value( 4, bits ) } );
         f.memory->store( *f.state, old, 4, f.value( 41, 32 ) );
-        const auto symbolic = f.symbolic_pointer( "new_size" );
-
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.memory->reallocate( *f.state,
-                f.local( 0 ), f.value( 0, bits ) ) );
+            f.memory->reallocate( *f.state, f.local( 0 ), f.value( 0, bits ) ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.memory->reallocate( *f.state,
-                old, symbolic ) );
+            f.memory->reallocate( *f.state, old, f.ctx.TRUE ) );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.memory->load( *f.state, old, 4 ).numeral_u64(),
             .expected = 41u,
@@ -903,8 +900,7 @@ SYMSALA_TEST( reallocate_memoryaccess_failure_preserves_old_heap_and_frame )
             .size = f.value( f.memory->layout().max() - used, bits ) } );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.memory->reallocate( *f.state,
-                old, f.value( 8, bits ) ) );
+            f.memory->reallocate( *f.state, old, f.value( 8, bits ) ) );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.memory->load( *f.state, old, 4 ).numeral_u64(),
             .expected = 41u,

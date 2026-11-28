@@ -46,6 +46,8 @@ struct MemoryAccess
     MemoryOutcomes< Unit > restore_stack( State &, const Expr &token );
 
     MemoryOutcomes< Expr > allocate_heap( State &, const mem::AllocRequest & );
+    MemoryOutcomes< Expr > allocate_heap( State &, const mem::AllocRequest &,
+        const Expr &overflow );
     MemoryOutcomes< mem::Allocation > allocate( State &, const mem::AllocRequest & );
     MemoryOutcomes< mem::Allocation > allocate( State &,
         const mem::AllocRequest &, const Expr &overflow );

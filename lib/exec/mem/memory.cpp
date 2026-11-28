@@ -197,11 +197,24 @@ mem::Memory::Step< Expr > MemoryAccess::allocation_policy(
 MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
     const mem::AllocRequest &request )
 {
+    return allocate_heap( state, request, ctx().FALSE );
+}
+
+MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
+    const mem::AllocRequest &request, const Expr &overflow )
+{
     ASSERT( request.duration == mem::StorageDuration::Heap && !request.scope,
         "runtime heap allocation must not have a stack scope" );
 
     using Step = mem::Memory::Step< Expr >;
     using AllocStep = mem::Memory::Step< mem::Allocation >;
+
+    ASSERT( overflow.valid() && overflow.is_bool() && &overflow.ctx() == &ctx(),
+        "heap allocation overflow must be a boolean in the memory context" );
+
+    const auto exceeded = overflow.simplify();
+    if ( exceeded.is_true() )
+        return select( state, Step::success( exceeded, fork( state.mem ), null_ptr() ) );
 
     auto allocated = _memory->allocate( fork( state.mem ), request );
 
@@ -219,6 +232,14 @@ MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
     Step step = pointer( allocated[ 0 ] );
     for ( u64 i = 1; i < allocated.size(); ++i )
         step.add( pointer( allocated[ i ] ) );
+
+    if ( !exceeded.is_false() )
+    {
+        for ( u64 i = 0; i < step.size(); ++i )
+            step[ i ].guard = ( !exceeded && step[ i ].guard ).simplify();
+
+        step.add_success( exceeded, fork( state.mem ), null_ptr() );
+    }
 
     return select( state, allocation_policy( state, std::move( step ) ) );
 }

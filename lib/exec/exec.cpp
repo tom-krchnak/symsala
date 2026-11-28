@@ -535,6 +535,35 @@ void Executor::handle( State &state, eval::Call &&call )
     update_search( state, {} );
 }
 
+void Executor::external_pointer_result( MemoryOutcomes< Expr > outcomes,
+    const Expr &destination )
+{
+    for ( auto &outcome : outcomes )
+    {
+        if ( !outcome.result.has_value() )
+        {
+            fail( *outcome.state, std::move( outcome.result.error() ),
+                std::move( outcome.guard ) );
+            continue;
+        }
+
+        attempt( *outcome.state, [ & ]
+        {
+            for ( auto &stored : _memory.store( *outcome.state, destination,
+                    _memory.layout().ptr_bits / 8, outcome.result.value() ) )
+            {
+                if ( stored.result.has_value() )
+                    handle( *stored.state, eval::Advance{} );
+                else
+                {
+                    fail( *stored.state, std::move( stored.result.error() ),
+                        std::move( stored.guard ) );
+                }
+            }
+        } );
+    }
+}
+
 void Executor::input( State &state, eval::Call &call, InputType type )
 {
     const auto &function = _program.function( call.function );

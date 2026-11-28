@@ -1,14 +1,14 @@
 #pragma once
 
-#include "exec/fixture/executor.hpp"
+#include "exec/fixture/allocation.hpp"
 
 
 namespace sala::sym::test
 {
 
-struct ExternalFixture : ExecutorFixture
+struct ExternalFixture : AllocationFixture
 {
-    using ExecutorFixture::ExecutorFixture;
+    using AllocationFixture::AllocationFixture;
 
     u32 external( const std::string &name, std::initializer_list< u64 > params = {} )
     {

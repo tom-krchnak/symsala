@@ -50,6 +50,22 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
             disabled_value ), access.allocation, enable );
     }
 
+    const auto native = address && spec.access.byte_extent <= 8
+        ? data.storage.read_native( *address, spec.access.byte_extent )
+        : opt< u64 >{};
+    if ( native )
+    {
+        const bool low_bit = spec.access.sub_byte == SubBytePolicy::LowBit;
+        auto value = ctx.bv_val( low_bit ? *native & 1 : *native,
+            low_bit ? 1 : spec.access.byte_extent * 8 );
+
+        if ( !enable.is_true() )
+            value = ite( enable, value, *spec.fallback ).simplify();
+
+        return guard_access( Step::success( guard, std::move( state ), value ),
+            access.allocation, enable );
+    }
+
     Expr value;
     auto initialized = ctx.bool_val( true );
 

@@ -55,6 +55,10 @@ private:
         const Expr &count, const Expr &size, Outcomes & );
     void save_stack( State &, const Instr &, Outcomes & );
 
+    Expr::Sort floating_sort( u32 width );
+    Expr floating_arithmetic( Opcode, const Expr &, const Expr & );
+    Expr floating_compare( const Instr &, const Expr &, const Expr & );
+
     Expr quotient( const Expr &, const Expr &, Expr::Op );
     Expr conversion( const State &, const Instr &, const Expr &, Opcode );
 };

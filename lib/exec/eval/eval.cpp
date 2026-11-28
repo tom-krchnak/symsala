@@ -73,9 +73,25 @@ Inputs inputs( const Instr &instr )
             return { 1, instr.operands().size() };
         }
 
+        case Opcode::NEG:
+        {
+            if ( instr.modifier() != Modifier::FLOATING )
+                throw UNSUPPORTED( "NEG requires a floating modifier" );
+
+            return { 1, 2 };
+        }
+
         case Opcode::ADD:
         case Opcode::SUB:
         case Opcode::MUL:
+        case Opcode::DIV:
+        {
+            if ( instr.modifier() == Modifier::FLOATING_UNORDERED )
+                throw UNSUPPORTED( "unordered modifier on arithmetic" );
+
+            return { 1, 3 };
+        }
+
         case Opcode::AND:
         case Opcode::OR:
         case Opcode::XOR:
@@ -86,7 +102,6 @@ Inputs inputs( const Instr &instr )
             return { 1, 3 };
         }
 
-        case Opcode::DIV:
         case Opcode::REM:
         {
             reject_floating( instr, "division" );
@@ -99,12 +114,18 @@ Inputs inputs( const Instr &instr )
         case Opcode::LESS_EQUAL:
         case Opcode::GREATER:
         case Opcode::GREATER_EQUAL:
-        {
-            reject_floating( instr, "comparison" );
+        case Opcode::ISNAN:
             return { 1, 3 };
-        }
+
         case Opcode::EXTEND:
         case Opcode::TRUNCATE:
+        {
+            if ( instr.modifier() == Modifier::FLOATING_UNORDERED )
+                throw UNSUPPORTED( "unordered modifier on conversion" );
+
+            return { 1, 2 };
+        }
+
         case Opcode::P2I:
         case Opcode::I2P:
         {
@@ -398,6 +419,13 @@ Expr Evaluator::conversion( const State &state,
     if ( opcode == Opcode::TRUNCATE )
         ASSERT( target < source, "TRUNCATE must decrease the width" );
 
+    if ( instr.modifier() == Modifier::FLOATING )
+    {
+        const auto floating = fp_from_bits( value, floating_sort( source ) );
+        const auto converted = fp_convert( floating, floating_sort( target ) );
+        return fp_to_bits( converted ).simplify();
+    }
+
     Expr converted = value;
     if ( target < source )
     {
@@ -422,6 +450,8 @@ void Evaluator::evaluate( State &state,
     using Op = Expr::Op;
     const auto opcode = instr.opcode();
     const bool sign = instr.modifier() == Modifier::SIGNED;
+    const bool floating = instr.modifier() == Modifier::FLOATING
+        || instr.modifier() == Modifier::FLOATING_UNORDERED;
 
     auto complete = [ & ]( Result result )
     {
@@ -437,17 +467,26 @@ void Evaluator::evaluate( State &state,
     auto binary = [ & ]( Binary operation )
     {
         check_widths( v[ 0 ], v[ 1 ] );
-        save( operation( v[ 0 ], v[ 1 ] ).simplify() );
+        if ( floating )
+            save( floating_arithmetic( opcode, v[ 0 ], v[ 1 ] ) );
+        else
+            save( operation( v[ 0 ], v[ 1 ] ).simplify() );
+    };
+
+    auto predicate = [ & ]( const Expr &condition )
+    {
+        ASSERT( operand_size( state, instr, 0 ) == 1,
+            "comparison result must be one byte" );
+
+        save( ite( condition, _ctx.bv_one( 8 ), _ctx.bv_zero( 8 ) ).simplify() );
     };
 
     auto compare = [ & ]( Binary operation )
     {
         check_widths( v[ 0 ], v[ 1 ] );
-        ASSERT( operand_size( state, instr, 0 ) == 1,
-            "comparison result must be one byte" );
-
-        save( ite( operation( v[ 0 ], v[ 1 ] ),
-            _ctx.bv_one( 8 ), _ctx.bv_zero( 8 ) ).simplify() );
+        predicate( floating
+            ? floating_compare( instr, v[ 0 ], v[ 1 ] )
+            : operation( v[ 0 ], v[ 1 ] ) );
     };
 
     switch ( opcode )
@@ -544,8 +583,27 @@ void Evaluator::evaluate( State &state,
         case Opcode::SHL: return binary( shl );
         case Opcode::SHR: return binary( sign ? ashr : lshr );
 
+        case Opcode::NEG:
+        {
+            const auto width = v[ 0 ].width();
+            (void) floating_sort( width );
+            const auto mask = _ctx.bv_val( u64( 1 ) << ( width - 1 ), width );
+
+            return save( ( v[ 0 ] ^ mask ).simplify() );
+        }
+        case Opcode::ISNAN:
+        {
+            check_widths( v[ 0 ], v[ 1 ] );
+            const auto sort = floating_sort( v[ 0 ].width() );
+
+            return predicate( fp_is_nan( fp_from_bits( v[ 0 ], sort ) )
+                || fp_is_nan( fp_from_bits( v[ 1 ], sort ) ) );
+        }
         case Opcode::DIV:
         {
+            if ( floating )
+                return binary( operator/ );
+
             const auto op = sign ? Op::SDiv : Op::UDiv;
             return save( quotient( v[ 0 ], v[ 1 ], op ) );
         }

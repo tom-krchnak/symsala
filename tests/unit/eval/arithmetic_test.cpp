@@ -167,7 +167,7 @@ SYMSALA_TEST( integer_ops )
     }
 }
 
-SYMSALA_TEST( neg_unsupported )
+SYMSALA_TEST( neg_sign_bit )
 {
     for_subtests( combinations( pointer_widths ),
         [ & ]( u32 bits )
@@ -187,21 +187,32 @@ SYMSALA_TEST( neg_unsupported )
             f.set_local( 0, input );
             f.add_unary( Opcode::NEG, 1, 0, f_mod );
 
-            f.evaluator->check_unsupported( *f.state );
+            const auto result = f.evaluate( 1 );
+
+            SYMSALA_CHECK_EXPR( f.solvers, {
+                .actual = result,
+                .expected = f.value( input ^ sign, bits ),
+            } );
         } );
     } );
 }
 
-SYMSALA_TEST( symbolic_neg_unsupported )
+SYMSALA_TEST( symbolic_neg_sign_bit )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
         EvaluatorFixture f{ { bits / 8, bits / 8 } };
 
-        f.set_local( 0, f.ctx.fresh( "floating_bits", f.ctx.bv_sort( bits ) ) );
+        const auto raw = f.ctx.fresh( "floating_bits", f.ctx.bv_sort( bits ) );
+        f.set_local( 0, raw );
         f.add_unary( Opcode::NEG, 1, 0, f_mod );
 
-        f.evaluator->check_unsupported( *f.state );
+        const auto result = f.evaluate( 1 );
+
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = result,
+            .expected = raw ^ f.value( u64( 1 ) << ( bits - 1 ), bits ),
+        } );
     } );
 }
 

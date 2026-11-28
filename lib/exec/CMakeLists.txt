@@ -23,5 +23,6 @@ target_sources(symsala-lib
 
         eval/eval.cpp
         eval/eval.hpp
+        eval/floating.cpp
         eval/outcome.hpp
 )

@@ -32,6 +32,7 @@ add_custom_target(symsala-unit-tests
         core-combinations-test
         core-test-case-test
         eval-arithmetic-test
+        eval-floating-test
         eval-conversion-test
         eval-control-test
         eval-operand-test

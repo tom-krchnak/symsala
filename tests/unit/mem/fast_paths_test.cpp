@@ -8,6 +8,102 @@
 namespace sala::sym::test
 {
 
+SYMSALA_TEST( symbolic_word_round_trips )
+{
+    const std::array widths = { 8u, 32u, 64u, 128u };
+    const std::array arrays = { false, true };
+    for_subtests( combinations( pointer_widths, widths, arrays ),
+        [ & ]( u32 bits, u32 width, bool array )
+    {
+        FastPathsFixture f( bits );
+
+        const auto allocation = f.allocate( 300 );
+        const auto address = f.offset( allocation, 254 );
+        const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( width ) );
+        const auto y = f.ctx.fresh( "y", f.ctx.bv_sort( width ) );
+        const auto word = ( x * f.ctx.bv_val( 2, width ) - y ).simplify();
+        if ( array )
+            f.storage().promote();
+
+        f.store( address, word );
+        const auto loaded = f.load( address, width / 8 );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = loaded,
+            .expected = word
+        } );
+
+        if ( !array )
+            SYMSALA_CHECK( loaded.identical( word ) );
+
+        f.store( address, x - x );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.load( address, width / 8 ).numeral_u64(),
+            .expected = 0u
+        } );
+
+        if ( !array && width <= 64 )
+        {
+            const auto address_u64 = *address.simplify().numeral_u64();
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.storage().read_native( address_u64, width / 8 ),
+                .expected = opt< u64 >{ 0 }
+            } );
+        }
+    } );
+}
+
+SYMSALA_TEST( word_partial_overwrites_and_copy )
+{
+    const std::array arrays = { false, true };
+    for_subtests( combinations( pointer_widths, arrays ), [ & ]( u32 bits, bool array )
+    {
+        FastPathsFixture f( bits );
+
+        const auto allocation = f.allocate( 300 );
+        const auto address = f.offset( allocation, 254 );
+        const auto destination = f.offset( allocation, 32 );
+        const auto word = f.ctx.fresh( "word", f.ctx.bv_sort( 64 ) );
+        const auto patch = f.ctx.fresh( "patch", f.ctx.bv_sort( 16 ) );
+        if ( array )
+            f.storage().promote();
+        f.store( address, word );
+        auto before = f.memory.fork( f.state );
+        f.store( f.offset( address, 1 ), patch );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = f.load( address, 8 ),
+            .expected = concat( word.extract( 63, 24 ), concat( patch, word.extract( 7, 0 ) ) )
+        } );
+        auto old = f.memory.load( std::move( before ), address, f.load_spec( 8 ) );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = f.success( old ).value(),
+            .expected = word
+        } );
+
+        f.store( f.offset( address, 1 ), word.extract( 23, 8 ) );
+        const auto restored = f.load( address, 8 );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = restored,
+            .expected = word
+        } );
+        if ( !array )
+            SYMSALA_CHECK( restored.identical( word ) );
+        f.copy( destination, address, 8 );
+        const auto copied = f.load( destination, 8 );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = copied,
+            .expected = word
+        } );
+        if ( !array )
+            SYMSALA_CHECK( copied.identical( word ) );
+
+        f.copy( f.offset( address, 1 ), address, 7, mem::OverlapPolicy::Allow );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = f.load( address, 8 ),
+            .expected = concat( word.extract( 55, 0 ), word.extract( 7, 0 ) )
+        } );
+    } );
+}
+
 SYMSALA_TEST( repeated_array_reads )
 {
     const std::array modes = { false, true };

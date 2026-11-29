@@ -2,6 +2,7 @@
 #include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "smt/error.hpp"
+#include "exec/fixture/query_failure.hpp"
 
 #include <array>
 #include <limits>
@@ -431,6 +432,91 @@ SYMSALA_TEST( extensions_and_extraction )
         .actual = f.bv( 0xabcd, 16 ).extract( 15, 8 ),
         .expected = f.bv( 0xab ),
     } );
+}
+
+SYMSALA_TEST( adjacent_extracts_reconstruct_words )
+{
+    ExprHelpersFixture f;
+
+    for ( const u32 bits : { 2u, 8u, 32u, 64u, 65u, 128u } )
+    {
+        const auto word = f.ctx.fresh( "word", f.ctx.bv_sort( bits ) );
+        const auto split = bits / 2;
+        const auto high = word.extract( bits - 1, split );
+        const auto low = word.extract( split - 1, 0 );
+        const auto joined = concat( high, low );
+        SYMSALA_CHECK( joined.identical( word ) );
+        f.check( {
+            .actual = joined,
+            .expected = f.ctx.make( Expr::Op::Concat, high, low )
+        } );
+
+        if ( bits >= 8 )
+        {
+            const auto upper = word.extract( bits - 2, 4 );
+            const auto lower = word.extract( 3, 1 );
+            const auto partial = concat( upper, lower );
+            SYMSALA_CHECK( partial.identical( word.extract( bits - 2, 1 ) ) );
+            f.check( {
+                .actual = partial,
+                .expected = f.ctx.make( Expr::Op::Concat, upper, lower )
+            } );
+        }
+    }
+}
+
+SYMSALA_TEST( extraction_preserves_full_and_nested_slices )
+{
+    QueryFailureFixture f;
+
+    const auto word = f.ctx.fresh( "word", f.ctx.bv_sort( 128 ) );
+    const auto middle = word.extract( 119, 8 );
+    const auto nested = middle.extract( 63, 0 );
+    SYMSALA_CHECK( nested.identical( word.extract( 71, 8 ) ) );
+    const auto high = word.extract( 127, 64 );
+    const auto low = word.extract( 63, 0 );
+    f.faults.stage = QueryStage::Make;
+    SYMSALA_CHECK( word.extract( 127, 0 ).identical( word ) );
+    SYMSALA_CHECK( concat( high, low ).identical( word ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.stage,
+        .expected = QueryStage::Make
+    } );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, word.extract( 128, 0 ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, middle.extract( 63, 64 ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, f.ctx.TRUE.extract( 0, 0 ) );
+}
+
+SYMSALA_TEST( concat_does_not_join_unrelated_or_nonadjacent_slices )
+{
+    ExprHelpersFixture f;
+
+    const auto word = f.ctx.fresh( "word", f.ctx.bv_sort( 16 ) );
+    const auto other = f.ctx.fresh( "other", f.ctx.bv_sort( 16 ) );
+    const std::array cases = {
+        std::pair{ word.extract( 15, 8 ), other.extract( 7, 0 ) },
+        std::pair{ word.extract( 7, 0 ), word.extract( 15, 8 ) },
+        std::pair{ word.extract( 15, 8 ), word.extract( 3, 0 ) },
+        std::pair{ word.extract( 15, 4 ), word.extract( 7, 0 ) }
+    };
+    for ( const auto &[ high, low ] : cases )
+    {
+        const auto joined = concat( high, low );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = joined.op(),
+            .expected = Expr::Op::Concat
+        } );
+        f.check( {
+            .actual = joined,
+            .expected = f.ctx.make( Expr::Op::Concat, high, low )
+        } );
+    }
+
+    smt::Context foreign( smt::ProviderKind::Z3 );
+    const auto foreign_word = foreign.terms().fresh( "word", foreign.terms().bv_sort( 16 ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        concat( word.extract( 15, 8 ), foreign_word.extract( 7, 0 ) ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, concat( f.ctx.TRUE, f.ctx.FALSE ) );
 }
 
 SYMSALA_TEST( invalid_contexts_and_sorts )

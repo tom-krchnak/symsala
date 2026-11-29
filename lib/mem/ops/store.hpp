@@ -48,12 +48,19 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
         disabled = state;
 
     auto &data = memory_data( state );
-    const auto stored = spec.access.sub_byte == SubBytePolicy::LowBit
+    auto stored = spec.access.sub_byte == SubBytePolicy::LowBit
         ? zext( value, 7 ) : value;
+    if ( !stored.is_numeral() )
+        stored = stored.simplify();
+
+    const bool concrete = stored.is_numeral();
 
     for ( u64 i = 0; i < spec.access.byte_extent; ++i )
     {
-        auto byte = extract( stored, i * 8 + 7, i * 8 ).simplify();
+        auto byte = extract( stored, i * 8 + 7, i * 8 );
+        if ( concrete )
+            byte = byte.simplify();
+
         if ( address )
         {
             if ( const auto native = byte.numeral_u64() )

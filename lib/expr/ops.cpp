@@ -115,6 +115,17 @@ Expr concat( const Expr &a, const Expr &b )
     ASSERT( a.is_bv() && b.is_bv(), "concatenation requires bitvectors" );
     ASSERT( b.width() <= std::numeric_limits< u32 >::max() - a.width() );
 
+    if ( a.op() == Op::Extract && b.op() == Op::Extract )
+    {
+        const auto middle = a.parameter( 1 );
+        if ( middle && middle - 1 == b.parameter( 0 ) )
+        {
+            const auto source = a.child( 0 );
+            if ( source.identical( b.child( 0 ) ) )
+                return source.extract( a.parameter( 0 ), b.parameter( 1 ) );
+        }
+    }
+
     return a.ctx().make( Op::Concat, a, b );
 }
 

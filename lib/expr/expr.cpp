@@ -109,6 +109,15 @@ Expr Expr::extract( u32 high, u32 low ) const
     ASSERT( is_bv(), "extraction requires a bitvector" );
     ASSERT( low <= high && high < width(), "invalid extraction range" );
 
+    if ( low == 0 && high == width() - 1 )
+        return *this;
+
+    if ( op() == Op::Extract )
+    {
+        const auto offset = parameter( 1 );
+        return ctx().make( Op::Extract, child( 0 ), high + offset, low + offset );
+    }
+
     return ctx().make( Op::Extract, *this, high, low );
 }
 

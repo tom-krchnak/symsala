@@ -1,12 +1,54 @@
 #include "fixture/fast_paths.hpp"
 #include "fixture/symbolic_pointer.hpp"
 #include "fixture/combinations.hpp"
+#include "mem/ops/utils.hpp"
 
 #include <limits>
 
 
 namespace sala::sym::test
 {
+
+SYMSALA_TEST( concrete_literal_sizes )
+{
+    QueryFailureFixture f;
+
+    for ( const u32 bits : { 32u, 64u, 128u } )
+    {
+        for ( const u64 size : { 0u, 1u, 4u } )
+        {
+            SYMSALA_CHECK_EQUAL( {
+                .actual = mem::ops::concrete( f.ctx.bv_val( size, bits ) ),
+                .expected = opt< u64 >{ size }
+            } );
+        }
+    }
+
+    const auto wide = concat( f.ctx.bv_val( 1, 64 ), f.ctx.bv_val( 0, 64 ) ).simplify();
+    const auto before = f.faults.simplifications;
+    SYMSALA_CHECK( !mem::ops::concrete( wide ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = before,
+        .expected = 1u
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.simplifications,
+        .expected = before
+    } );
+
+    const auto x = f.ctx.fresh( "size", f.ctx.bv_sort( 64 ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = mem::ops::concrete( x - x ),
+        .expected = opt< u64 >{ 0 }
+    } );
+    SYMSALA_CHECK( !mem::ops::concrete( x ) );
+    SYMSALA_CHECK( !mem::ops::concrete( f.ctx.TRUE ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.simplifications,
+        .expected = before + 3
+    } );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, mem::ops::concrete( Expr{} ) );
+}
 
 SYMSALA_TEST( symbolic_word_round_trips )
 {

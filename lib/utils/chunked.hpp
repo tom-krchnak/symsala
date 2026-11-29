@@ -1,9 +1,10 @@
 #pragma once
 
+#include "core/types.hpp"
+
 #include <cassert>
 #include <cstddef>
 #include <iterator>
-#include <memory>
 #include <utility>
 #include <vector>
 
@@ -55,7 +56,7 @@ struct Chunked
     {
         if ( _size % ChunkSize == 0 )
         {
-            auto chunk = std::make_shared< Chunk >();
+            auto chunk = make_ref< Chunk >();
             chunk->reserve( ChunkSize );
             chunk->push_back( std::move( value ) );
             _chunks.push_back( std::move( chunk ) );
@@ -90,7 +91,7 @@ struct Chunked
 private:
 
     using Chunk = std::vector< T >;
-    std::vector< std::shared_ptr< Chunk > > _chunks;
+    std::vector< ref< Chunk > > _chunks;
     std::size_t _size = 0;
 
     Chunk &writable( std::size_t index )
@@ -98,7 +99,7 @@ private:
         auto &chunk = _chunks[ index ];
         if ( !chunk.unique() )
         {
-            auto copy = std::make_shared< Chunk >();
+            auto copy = make_ref< Chunk >();
             copy->reserve( ChunkSize );
             copy->insert( copy->end(), chunk->begin(), chunk->end() );
             chunk = std::move( copy );

@@ -19,17 +19,8 @@ struct State
 
     ~State() = default;
 
-    State( const State &state )
-        : _data( copy_ptr( state._data ) )
-    {}
-
-    State &operator=( const State &state )
-    {
-        if ( this != &state )
-            _data = copy_ptr( state._data );
-
-        return *this;
-    }
+    State( const State & ) = default;
+    State &operator=( const State & ) = default;
 
     State( State && ) noexcept = default;
     State &operator=( State && ) noexcept = default;
@@ -38,20 +29,19 @@ struct State
 
 private:
 
-    ptr< Data > _data;
+    ref< Data > _data;
 
     friend Data &memory_data( State & );
     friend const Data &memory_data( const State & );
 
-    static ptr< Data > copy_ptr( const ptr< Data > &data )
-    {
-        return data ? make_ptr< Data >( *data ) : nullptr;
-    }
 };
 
 inline Data &memory_data( State &state )
 {
     ASSERT( state._data != nullptr, "empty memory state" );
+
+    if ( !state._data.unique() )
+        state._data = make_ref< Data >( *state._data );
 
     return *state._data;
 }

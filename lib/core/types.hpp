@@ -31,7 +31,7 @@ constexpr auto make_ptr( Args &&... args )
 }
 
 template< typename T >
-using ref = std::unique_ptr< T >;
+using ref = std::shared_ptr< T >;
 
 template< typename T, typename... Args >
 constexpr auto make_ref( Args &&... args )

@@ -72,6 +72,34 @@ void check_fp_target( const Expr &value, Expr::Sort target )
         "floating-point target sort required" );
 }
 
+opt< Expr > fp_round_trip( const Expr &bits, Expr::Sort target )
+{
+    if ( bits.op() != Op::Ite )
+        return {};
+
+    const bool binary32 = target.exponent_width() == 8 && target.significand_width() == 24;
+    const bool binary64 = target.exponent_width() == 11 && target.significand_width() == 53;
+    if ( !binary32 && !binary64 )
+        return {};
+
+    const auto nan = bits.child( 1 ).numeral_u64();
+    const u64 exponent = binary32 ? 0x7f800000ULL : 0x7ff0000000000000ULL;
+    const u64 fraction = binary32 ? 0x007fffffULL : 0x000fffffffffffffULL;
+    if ( !nan || ( *nan & exponent ) != exponent || ( *nan & fraction ) == 0 )
+        return {};
+
+    const auto guard = bits.child( 0 );
+    const auto encoded = bits.child( 2 );
+    if ( guard.op() != Op::FpIsNaN || encoded.op() != Op::FpToBits )
+        return {};
+
+    const auto value = guard.child( 0 );
+    if ( value.sort() != target || !value.identical( encoded.child( 0 ) ) )
+        return {};
+
+    return value;
+}
+
 } // namespace
 
 Expr ite( const Expr &guard, const Expr &yes, const Expr &no )
@@ -202,6 +230,9 @@ Expr fp_from_bits( const Expr &bits, Expr::Sort target )
 {
     check_fp_target( bits, target );
     ASSERT( bits.is_bv() && bits.width() == target.width() );
+
+    if ( const auto value = fp_round_trip( bits, target ) )
+        return *value;
 
     return bits.ctx().make( Op::FpFromBits, bits,
         target.exponent_width(), target.significand_width() );

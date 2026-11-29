@@ -1,6 +1,7 @@
 #include "fixture/floating.hpp"
 #include "fixture/combinations.hpp"
 #include "smt/error.hpp"
+#include "exec/fixture/query_failure.hpp"
 
 
 namespace sala::sym::test
@@ -94,6 +95,155 @@ SYMSALA_TEST( bits_and_canonical_nan )
                 .actual = value,
                 .expected = f.bits( format.quiet_nan() ),
             } );
+        } );
+    } );
+}
+
+SYMSALA_TEST( canonical_round_trips_preserve_fp_values )
+{
+    for_subtests( combinations( float_formats ), [ & ]( FloatFormat format )
+    {
+        FloatingFixture f( format );
+
+        const auto value = f.ctx.fresh( "value", f.sort() );
+        const auto encoded = fp_to_bits( value );
+        const auto decoded = fp_from_bits( encoded, f.sort() );
+        SYMSALA_CHECK( decoded.identical( value ) );
+        SYMSALA_CHECK( fp_from_bits( encoded.simplify(), f.sort() ).identical( value ) );
+        f.check( {
+            .actual = decoded,
+            .expected = f.ctx.make( Expr::Op::FpFromBits, encoded,
+                format.exponent, format.significand )
+        } );
+        f.check_bits( {
+            .actual = decoded,
+            .expected = encoded
+        } );
+    } );
+}
+
+SYMSALA_TEST( round_trip_does_not_construct_a_backend_node )
+{
+    for_subtests( combinations( float_formats ), [ & ]( FloatFormat format )
+    {
+        QueryFailureFixture f;
+
+        const auto sort = f.ctx.fp_sort( format.exponent, format.significand );
+        const auto value = f.ctx.fresh( "value", sort );
+        const auto encoded = fp_to_bits( value );
+        f.faults.stage = QueryStage::Make;
+        SYMSALA_CHECK( fp_from_bits( encoded, sort ).identical( value ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.stage,
+            .expected = QueryStage::Make
+        } );
+        smt::Context other( smt::ProviderKind::Z3 );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            fp_from_bits( encoded, other.terms().fp_sort( format.exponent, format.significand ) ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error, fp_from_bits( f.ctx.TRUE, sort ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            fp_from_bits( f.ctx.bv_zero( format.width / 2 ), sort ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            fp_from_bits( encoded, f.ctx.bv_sort( format.width ) ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.stage,
+            .expected = QueryStage::Make
+        } );
+    } );
+}
+
+SYMSALA_TEST( nan_round_trips_do_not_restore_raw_payloads )
+{
+    for_subtests( combinations( float_formats ), [ & ]( FloatFormat format )
+    {
+        FloatingFixture f( format );
+
+        const auto value = f.ctx.fresh( "value", f.sort() );
+        const auto raw = f.ctx.make( Expr::Op::FpToBits, value );
+        const std::array payloads = { format.infinity | 1,
+            format.quiet_nan() | 123, format.quiet_nan() | format.sign() | 456 };
+        for ( const auto payload : payloads )
+        {
+            const auto encoded = ite( fp_is_nan( value ), f.bits( payload ), raw );
+            const auto decoded = fp_from_bits( encoded, f.sort() );
+            SYMSALA_CHECK( decoded.identical( value ) );
+            f.check( {
+                .actual = decoded,
+                .expected = f.ctx.make( Expr::Op::FpFromBits, encoded,
+                    format.exponent, format.significand )
+            } );
+            f.check( {
+                .actual = ite( fp_is_nan( value ), encoded, f.bits( payload ) ),
+                .expected = f.bits( payload )
+            } );
+            f.check_bits( {
+                .actual = fp_from_bits( fp_to_bits( f.fp( payload ) ), f.sort() ),
+                .expected = f.bits( format.quiet_nan() )
+            } );
+        }
+
+        for ( const auto pattern : { u64( 0 ), format.sign(), u64( 1 ),
+                format.sign() | 1, format.one, format.infinity - 1,
+                format.infinity, format.infinity | format.sign() } )
+        {
+            f.check_bits( {
+                .actual = fp_from_bits( fp_to_bits( f.fp( pattern ) ), f.sort() ),
+                .expected = f.bits( pattern )
+            } );
+        }
+    } );
+}
+
+SYMSALA_TEST( fp_round_trip_requires_the_matching_nan_guard_and_format )
+{
+    for_subtests( combinations( float_formats ), [ & ]( FloatFormat format )
+    {
+        FloatingFixture f( format );
+
+        const auto value = f.ctx.fresh( "value", f.sort() );
+        const auto other = f.ctx.fresh( "other", f.sort() );
+        const auto raw = f.ctx.make( Expr::Op::FpToBits, value );
+        const auto guard = f.ctx.fresh( "guard", f.ctx.bool_sort() );
+        const auto nan = f.bits( format.quiet_nan() );
+        const std::array invalid = {
+            raw,
+            ite( guard, nan, raw ),
+            ite( fp_is_nan( other ), nan, raw ),
+            ite( fp_is_nan( value ), f.bits( format.one ), raw ),
+            ite( fp_is_nan( value ), f.bits( format.infinity ), raw ),
+            ite( fp_is_nan( value ), f.ctx.fresh( "bits", f.ctx.bv_sort( format.width ) ), raw ),
+            ite( fp_is_nan( value ), nan,
+                f.ctx.make( Expr::Op::FpToBits, other ) )
+        };
+        for ( const auto &bits : invalid )
+        {
+            SYMSALA_CHECK_EQUAL( {
+                .actual = fp_from_bits( bits, f.sort() ).op(),
+                .expected = Expr::Op::FpFromBits
+            } );
+        }
+
+        const auto custom = f.ctx.fp_sort( 16, format.width - 16 );
+        const auto decoded = fp_from_bits( fp_to_bits( value ), custom );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = decoded.sort(),
+            .expected = custom
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = decoded.op(),
+            .expected = Expr::Op::FpFromBits
+        } );
+        const auto custom_value = f.ctx.fresh( "custom", custom );
+        const auto custom_bits = ite( fp_is_nan( custom_value ), nan,
+            f.ctx.make( Expr::Op::FpToBits, custom_value ) );
+        const auto reinterpreted = fp_from_bits( custom_bits, f.sort() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = reinterpreted.sort(),
+            .expected = f.sort()
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = reinterpreted.op(),
+            .expected = Expr::Op::FpFromBits
         } );
     } );
 }

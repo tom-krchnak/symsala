@@ -32,8 +32,9 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     if ( enable.is_false() )
         return Step::success( guard, std::move( state ), *spec.fallback );
 
-    auto &data = memory_data( state );
-    const auto checked = check_access( data, layout, pointer, spec.access, AccessKind::Read );
+    const auto &data = memory_data( std::as_const( state ) );
+    const auto checked = check_access( data, layout, pointer,
+        spec.access, AccessKind::Read );
 
     if ( !checked.has_value() )
         return disabled_or_failure< Expr >( std::move( state ), enable,
@@ -73,7 +74,8 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     {
         auto cell = address
             ? data.storage.read( *address + i - 1 )
-            : data.storage.read( pointer + ctx.bv_val( i - 1, layout.ptr_bits ) );
+            : memory_data( state ).storage.read(
+                pointer + ctx.bv_val( i - 1, layout.ptr_bits ) );
         initialized = ( initialized && cell.initialized ).simplify();
 
         if ( initialized.is_false() )

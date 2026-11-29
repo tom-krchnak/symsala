@@ -3,7 +3,6 @@
 #include "expr/context.hpp"
 
 #include <array>
-#include <memory>
 #include <new>
 
 
@@ -46,7 +45,7 @@ struct ArrayStorage
         {
             try
             {
-                _cache = std::make_shared< Cache >();
+                _cache = make_ref< Cache >();
             }
             catch ( const std::bad_alloc & )
             {
@@ -133,7 +132,7 @@ private:
     Expr _bytes;
     Expr _initialized;
 
-    mutable std::shared_ptr< Cache > _cache;
+    mutable ref< Cache > _cache;
 
     Expr make_array( Expr::Context &ctx, u32 ptr_bits, Expr value )
     {

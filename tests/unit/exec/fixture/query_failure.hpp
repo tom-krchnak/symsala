@@ -55,6 +55,8 @@ struct QueryFaults
     u32 checks = 0;
     u32 finished = 0;
     u32 models = 0;
+
+    u32 simplifications = 0;
 };
 
 struct FaultModel final : smt::backend::Model
@@ -240,6 +242,7 @@ struct FaultProvider final : smt::backend::Provider
 
     smt::ExprHandle simplify( smt::ExprHandle expr, u32 steps ) override
     {
+        ++faults.simplifications;
         return provider->simplify( expr, steps );
     }
 

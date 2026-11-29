@@ -27,6 +27,12 @@ void MemoryTransitions::check_cases( const State &state, const Cases &cases,
 
 void MemoryTransitions::add_uncovered( Cases &cases, Expr::Context &ctx )
 {
+    for ( const auto &arm : cases )
+    {
+        if ( arm.guard.is_true() )
+            return;
+    }
+
     auto covered = ctx.bool_val( false );
     for ( const auto &arm : cases )
         covered = ( covered || arm.guard ).simplify();

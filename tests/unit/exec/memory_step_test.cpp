@@ -667,8 +667,9 @@ SYMSALA_TEST( invalid_guards_and_services )
 
     for ( const auto &guard : { Expr{}, f.value( 1, 1 ), other.terms().bool_val( true ) } )
     {
-        auto step = mem::Memory::Step< Unit >::success( guard,
+        auto step = mem::Memory::Step< Unit >::success( f.ctx.TRUE,
             f.memory->fork( f.state->mem ), Unit{} );
+        step.add_success( guard, f.memory->fork( f.state->mem ), Unit{} );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.consume( std::move( step ), [ & ]( exec::State &state, Unit value )
@@ -697,6 +698,83 @@ SYMSALA_TEST( terminal_states )
         f.consume( std::move( step ), [ & ]( exec::State &state, Unit value )
             { f.stored( state, value ); } ) );
     SYMSALA_CHECK( f.successes.empty() && f.failures.empty() );
+}
+
+SYMSALA_TEST( unconditional_coverage_preserves_all_arms )
+{
+    QueryFailureFixture f;
+
+    exec::StateManager states( f._stats.exec );
+    auto &state = states.create( mem::State{} );
+    auto step = mem::Memory::Step< Unit >::success( f.ctx.TRUE, mem::State{}, Unit{} );
+    step.add_success( f.ctx.FALSE, mem::State{}, Unit{} );
+    step.add( mem::Memory::Step< Unit >::failure( f.ctx.TRUE,
+        mem::OutOfBounds( "overlapping fault" ) ) );
+    step.add( mem::Memory::Step< Unit >::incomplete( f.ctx.TRUE,
+        "overlapping incomplete" ) );
+
+    const auto before = f.faults.simplifications;
+    f.faults.stage = QueryStage::Make;
+    exec::MemoryTransitions transitions( states, f.queries );
+    const auto arms = transitions.apply( state, std::move( step ) );
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.simplifications,
+        .expected = before
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = arms.size(),
+        .expected = 3u
+    } );
+    SYMSALA_CHECK( arms[ 0 ].result.has_value() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = arms[ 1 ].result.error().fault().kind,
+        .expected = mem::FaultKind::OutOfBounds
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = arms[ 2 ].result.error().incomplete().kind,
+        .expected = mem::IncompleteKind::Unsupported
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.stage,
+        .expected = QueryStage::Make
+    } );
+}
+
+SYMSALA_TEST( unconditional_coverage_preserves_unknown_arm )
+{
+    for ( const auto true_first : { false, true } )
+    {
+        QueryFailureFixture f;
+
+        exec::StateManager states( f._stats.exec );
+        auto &state = states.create( mem::State{} );
+        const auto guard = f.ctx.fresh( "unproved_guard", f.ctx.bool_sort() );
+        auto step = mem::Memory::Step< Unit >::success(
+            true_first ? f.ctx.TRUE : guard, mem::State{}, Unit{} );
+        step.add_success( true_first ? guard : f.ctx.TRUE, mem::State{}, Unit{} );
+        f.faults.unknown = true;
+        exec::MemoryTransitions transitions( states, f.queries );
+        const auto arms = transitions.apply( state, std::move( step ) );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = 2u
+        } );
+        const auto success = true_first ? 0u : 1u;
+        const auto failure = 1u - success;
+        SYMSALA_CHECK( arms[ success ].result.has_value() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms[ success ].state,
+            .expected = &state
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms[ failure ].result.error().incomplete().kind,
+            .expected = mem::IncompleteKind::SolverUnknown
+        } );
+        SYMSALA_CHECK( arms[ failure ].state != &state );
+        SYMSALA_CHECK( arms[ failure ].state->path_cond.constraints().empty() );
+    }
 }
 
 SYMSALA_TEST( unproved_success )

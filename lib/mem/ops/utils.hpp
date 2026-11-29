@@ -23,6 +23,9 @@ inline void check_expr( Expr::Context &ctx, const Expr &value )
 
 inline opt< u64 > concrete( const Expr &value )
 {
+    if ( value.is_numeral() )
+        return value.numeral_u64();
+
     return value.simplify().numeral_u64();
 }
 

@@ -4,6 +4,7 @@
 #include "expr/context.hpp"
 #include "smt/error.hpp"
 #include "exec/query/range_facts.hpp"
+#include "exec/path_cond.hpp"
 
 #include <chrono>
 #include <type_traits>
@@ -159,6 +160,24 @@ QueryResult< bool > Queries::may_be_true(
 
         UNREACHABLE();
     } );
+}
+
+QueryResult< bool > Queries::may_be_true_on_path(
+    const Expr &condition, const PathCond &path )
+{
+    check_expr( condition );
+    ASSERT( condition.is_bool(), "query condition must be boolean" );
+    ASSERT( !path._context || path._context == &expr_ctx(),
+        "path belongs to a different context" );
+
+    if ( condition.is_true() && path.known_feasible() )
+        return true;
+
+    auto result = may_be_true( condition, path.constraints() );
+    if ( result.has_value() && result.value() )
+        path._feasible = true;
+
+    return result;
 }
 
 QueryResult< bool > Queries::must_be_true(

@@ -48,15 +48,12 @@ MemoryTransitions::Cases MemoryTransitions::check_feasibility( Cases cases,
         if ( arm.guard.is_false() )
             continue;
 
-        if ( !arm.guard.is_true() || !path.constraints().empty() )
-        {
-            const auto query = _queries.may_be_true( arm.guard, path.constraints() );
+        const auto query = _queries.may_be_true_on_path( arm.guard, path );
 
-            if ( query.is_failure() )
-                arm.error = to_incomplete( query.failure() );
-            else if ( !query.has_value() || !query.value() )
-                continue;
-        }
+        if ( query.is_failure() )
+            arm.error = to_incomplete( query.failure() );
+        else if ( !query.has_value() || !query.value() )
+            continue;
 
         selected.push_back( std::move( arm ) );
     }

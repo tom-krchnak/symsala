@@ -40,7 +40,7 @@ void BranchTransitions::check_feasibility( Cases &cases, const PathCond &path )
         if ( arm.guard.is_false() )
             continue;
 
-        const auto query = _queries.may_be_true( arm.guard, path.constraints() );
+        const auto query = _queries.may_be_true_on_path( arm.guard, path );
 
         if ( query.is_failure() )
             arm.failure = to_incomplete( query.failure() );
@@ -86,7 +86,7 @@ void BranchTransitions::constrain_paths( BranchOutcomes &arms )
     for ( auto &arm : arms )
     {
         if ( !arm.failure )
-            arm.state->path_cond.add( arm.guard );
+            arm.state->path_cond.add_feasible( arm.guard );
     }
 }
 

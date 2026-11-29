@@ -252,8 +252,7 @@ bool Executor::fold_diamond( State &state, const eval::Branch &branch )
     if ( !memory )
         return false;
 
-    const auto feasible = _queries.may_be_true( _ctx.TRUE,
-        state.path_cond.constraints() );
+    const auto feasible = _queries.may_be_true_on_path( _ctx.TRUE, state.path_cond );
     if ( !feasible.has_value() || !feasible.value() )
         return false;
 

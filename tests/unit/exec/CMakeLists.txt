@@ -1,4 +1,5 @@
 add_unit_test(exec-path-cond path_cond_test.cpp)
+add_unit_test(exec-path-feasibility path_feasibility_test.cpp)
 add_unit_test(exec-queries queries_test.cpp)
 add_unit_test(exec-range-facts range_facts_test.cpp)
 add_unit_test(exec-branch-fold branch_fold_test.cpp)

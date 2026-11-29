@@ -23,6 +23,7 @@ struct PathCond
         std::swap( _context, other._context );
         _constraints.swap( other._constraints );
         _indexed.swap( other._indexed );
+        std::swap( _feasible, other._feasible );
 
         return *this;
     }
@@ -42,6 +43,7 @@ struct PathCond
                 try
                 {
                     _constraints.push_back( constraint );
+                    _feasible = false;
                 }
                 catch ( ... )
                 {
@@ -58,6 +60,8 @@ struct PathCond
     auto end() const { return _constraints.end(); }
 
     view< Expr > constraints() const { return _constraints; }
+
+    bool known_feasible() const { return _feasible; }
 
     opt< bool > known_truth( const Expr &expr ) const
     {
@@ -91,6 +95,16 @@ struct PathCond
     }
 
 private:
+
+    friend struct Queries;
+    friend struct BranchTransitions;
+    friend struct MemoryTransitions;
+
+    void add_feasible( const Expr &constraint )
+    {
+        add( constraint );
+        _feasible = true;
+    }
 
     static constexpr u32 lookup_limit = 8;
 
@@ -160,6 +174,7 @@ private:
     Expr::Context *_context = nullptr;
     std::vector< Expr > _constraints;
 
+    mutable bool _feasible = true;
     std::unordered_set< Expr, ExprHash, ExprEqual > _indexed;
 };
 

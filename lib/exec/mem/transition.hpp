@@ -77,7 +77,7 @@ private:
             return { &state, arm.guard, util::unexpected{ std::move( *arm.error ) } };
 
         auto &outcome = step[ arm.index ];
-        state.path_cond.add( arm.guard );
+        state.path_cond.add_feasible( arm.guard );
         state.mem = std::move( outcome.state() );
 
         return { &state, arm.guard, std::move( outcome.value() ) };

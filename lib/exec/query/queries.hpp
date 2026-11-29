@@ -10,6 +10,8 @@
 namespace sala::sym::exec
 {
 
+struct PathCond;
+
 struct Queries
 {
     Queries( smt::SolverFactory &solvers, SolverStatistics &stats );
@@ -21,6 +23,8 @@ struct Queries
 
     // SAT(assumptions && condition); false includes an inconsistent path.
     QueryResult< bool > may_be_true( const Expr &, view< Expr > assumptions = {} );
+
+    QueryResult< bool > may_be_true_on_path( const Expr &, const PathCond & );
 
     // UNSAT(assumptions && !condition); vacuously true on an inconsistent path.
     QueryResult< bool > must_be_true( const Expr &, view< Expr > assumptions = {} );

@@ -615,6 +615,48 @@ SYMSALA_TEST( infeasible_path )
     } );
 }
 
+SYMSALA_TEST( ordinary_memory_reuses_path_feasibility )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        MemoryStepFixture f( bits );
+
+        const auto a = f.ctx.fresh( "prefix", f.ctx.bool_sort() );
+        f.state->path_cond.add( a );
+        const auto before = f._stats.solver.queries;
+        const auto source = f.allocate();
+        const auto destination = f.allocate();
+        for ( u32 i = 0; i < 10; ++i )
+        {
+            f.memory->store( *f.state, source, 4, f.value( i, 32 ) );
+            const auto loaded = f.memory->load( *f.state, source, 4 );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = loaded.numeral_u64(),
+                .expected = i,
+            } );
+            f.memory->copy( *f.state, destination, source, f.value( 4, bits ),
+                mem::OverlapPolicy::Disallow );
+            f.memory->fill( *f.state, destination, f.value( 0, 8 ), f.value( 4, bits ) );
+        }
+        f.memory->deallocate( *f.state, source );
+        f.memory->deallocate( *f.state, destination );
+        SYMSALA_CHECK( f.state->path_cond.known_feasible() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f._stats.solver.queries - before,
+            .expected = statistics_count( 1 ),
+        } );
+
+        f.state->path_cond.add( !a );
+        SYMSALA_CHECK( !f.state->path_cond.known_feasible() );
+        const auto arms = f.memory->MemoryAccess::load( *f.state, source, 4 );
+        SYMSALA_CHECK( arms.empty() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state->status(),
+            .expected = exec::State::Status::Infeasible,
+        } );
+    } );
+}
+
 SYMSALA_TEST( invalid_guards_and_services )
 {
     MemoryStepFixture f;

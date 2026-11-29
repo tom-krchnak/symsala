@@ -1058,10 +1058,9 @@ SYMSALA_TEST( null_constant )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        const auto zeros = bits == 32
-            ? std::initializer_list< u8 >{ 0, 0, 0, 0 }
-            : std::initializer_list< u8 >{ 0, 0, 0, 0, 0, 0, 0, 0 };
-        EvaluatorFixture f( {}, { zeros }, bits );
+        const std::initializer_list< u8 > zeros32{ 0, 0, 0, 0 };
+        const std::initializer_list< u8 > zeros64{ 0, 0, 0, 0, 0, 0, 0, 0 };
+        EvaluatorFixture f( {}, { bits == 32 ? zeros32 : zeros64 }, bits );
 
         f.add( Opcode::FREE, { { 0, Descriptor::CONSTANT } } );
 

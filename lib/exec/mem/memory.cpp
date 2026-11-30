@@ -285,7 +285,8 @@ MemoryOutcomes< mem::Allocation > MemoryAccess::allocate( State &state,
     ASSERT( overflow.valid() && overflow.is_bool() && &overflow.ctx() == &ctx(),
         "allocation overflow must be a boolean in the memory context" );
 
-    const auto exceeded = overflow.simplify();
+    const auto exceeded = overflow.is_false() || overflow.is_true()
+        ? overflow : overflow.simplify();
     const auto reason = "allocation extent exceeds pointer width";
     if ( exceeded.is_true() )
         return select( state, Step::resource_limit( exceeded, reason ) );

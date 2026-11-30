@@ -13,6 +13,15 @@ struct MemoryTransitions
     template< typename T >
     MemoryOutcomes< T > apply( State &state, mem::Memory::Step< T > step )
     {
+        if ( step.size() == 1 && step[ 0 ].is_success()
+                && certified_unconditional( state, step[ 0 ].guard ) )
+        {
+            Case arm{ step[ 0 ].guard, 0, {} };
+            MemoryOutcomes< T > outcomes;
+            outcomes.push_back( install_outcome( state, arm, step ) );
+            return outcomes;
+        }
+
         auto cases = select_cases( state, describe_step( step ) );
         if ( cases.empty() )
         {
@@ -44,6 +53,7 @@ private:
     Queries &_queries;
 
 
+    bool certified_unconditional( const State &, const Expr & ) const;
     static void check_cases( const State &, const Cases &, Expr::Context & );
     static void add_uncovered( Cases &, Expr::Context & );
     static const Case &select_original( const Cases & );

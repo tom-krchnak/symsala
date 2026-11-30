@@ -777,6 +777,37 @@ SYMSALA_TEST( unconditional_coverage_preserves_unknown_arm )
     }
 }
 
+SYMSALA_TEST( certified_singleton_preserves_path )
+{
+    QueryFailureFixture f;
+
+    exec::StateManager states( f._stats.exec );
+    auto &state = states.create( mem::State{} );
+    const auto prefix = f.ctx.fresh( "prefix", f.ctx.bool_sort() );
+    state.path_cond.add( prefix );
+    const auto proof = f.queries.may_be_true_on_path( f.ctx.TRUE, state.path_cond );
+    SYMSALA_CHECK( proof.has_value() && proof.value() );
+    auto step = mem::Memory::Step< Expr >::success(
+        f.ctx.TRUE, mem::State{}, f.ctx.bv_val( 11, 32 ) );
+    f.faults.unknown = true;
+
+    exec::MemoryTransitions transitions( states, f.queries );
+    const auto arms = transitions.apply( state, std::move( step ) );
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = arms.size(),
+        .expected = 1u
+    } );
+    SYMSALA_CHECK( arms[ 0 ].state == &state );
+    SYMSALA_CHECK( arms[ 0 ].guard.is_true() );
+    SYMSALA_CHECK( arms[ 0 ].result.has_value() );
+    SYMSALA_CHECK( state.path_cond.known_feasible() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = state.path_cond.constraints().size(),
+        .expected = 1u
+    } );
+}
+
 SYMSALA_TEST( unproved_success )
 {
     QueryFailureFixture f;

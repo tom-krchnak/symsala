@@ -48,6 +48,8 @@ struct MemoryAccess
     MemoryOutcomes< Expr > allocate_heap( State &, const mem::AllocRequest & );
     MemoryOutcomes< Expr > allocate_heap( State &, const mem::AllocRequest &,
         const Expr &overflow );
+    bool allocate_stack_batch( State &, mem::ScopeId, view< u64 > sizes,
+        std::vector< Expr > &addresses );
     MemoryOutcomes< mem::Allocation > allocate( State &, const mem::AllocRequest & );
     MemoryOutcomes< mem::Allocation > allocate( State &,
         const mem::AllocRequest &, const Expr &overflow );

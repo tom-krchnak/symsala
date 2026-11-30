@@ -148,7 +148,9 @@ SYMSALA_TEST( pointer_slot_readers )
         f.store( slot, f.pointer( expected ) );
         exec::State state( 0, f.memory.fork( f.state ) );
         exec::Frame frame;
-        frame.locals.push_back( slot );
+        auto bindings = make_ref< exec::FrameBindings >();
+        bindings->locals.push_back( slot );
+        frame.bindings = std::move( bindings );
         state.frames.push_back( std::move( frame ) );
         state.statics.push_back( slot );
 

@@ -26,6 +26,43 @@ Memory::Step< Allocation > Memory::allocate(
     return mem::ops::allocate( _context, _layout, std::move( state ), request );
 }
 
+bool Memory::allocate_stack_batch( State &state, mem::ScopeId scope,
+    view< u64 > sizes, std::vector< Expr > &addresses ) const
+{
+    if ( !scope || memory_data( state ).allocator.is_symbolic() )
+        return false;
+
+    auto snapshot = fork( state );
+    auto &allocator = memory_data( snapshot ).allocator;
+
+    std::vector< Expr > bases;
+    bases.reserve( sizes.size() );
+
+    const AllocRequest request
+    {
+        .duration = StorageDuration::Stack,
+        .scope = scope
+    };
+
+    for ( const auto size : sizes )
+    {
+        if ( size > _layout.max() )
+            return false;
+
+        const auto placement = allocator.allocate( _layout, request, size );
+        if ( !placement.has_value() )
+            return false;
+
+        const u64 base = placement.value().base;
+        bases.push_back( _context.bv_val( base, _layout.ptr_bits ) );
+    }
+
+    state = std::move( snapshot );
+    addresses = std::move( bases );
+
+    return true;
+}
+
 Memory::Step< Unit > Memory::deallocate( State &&state, const Pointer &pointer ) const
 {
     return mem::ops::deallocate( _context, _layout, std::move( state ), pointer );

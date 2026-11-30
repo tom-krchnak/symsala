@@ -123,9 +123,9 @@ opt< Expr > Executor::fold_value( const State &state, const Instr &instr )
         switch ( instr.descriptors()[ operand ] )
         {
             case Descriptor::LOCAL:
-                address = &state.frame().locals.at( id ); break;
+                address = &state.frame().locals().at( id ); break;
             case Descriptor::PARAMETER:
-                address = &state.frame().params.at( id ); break;
+                address = &state.frame().params().at( id ); break;
             case Descriptor::STATIC:
                 address = &state.statics.at( id ); break;
             case Descriptor::CONSTANT:
@@ -247,8 +247,8 @@ bool Executor::fold_diamond( State &state, const eval::Branch &branch )
     const auto result = ite( branch.condition, *right, *left ).simplify();
     const auto bytes = _program.locals( func )[ fold->destination ].num_bytes();
 
-    auto memory = _memory.probe_store( state, state.frame().locals.at(
-        fold->destination ), bytes, result );
+    auto memory = _memory.probe_store( state, state.frame().locals()
+        .at( fold->destination ), bytes, result );
     if ( !memory )
         return false;
 

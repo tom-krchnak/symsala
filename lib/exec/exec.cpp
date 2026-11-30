@@ -301,27 +301,53 @@ void Executor::enter( State &state, u32 function_index,
             throw UNSUPPORTED( "function argument width" );
     }
 
-    Frame frame{ .loc = { .func = function_index }, .scope = scope };
+    auto bindings = make_ref< FrameBindings >();
+    bindings->params.reserve( function.parameters().size() );
+    bindings->locals.reserve( function.local_variables().size() );
 
-    for ( const auto &param : function.parameters() )
+    const auto params = function.parameters().size();
+    const auto slots = params + function.local_variables().size();
+    bool batched = false;
+
+    if ( slots >= 8 && state.path_cond.known_feasible() )
     {
-        auto p = allocate_stack( state, param.num_bytes(), frame.scope );
-        frame.params.push_back( std::move( p ) );
+        std::vector< u64 > sizes;
+        sizes.reserve( slots );
+        for ( const auto &param : function.parameters() )
+            sizes.push_back( param.num_bytes() );
+        for ( const auto &local : function.local_variables() )
+            sizes.push_back( local.num_bytes() );
+
+        std::vector< Expr > bases;
+        batched = _memory.allocate_stack_batch( state, scope, sizes, bases );
+        if ( batched )
+        {
+            for ( auto &base : std::span( bases ).first( params ) )
+                bindings->params.push_back( std::move( base ) );
+            for ( auto &base : std::span( bases ).subspan( params ) )
+                bindings->locals.push_back( std::move( base ) );
+        }
     }
 
-    for ( const auto &local : function.local_variables() )
+    if ( !batched )
     {
-        auto l = allocate_stack( state, local.num_bytes(), frame.scope );
-        frame.locals.push_back( std::move( l ) );
+        for ( const auto &param : function.parameters() )
+            bindings->params.push_back( allocate_stack( state, param.num_bytes(), scope ) );
+
+        for ( const auto &local : function.local_variables() )
+            bindings->locals.push_back( allocate_stack( state, local.num_bytes(), scope ) );
     }
 
     for ( u64 i = 0; i < args.size(); ++i )
     {
-        store( state, frame.params[ i ],
+        store( state, bindings->params[ i ],
             function.parameters()[ i ].num_bytes(), args[ i ] );
     }
 
-    state.frames.push_back( std::move( frame ) );
+    state.frames.push_back( Frame{
+        .loc = { .func = function_index }, .scope = scope,
+        .bindings = std::move( bindings )
+    } );
 }
 
 void Executor::record_pending()

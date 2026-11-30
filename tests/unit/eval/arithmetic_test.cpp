@@ -63,7 +63,7 @@ void check_rejected_binary_case( Opcode opcode, Modifier modifier,
 
         f.evaluator->check_unsupported( *f.state );
         const auto unchanged = f.memory->load( *f.state,
-            f.state->frame().locals.at( 2 ), bits / 8 );
+            f.state->frame().locals().at( 2 ), bits / 8 );
 
         SYMSALA_CHECK_EXPR( f.solvers, {
             .actual = unchanged,

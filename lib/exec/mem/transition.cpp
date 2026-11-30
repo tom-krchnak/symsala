@@ -12,6 +12,14 @@ MemoryTransitions::MemoryTransitions( StateManager &states, Queries &queries )
     , _queries( queries )
 {}
 
+bool MemoryTransitions::certified_unconditional( const State &state,
+    const Expr &guard ) const
+{
+    return state.status() == State::Status::Running
+        && state.path_cond.known_feasible() && guard.valid() && guard.is_bool()
+        && &guard.ctx() == &_queries.expr_ctx() && guard.is_true();
+}
+
 void MemoryTransitions::check_cases( const State &state, const Cases &cases,
     Expr::Context &ctx )
 {

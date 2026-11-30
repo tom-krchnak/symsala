@@ -336,6 +336,13 @@ SYMSALA_TEST( native_scalar_matches_array )
         f.storage( generic ).promote();
         const auto raw = *address.simplify().numeral_u64();
         SYMSALA_CHECK( f.storage( native ).read_native( raw, bytes ) );
+        for ( u32 i = 0; i < bytes; ++i )
+        {
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.storage( native ).read( raw + i ).value.numeral_u64(),
+                .expected = opt< u64 >( ( 0xfedcba9876543210ULL >> ( i * 8 ) ) & 0xff )
+            } );
+        }
         const auto fast_step = f.memory.load(
             std::move( native ), address, f.load_spec( bytes ) );
         const auto generic_step = f.memory.load( std::move( generic ),

@@ -17,7 +17,8 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
 
     ASSERT( spec.enable.is_bool(), "store enable must be boolean" );
 
-    const auto enable = spec.enable.simplify();
+    const auto enable = spec.enable.is_true() || spec.enable.is_false()
+        ? spec.enable : spec.enable.simplify();
     if ( enable.is_false() )
         return Step::success( ctx.bool_val( true ), std::move( state ), Unit{} );
 
@@ -54,9 +55,19 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
         stored = stored.simplify();
 
     const bool concrete = stored.is_numeral();
+    const auto native = address && spec.access.byte_extent <= 8
+            && stored.width() == spec.access.byte_extent * 8
+        ? stored.numeral_u64() : opt< u64 >{};
 
     for ( u64 i = 0; i < spec.access.byte_extent; ++i )
     {
+        if ( native )
+        {
+            const auto byte = static_cast< u8 >( *native >> ( i * 8 ) );
+            data.storage.write( *address + i, byte );
+            continue;
+        }
+
         auto byte = extract( stored, i * 8 + 7, i * 8 );
         if ( concrete )
             byte = byte.simplify();

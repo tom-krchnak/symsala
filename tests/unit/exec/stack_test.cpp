@@ -32,6 +32,26 @@ SYMSALA_TEST( token_exhaustion )
     SYMSALA_CHECK( !sibling.new_stack_token( 2 ) );
 }
 
+SYMSALA_TEST( fork_shares_frame_bindings_but_not_checkpoints )
+{
+    ExecStatistics stats;
+    exec::StateManager manager( stats );
+    auto &state = manager.create( mem::State{} );
+    auto bindings = make_ref< exec::FrameBindings >();
+    state.frames.push_back( exec::Frame{
+        .scope = state.new_scope(), .bindings = std::move( bindings )
+    } );
+    state.frame().checkpoints.push_back( { 1, 0 } );
+
+    auto &sibling = manager.fork( state );
+    sibling.frame().loc.instr = 7;
+    sibling.frame().checkpoints.clear();
+
+    SYMSALA_CHECK( state.frame().bindings == sibling.frame().bindings );
+    SYMSALA_CHECK( state.frame().loc.instr == 0 );
+    SYMSALA_CHECK( state.frame().checkpoints.size() == 1 );
+}
+
 SYMSALA_TEST( restore_prefix )
 {
     for_pointer_widths( [ & ]( u32 bits )
@@ -824,7 +844,9 @@ SYMSALA_TEST( save_write_failure )
         StackEvaluatorFixture f( bits );
 
         f.add( Opcode::STACKSAVE, { { 0, Descriptor::LOCAL } } );
-        f.state->frame().locals[ 0 ] = f.ctx.bv_zero( bits );
+        auto bindings = make_ref< exec::FrameBindings >( f.state->frame().addresses() );
+        bindings->locals[ 0 ] = f.ctx.bv_zero( bits );
+        f.state->frame().bindings = std::move( bindings );
 
         const auto outcomes = f.step();
 

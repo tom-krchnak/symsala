@@ -44,7 +44,7 @@ SYMSALA_TEST( heap_success_and_null )
             SYMSALA_CHECK( f.feasible( *arm.state ) );
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.memory->load( *arm.state,
-                    arm.state->frame().locals[ 1 ], 4 ).numeral_u64(),
+                    arm.state->frame().locals()[ 1 ], 4 ).numeral_u64(),
                 .expected = 17u,
             } );
 
@@ -676,12 +676,12 @@ SYMSALA_TEST( symbolic_realloc_zero_and_null )
             } );
             f.check_equivalent( *arm.state, {
                 .actual = f.memory->load( *arm.state,
-                    arm.state->frame().locals[ 0 ], f.pointer_bytes() ),
+                    arm.state->frame().locals()[ 0 ], f.pointer_bytes() ),
                 .expected = old,
             } );
             f.check_equivalent( *arm.state, {
                 .actual = f.memory->load( *arm.state,
-                    arm.state->frame().locals[ 1 ], 4 ),
+                    arm.state->frame().locals()[ 1 ], 4 ),
                 .expected = f.ctx.bv_val( 29, 32 ),
             } );
 

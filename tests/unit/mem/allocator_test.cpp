@@ -6,6 +6,7 @@
 #include "mem/memory.hpp"
 #include "mem/data.hpp"
 #include "expr/context.hpp"
+#include "smt/context.hpp"
 
 #include <limits>
 #include <vector>
@@ -22,6 +23,56 @@ SYMSALA_TEST( empty_memory_storage )
         mem::memory_data( state ) );
     SYMSALA_CHECK_THROWS_AS( exc::Assert,
         mem::memory_data( readonly ) );
+}
+
+SYMSALA_TEST( stack_batch_matches_ordered_allocation )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        smt::Context solver_context( smt::ProviderKind::Z3 );
+        auto &ctx = solver_context.terms();
+        mem::Memory memory( ctx, TargetLayout{ .ptr_bits = bits } );
+        auto original = memory.initial();
+        auto batched = memory.fork( original );
+        auto ordered = memory.fork( original );
+        const std::array< u64, 3 > sizes{ 3, 0, 8 };
+        std::vector< Expr > bases;
+        SYMSALA_CHECK( memory.allocate_stack_batch( batched, 1, sizes, bases ) );
+
+        for ( u64 i = 0; i < sizes.size(); ++i )
+        {
+            auto step = memory.allocate( std::move( ordered ), mem::AllocRequest{
+                .size = ctx.bv_val( sizes[ i ], bits ),
+                .duration = mem::StorageDuration::Stack,
+                .scope = 1
+            } );
+            SYMSALA_CHECK( step[ 0 ].is_success() );
+            SYMSALA_CHECK( bases.at( i ).identical( step[ 0 ].value().base ) );
+            ordered = std::move( step[ 0 ].state() );
+            const auto base = *bases[ i ].numeral_u64();
+            const auto &data = mem::memory_data( std::as_const( batched ) );
+            SYMSALA_CHECK( data.allocator.concrete().find( base )->id == step[ 0 ].value().object );
+            SYMSALA_CHECK( data.storage.read( base ).initialized.is_false() );
+            SYMSALA_CHECK( !mem::memory_data( std::as_const( original ) ).allocator.concrete().find( base ) );
+        }
+    } );
+}
+
+SYMSALA_TEST( stack_batch_failure_rolls_back )
+{
+    smt::Context solver_context( smt::ProviderKind::Z3 );
+    auto &ctx = solver_context.terms();
+    mem::Memory memory( ctx, TargetLayout{ .ptr_bits = 32 } );
+    auto state = memory.initial();
+    const std::array< u64, 2 > oversized{ 1, 0xffffffffu };
+    std::vector< Expr > bases{ ctx.bv_val( 99, 32 ) };
+    SYMSALA_CHECK( !memory.allocate_stack_batch( state, 1, oversized, bases ) );
+    SYMSALA_CHECK( bases.size() == 1 && bases.front().numeral_u64() == 99 );
+
+    const std::array< u64, 1 > small{ 1 };
+    SYMSALA_CHECK( memory.allocate_stack_batch( state, 1, small, bases ) );
+    SYMSALA_CHECK( bases.size() == 1 && bases.front().numeral_u64() == 1 );
+    SYMSALA_CHECK( mem::memory_data( std::as_const( state ) ).allocator.concrete().find( 1 )->id == 1 );
 }
 
 SYMSALA_TEST( placement_and_metadata )

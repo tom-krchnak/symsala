@@ -576,14 +576,14 @@ SYMSALA_TEST( active_frame_and_immediate_store )
         .expected = f.value( 0x55, 8 ),
     } );
 
-    const auto caller_local = f.state->frames[ 0 ].locals[ 1 ];
+    const auto caller_local = f.state->frames[ 0 ].locals()[ 1 ];
 
     SYMSALA_CHECK_EXPR( f.solvers, {
         .actual = f.memory->load( *f.state,
             caller_local, 8 ),
         .expected = f.value( 0xabcdef, 64 ),
     } );
-    const auto caller_parameter = f.state->frames[ 0 ].params[ 1 ];
+    const auto caller_parameter = f.state->frames[ 0 ].params()[ 1 ];
 
     SYMSALA_CHECK_EXPR( f.solvers, {
         .actual = f.memory->load( *f.state,

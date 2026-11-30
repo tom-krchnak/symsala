@@ -24,6 +24,12 @@ struct StackCheckpoint
     u64 dynamic_count;
 };
 
+struct FrameBindings
+{
+    std::vector< Expr > locals;
+    std::vector< Expr > params;
+};
+
 struct Frame
 {
     ProgramLocation loc{};
@@ -32,8 +38,16 @@ struct Frame
     std::vector< mem::ScopeId > dynamic_scopes;
     std::vector< StackCheckpoint > checkpoints;
 
-    std::vector< Expr > locals;
-    std::vector< Expr > params;
+    ref< const FrameBindings > bindings;
+
+    const FrameBindings &addresses() const
+    {
+        static const FrameBindings empty;
+        return bindings ? *bindings : empty;
+    }
+
+    const std::vector< Expr > &locals() const { return addresses().locals; }
+    const std::vector< Expr > &params() const { return addresses().params; }
 };
 
 struct ProgramError

@@ -173,7 +173,7 @@ SYMSALA_TEST( load_fault_fallback )
             .expected = 1u,
         } );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.peek( *f.failures[ 0 ], failed.frame().locals[ 1 ], 4 ) );
+            f.peek( *f.failures[ 0 ], failed.frame().locals()[ 1 ], 4 ) );
     } );
 }
 
@@ -502,7 +502,7 @@ SYMSALA_TEST( multiple_successes )
             .expected = 1u,
         } );
         SYMSALA_CHECK_EQUAL( {
-            .actual = f.memory->load( state, state.frame().locals[ 1 ], 4 )
+            .actual = f.memory->load( state, state.frame().locals()[ 1 ], 4 )
                 .numeral_u64(),
             .expected = 11u * ( i + 1 ),
         } );
@@ -806,6 +806,21 @@ SYMSALA_TEST( certified_singleton_preserves_path )
         .actual = state.path_cond.constraints().size(),
         .expected = 1u
     } );
+}
+
+SYMSALA_TEST( certified_singleton_rejects_foreign_path )
+{
+    QueryFailureFixture f;
+    QueryFailureFixture foreign;
+    exec::StateManager states( f._stats.exec );
+    auto &state = states.create( mem::State{} );
+    state.path_cond.add( foreign.ctx.fresh( "prefix", foreign.ctx.bool_sort() ) );
+    const auto proof = foreign.queries.may_be_true_on_path( foreign.ctx.TRUE, state.path_cond );
+    SYMSALA_CHECK( proof.has_value() && proof.value() );
+
+    exec::MemoryTransitions transitions( states, f.queries );
+    auto step = mem::Memory::Step< Unit >::success( f.ctx.TRUE, mem::State{}, Unit{} );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, transitions.apply( state, std::move( step ) ) );
 }
 
 SYMSALA_TEST( unproved_success )

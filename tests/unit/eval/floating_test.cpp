@@ -330,8 +330,10 @@ SYMSALA_TEST( guarded_destination )
         f.set_local( 2, 17 );
         const auto destination = f.local( 2 );
         const auto valid = f.ctx.fresh( "valid", f.ctx.bool_sort() );
-        f.state->frame().locals[ 2 ] = ite( valid, destination,
+        auto bindings = make_ref< exec::FrameBindings >( f.state->frame().addresses() );
+        bindings->locals[ 2 ] = ite( valid, destination,
             f.ctx.bv_zero( pointer_bits ) );
+        f.state->frame().bindings = std::move( bindings );
         f.add_binary( Opcode::ADD, 2, 0, 1, Modifier::FLOATING );
         f.evaluator->program = Program( f.program );
 
@@ -399,7 +401,9 @@ SYMSALA_TEST( readonly_destination )
             .permissions = { .write = false },
         } );
 
-        f.state->frame().locals[ 2 ] = readonly;
+        auto bindings = make_ref< exec::FrameBindings >( f.state->frame().addresses() );
+        bindings->locals[ 2 ] = readonly;
+        f.state->frame().bindings = std::move( bindings );
         f.set_local( 0, format.one );
         f.set_local( 1, format.one );
         f.add_binary( Opcode::ADD, 2, 0, 1, Modifier::FLOATING );

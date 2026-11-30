@@ -77,6 +77,9 @@ struct Memory
     State fork( const State &state ) const { return state; }
 
     Step< Allocation > allocate( State &&, const AllocRequest & ) const;
+
+    bool allocate_stack_batch( State &, mem::ScopeId, view< u64 > sizes,
+        std::vector< Expr > &addresses ) const;
     Step< Unit > deallocate( State &&, const Pointer & ) const;
     Step< Pointer > reallocate( State &&, const Pointer &, const Extent & ) const;
 

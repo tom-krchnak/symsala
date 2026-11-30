@@ -574,7 +574,7 @@ SYMSALA_TEST( fault_details )
             .expected = 1u,
         } );
 
-        const auto destination = *f.state().frame().locals[ 0 ].numeral_u64();
+        const auto destination = *f.state().frame().locals()[ 0 ].numeral_u64();
         const auto &storage = f.storage( f.state() );
 
         SYMSALA_CHECK( storage.read( destination ).initialized.is_false() );
@@ -634,7 +634,7 @@ SYMSALA_TEST( invalid_free )
             .expected = mem::FaultKind::InvalidFree,
         } );
 
-        const auto address = *f.state().frame().locals[ 1 ].numeral_u64();
+        const auto address = *f.state().frame().locals()[ 1 ].numeral_u64();
         const auto *allocation = f.allocator( f.state() ).find( address );
 
         SYMSALA_CHECK( allocation && allocation->live );

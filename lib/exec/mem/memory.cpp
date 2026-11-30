@@ -271,6 +271,17 @@ MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
     return select( state, allocation_policy( state, std::move( step ) ) );
 }
 
+bool MemoryAccess::allocate_stack_batch( State &state, mem::ScopeId scope,
+    view< u64 > sizes, std::vector< Expr > &addresses )
+{
+    if ( state.status() != State::Status::Running || !state.path_cond.known_feasible() )
+        return false;
+
+    const auto feasible = _queries.may_be_true_on_path( ctx().TRUE, state.path_cond );
+    return feasible.has_value() && feasible.value()
+        && _memory->allocate_stack_batch( state.mem, scope, sizes, addresses );
+}
+
 MemoryOutcomes< mem::Allocation > MemoryAccess::allocate(
     State &state, const mem::AllocRequest &request )
 {

@@ -216,9 +216,9 @@ Expr Evaluator::operand_address( const State &state,
     switch ( instr.descriptors().at( operand ) )
     {
         case Descriptor::LOCAL:
-            return state.frame().locals.at( index );
+            return state.frame().locals().at( index );
         case Descriptor::PARAMETER:
-            return state.frame().params.at( index );
+            return state.frame().params().at( index );
         case Descriptor::STATIC:
             return state.statics.at( index );
         case Descriptor::CONSTANT:

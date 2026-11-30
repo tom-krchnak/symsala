@@ -61,7 +61,7 @@ SYMSALA_TEST( termination_calls )
                 .actual = f.state().frame().loc.instr,
                 .expected = 1u,
             } );
-            const auto slot = *f.state().frame().locals[ 0 ].numeral_u64();
+            const auto slot = *f.state().frame().locals()[ 0 ].numeral_u64();
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.storage( f.state() ).read( slot ).value.numeral_u64(),
                 .expected = 41u,
@@ -140,7 +140,7 @@ SYMSALA_TEST( nested_termination )
             .actual = f.state().frames[ 0 ].loc.instr,
             .expected = 1u,
         } );
-        const auto slot = *f.state().frames[ 0 ].locals[ 0 ].numeral_u64();
+        const auto slot = *f.state().frames[ 0 ].locals()[ 0 ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.storage( f.state() ).read( slot ).value.numeral_u64(),
             .expected = 41u,

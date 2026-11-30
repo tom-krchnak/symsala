@@ -12,7 +12,7 @@ struct AllocationFixture : ExecutorFixture
 
     u64 local_pointer( const exec::State &state, u32 index ) const
     {
-        return pointer_value( state, state.frame().locals.at( index ) );
+        return pointer_value( state, state.frame().locals().at( index ) );
     }
 
     u64 static_pointer( const exec::State &state, u32 index ) const

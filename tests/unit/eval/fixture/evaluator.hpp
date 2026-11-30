@@ -97,18 +97,20 @@ struct EvaluatorFixture : MemoryInspection
     {
         exec::Frame frame{ .loc = { .func = function_index }, .scope = state->new_scope() };
         const auto &function = program.functions().at( function_index );
+        auto bindings = make_ref< exec::FrameBindings >();
         for ( const auto &parameter : function.parameters() )
         {
-            frame.params.push_back( allocate( parameter.num_bytes(),
+            bindings->params.push_back( allocate( parameter.num_bytes(),
                 mem::StorageDuration::Stack, frame.scope ) );
         }
 
         for ( const auto &local : function.local_variables() )
         {
-            frame.locals.push_back( allocate( local.num_bytes(),
+            bindings->locals.push_back( allocate( local.num_bytes(),
                 mem::StorageDuration::Stack, frame.scope ) );
         }
 
+        frame.bindings = std::move( bindings );
         state->frames.push_back( std::move( frame ) );
     }
 
@@ -167,8 +169,8 @@ struct EvaluatorFixture : MemoryInspection
         loc.instr = instr;
     }
 
-    Expr local( u32 index ) const { return state->frame().locals.at( index ); }
-    Expr parameter( u32 index ) const { return state->frame().params.at( index ); }
+    Expr local( u32 index ) const { return state->frame().locals().at( index ); }
+    Expr parameter( u32 index ) const { return state->frame().params().at( index ); }
 
     u32 add_parameter( u64 size )
     {
@@ -176,8 +178,10 @@ struct EvaluatorFixture : MemoryInspection
         const auto index = static_cast< u32 >( function.parameters().size() );
 
         function.push_back_parameter().set_num_bytes( size );
-        state->frame().params.push_back( allocate( size,
+        auto bindings = make_ref< exec::FrameBindings >( state->frame().addresses() );
+        bindings->params.push_back( allocate( size,
             mem::StorageDuration::Stack, state->frame().scope ) );
+        state->frame().bindings = std::move( bindings );
 
         return index;
     }

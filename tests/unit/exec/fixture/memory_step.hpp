@@ -53,7 +53,7 @@ struct MemoryStepFixture : EvaluatorFixture
 
     void loaded( exec::State &success, Expr value )
     {
-        memory->store( success, success.frame().locals[ 1 ], 4, value );
+        memory->store( success, success.frame().locals()[ 1 ], 4, value );
         values.push_back( std::move( value ) );
         stored( success, Unit{} );
     }

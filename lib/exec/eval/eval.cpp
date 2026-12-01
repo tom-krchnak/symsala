@@ -398,6 +398,21 @@ void Evaluator::save_stack( State &state, const Instr &instr, Outcomes &out )
 Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
 {
     check_widths( lhs, rhs );
+
+    Opcode opcode;
+    switch ( op )
+    {
+        case Expr::Op::UDiv:
+        case Expr::Op::SDiv: opcode = Opcode::DIV; break;
+        case Expr::Op::URem:
+        case Expr::Op::SRem: opcode = Opcode::REM; break;
+        default: UNREACHABLE();
+    }
+
+    const bool sign = op == Expr::Op::SDiv || op == Expr::Op::SRem;
+    if ( auto value = native_binary( opcode, sign, lhs, rhs ) )
+        return *value;
+
     const auto zero = _ctx.bv_zero( rhs.width() );
     if ( !( rhs == zero ).simplify().is_false() )
         throw UNSUPPORTED( "division with a possibly zero divisor" );
@@ -446,6 +461,11 @@ Expr Evaluator::conversion( const State &state,
         return fp_to_bits( converted ).simplify();
     }
 
+    const bool sign_extend = opcode == Opcode::EXTEND
+        && instr.modifier() == Modifier::SIGNED;
+    if ( auto converted = native_resize( value, target, sign_extend ) )
+        return *converted;
+
     Expr converted = value;
     if ( target < source )
     {
@@ -453,9 +473,6 @@ Expr Evaluator::conversion( const State &state,
     }
     else if ( target > source )
     {
-        const bool sign_extend = opcode == Opcode::EXTEND
-            && instr.modifier() == Modifier::SIGNED;
-
         converted = sign_extend
             ? sext( value, target - source )
             : zext( value, target - source );
@@ -506,6 +523,16 @@ void Evaluator::evaluate( State &state,
     auto compare = [ & ]( Binary operation )
     {
         check_widths( v[ 0 ], v[ 1 ] );
+        if ( !floating )
+        {
+            if ( auto value = native_binary( opcode, sign, v[ 0 ], v[ 1 ] ) )
+            {
+                ASSERT( operand_size( state, instr, 0 ) == 1,
+                    "comparison result must be one byte" );
+                return save( *value );
+            }
+        }
+
         predicate( floating
             ? floating_compare( instr, v[ 0 ], v[ 1 ] )
             : operation( v[ 0 ], v[ 1 ] ) );

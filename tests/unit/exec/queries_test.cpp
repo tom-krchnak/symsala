@@ -1,11 +1,61 @@
 #include "framework.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/queries.hpp"
+#include "smt_be/z3/division_seed.hpp"
 
 #include <array>
 
 namespace sala::sym::test
 {
+
+SYMSALA_TEST( division_seed_models )
+{
+    z3::context ctx;
+    const auto x = ctx.bv_const( "x", 64 );
+    const auto y = ctx.bv_const( "y", 64 );
+    const auto quotient = ( x + y ) / ctx.bv_val( 13, 64 );
+    z3::expr_vector formulas( ctx );
+    formulas.push_back( quotient == ctx.bv_val( 0, 64 ) );
+
+    const auto model = smt::division_seed_model( formulas );
+    SYMSALA_CHECK( model );
+    SYMSALA_CHECK( model->eval( formulas[ 0 ], true ).simplify().is_true() );
+    SYMSALA_CHECK( model->eval( ctx.bv_const( "unused", 32 ), true ).is_numeral() );
+
+    formulas.push_back( quotient != ctx.bv_val( 0, 64 ) );
+    SYMSALA_CHECK( !smt::division_seed_model( formulas ) );
+
+    z3::expr_vector no_division( ctx );
+    no_division.push_back( x == y );
+    SYMSALA_CHECK( !smt::division_seed_model( no_division ) );
+
+    z3::expr_vector unsupported( ctx );
+    unsupported.push_back( quotient == ctx.bv_val( 0, 64 ) );
+    unsupported.push_back( ctx.function( "f", ctx.bv_sort( 64 ), ctx.bv_sort( 64 ) )( x ) == y );
+    SYMSALA_CHECK( !smt::division_seed_model( unsupported ) );
+}
+
+SYMSALA_TEST( division_assumptions_and_model_invalidation )
+{
+    QueriesFixture f;
+    const auto x = f.ctx.fresh( "x", f.ctx.bv_sort( 64 ) );
+    const auto zero = f.ctx.bv_zero( 64 );
+    const auto divisor = f.ctx.bv_val( 13, 64 );
+    auto solver = f.solvers.create();
+    solver.add( sdiv( x, divisor ) == zero );
+
+    SYMSALA_CHECK( solver.check_assuming( x == zero ) == smt::SolverStatus::SAT );
+    SYMSALA_CHECK( solver.model().eval( x ).identical( zero ) );
+    SYMSALA_CHECK( solver.check_assuming( x == divisor ) == smt::SolverStatus::UNSAT );
+    SYMSALA_CHECK( solver.check() == smt::SolverStatus::SAT );
+
+    solver.add( x == divisor );
+    SYMSALA_CHECK( solver.check() == smt::SolverStatus::UNSAT );
+    solver.reset();
+    solver.add( x == divisor );
+    SYMSALA_CHECK( solver.check() == smt::SolverStatus::SAT );
+    SYMSALA_CHECK( solver.model().eval( x ).identical( divisor ) );
+}
 
 SYMSALA_TEST( coherent_tuple_model )
 {

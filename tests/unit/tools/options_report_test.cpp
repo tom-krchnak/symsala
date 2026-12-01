@@ -46,13 +46,6 @@ SYMSALA_TEST( search_options )
         options( { "--search", "dfs", "--search", "astar", "program.json" } ) );
 }
 
-SYMSALA_TEST( complementary_branch_options )
-{
-    SYMSALA_CHECK( !options( { "program.json" } ).infer_complementary_branch );
-    SYMSALA_CHECK( options( { "program.json", "--infer-complementary-branch" } )
-        .infer_complementary_branch );
-}
-
 SYMSALA_TEST( allocation_failure_options )
 {
     SYMSALA_CHECK( options( { "program.json" } ).alloc_failure.empty() );

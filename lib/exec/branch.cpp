@@ -6,9 +6,11 @@
 namespace sala::sym::exec
 {
 
-BranchTransitions::BranchTransitions( StateManager &states, Queries &queries )
+BranchTransitions::BranchTransitions( StateManager &states,
+        Queries &queries, bool infer_complement )
     : _states( states )
     , _queries( queries )
+    , _infer_complement( infer_complement )
 {}
 
 void BranchTransitions::check_branch( const State &state,
@@ -35,17 +37,31 @@ BranchOutcomes BranchTransitions::literal_branch( State &state,
 
 void BranchTransitions::check_feasibility( Cases &cases, const PathCond &path )
 {
+    bool reuse_prefix = false;
     for ( auto &arm : cases )
     {
         if ( arm.guard.is_false() )
             continue;
 
-        const auto query = _queries.may_be_true_on_path( arm.guard, path );
+        const auto query = _infer_complement
+            ? _queries.check_branch_arm( arm.guard, path, reuse_prefix )
+            : _queries.may_be_true_on_path( arm.guard, path );
+        reuse_prefix = query.has_value();
 
         if ( query.is_failure() )
             arm.failure = to_incomplete( query.failure() );
         else if ( query.has_value() )
+        {
             arm.feasible = query.value();
+            const bool infer_complement = _infer_complement
+                && &arm == &cases[ 0 ] && !arm.feasible && path.known_feasible();
+
+            if ( infer_complement )
+            {
+                cases[ 1 ].feasible = true;
+                return;
+            }
+        }
     }
 }
 

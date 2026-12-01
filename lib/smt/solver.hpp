@@ -31,6 +31,8 @@ struct Solver
     void finish_check();
 
     [[nodiscard]] SolverStatus check();
+    [[nodiscard]] bool supports_assumptions() const;
+    [[nodiscard]] SolverStatus check_assuming( const Expr & );
     [[nodiscard]] std::string reason_unknown() const;
     [[nodiscard]] Model model() const;
 

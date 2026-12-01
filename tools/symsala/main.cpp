@@ -40,6 +40,8 @@ bool run( const Options &opts )
             ? search::Strategy::AStar : search::Strategy::DFS;
     }
 
+    config.infer_complementary_branch = opts.infer_complementary_branch;
+
     if ( !opts.alloc_failure.empty() )
     {
         config.alloc_failure = opts.alloc_failure == "may-fail"

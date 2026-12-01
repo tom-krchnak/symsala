@@ -25,6 +25,7 @@ struct Queries
     QueryResult< bool > may_be_true( const Expr &, view< Expr > assumptions = {} );
 
     QueryResult< bool > may_be_true_on_path( const Expr &, const PathCond & );
+    QueryResult< bool > check_branch_arm( const Expr &, const PathCond &, bool reuse_prefix );
 
     // UNSAT(assumptions && !condition); vacuously true on an inconsistent path.
     QueryResult< bool > must_be_true( const Expr &, view< Expr > assumptions = {} );

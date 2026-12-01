@@ -23,7 +23,7 @@ using BranchOutcomes = std::vector< BranchOutcome >;
 
 struct BranchTransitions
 {
-    BranchTransitions( StateManager &, Queries & );
+    BranchTransitions( StateManager &, Queries &, bool infer_complement = false );
 
     BranchOutcomes apply( State &, const eval::Branch & );
 
@@ -50,6 +50,7 @@ private:
     static const Case *select_original( const Cases & );
     static void constrain_paths( BranchOutcomes & );
 
+    bool _infer_complement;
     void check_feasibility( Cases &, const PathCond & );
     BranchOutcomes fork_states( State &, Cases &, const Case &original );
 };

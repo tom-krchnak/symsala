@@ -21,6 +21,11 @@ struct Solver
     virtual void finish_check() {}
 
     [[nodiscard]] virtual SolverStatus check() = 0;
+    [[nodiscard]] virtual bool supports_assumptions() const { return false; }
+    [[nodiscard]] virtual SolverStatus check_assuming( ExprHandle )
+    {
+        return SolverStatus::UNKNOWN;
+    }
 
     [[nodiscard]] virtual std::string reason_unknown() const = 0;
     [[nodiscard]] virtual ptr< Model > model() const = 0;

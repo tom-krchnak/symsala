@@ -481,7 +481,7 @@ void Executor::handle( State &state, eval::Branch &&branch )
     if ( _config.fold_branches && fold_branch( state, branch ) )
         return;
 
-    BranchTransitions transitions( _states, _queries );
+    BranchTransitions transitions( _states, _queries, _config.infer_complementary_branch );
     const auto arms = transitions.apply( state, branch );
     if ( arms.empty() )
     {

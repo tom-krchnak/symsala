@@ -180,6 +180,35 @@ QueryResult< bool > Queries::may_be_true_on_path(
     return result;
 }
 
+QueryResult< bool > Queries::check_branch_arm( const Expr &condition,
+    const PathCond &path, bool reuse_prefix )
+{
+    if ( !_solver.supports_assumptions() )
+        return may_be_true_on_path( condition, path );
+
+    check_expr( condition );
+    ASSERT( condition.is_bool() );
+    ASSERT( !path._context || path._context == &expr_ctx() );
+    auto result = measure_query< bool >( _stats, [ & ]() -> QueryResult< bool >
+    {
+        if ( !reuse_prefix )
+            reset( path.constraints(), true );
+        auto assertion = query_ranges::normalize_div_eq( condition );
+        query_ranges::for_square_facts( condition,
+            [ & ]( const Expr &fact ) { assertion = assertion && fact; } );
+        switch ( _solver.check_assuming( assertion ) )
+        {
+            case smt::SolverStatus::SAT: return true;
+            case smt::SolverStatus::UNSAT: return false;
+            case smt::SolverStatus::UNKNOWN: return unknown();
+        }
+        UNREACHABLE();
+    } );
+    if ( result.has_value() && result.value() )
+        path._feasible = true;
+    return result;
+}
+
 QueryResult< bool > Queries::must_be_true(
     const Expr &condition, view< Expr > assumptions )
 {

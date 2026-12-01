@@ -49,18 +49,51 @@ static QueryResult< T > run_query( Action &&action )
     }
 }
 
-template< typename T, typename Action >
-static QueryResult< T > measure_query( SolverStatistics &stats, Action &&action )
+template< typename T >
+static QueryOutcome query_outcome( const QueryResult< T > &result )
 {
+    if ( result.is_failure() )
+    {
+        switch ( result.failure().kind )
+        {
+            case QueryFailureKind::Unknown:     return QueryOutcome::Unknown;
+            case QueryFailureKind::Timeout:     return QueryOutcome::Timeout;
+            case QueryFailureKind::Unsupported: return QueryOutcome::Unsupported;
+            case QueryFailureKind::Failure:     return QueryOutcome::Failure;
+        }
+    }
+
+    if ( !result.has_value() )
+        return QueryOutcome::Unsatisfiable;
+
+    if constexpr ( std::is_same_v< T, bool > )
+        return result.value() ? QueryOutcome::True : QueryOutcome::False;
+    else
+        return QueryOutcome::Values;
+}
+
+template< typename T, typename Action >
+static QueryResult< T > measure_query( SolverStatistics &stats,
+    QueryObserver *observer, QueryKind kind, view< Expr > terms,
+    u64 assumptions, Action &&action )
+{
+    if constexpr ( !Statistics::enabled )
+    {
+        if ( !observer )
+            return run_query< T >( std::forward< Action >( action ) );
+    }
+
+    using clock = std::chrono::steady_clock;
+    const auto start = clock::now();
+    auto result = run_query< T >( std::forward< Action >( action ) );
+
+    const auto elapsed = std::chrono::duration_cast< std::chrono::nanoseconds >(
+        clock::now() - start ).count();
+
     if constexpr ( Statistics::enabled )
     {
-        const auto start = std::chrono::steady_clock::now();
-        auto result = run_query< T >( std::forward< Action >( action ) );
-        const auto elapsed = std::chrono::steady_clock::now() - start;
-
         ++stats.queries;
-        stats.time_ns += std::chrono::duration_cast<
-            std::chrono::nanoseconds >( elapsed ).count();
+        stats.time_ns += elapsed;
 
         if ( result.is_failure() )
         {
@@ -83,11 +116,16 @@ static QueryResult< T > measure_query( SolverStatistics &stats, Action &&action 
             else
                 ++stats.unsat;
         }
-
-        return result;
     }
-    else
-        return run_query< T >( std::forward< Action >( action ) );
+
+    if ( observer )
+    {
+        observer->query( { kind, query_outcome( result ), terms, assumptions,
+            static_cast< u64 >( elapsed ), result.is_failure()
+                ? std::string_view( result.failure().reason )
+                : std::string_view{} } );
+    }
+    return result;
 }
 
 Queries::Queries( smt::SolverFactory &solvers, SolverStatistics &stats )
@@ -144,7 +182,9 @@ QueryResult< bool > Queries::may_be_true(
     check_expr( condition );
     ASSERT( condition.is_bool(), "query condition must be boolean" );
 
-    return measure_query< bool >( _stats, [ & ]() -> QueryResult< bool >
+    return measure_query< bool >( _stats, _observer, QueryKind::MayBeTrue,
+        view< Expr >( &condition, 1 ), assumptions.size(),
+        [ & ]() -> QueryResult< bool >
     {
         reset( assumptions, true );
         _solver.add( query_ranges::normalize_div_eq( condition ) );
@@ -189,7 +229,9 @@ QueryResult< bool > Queries::check_branch_arm( const Expr &condition,
     check_expr( condition );
     ASSERT( condition.is_bool() );
     ASSERT( !path._context || path._context == &expr_ctx() );
-    auto result = measure_query< bool >( _stats, [ & ]() -> QueryResult< bool >
+    auto result = measure_query< bool >( _stats, _observer, QueryKind::BranchArm,
+        view< Expr >( &condition, 1 ), path.constraints().size(),
+        [ & ]() -> QueryResult< bool >
     {
         if ( !reuse_prefix )
             reset( path.constraints(), true );
@@ -231,7 +273,9 @@ QueryResult< Expr > Queries::get_value(
 {
     check_expr( value );
 
-    return measure_query< Expr >( _stats, [ & ]() -> QueryResult< Expr >
+    return measure_query< Expr >( _stats, _observer, QueryKind::GetValue,
+        view< Expr >( &value, 1 ), assumptions.size(),
+        [ & ]() -> QueryResult< Expr >
     {
         reset( assumptions );
         _solver.prepare_model_terms( view< Expr >( &value, 1 ) );
@@ -253,7 +297,8 @@ QueryResult< std::vector< Expr > > Queries::get_values(
     for ( const auto &value : values )
         check_expr( value );
 
-    return measure_query< std::vector< Expr > >( _stats,
+    return measure_query< std::vector< Expr > >( _stats, _observer,
+        QueryKind::GetValues, values, assumptions.size(),
         [ & ]() -> QueryResult< std::vector< Expr > >
     {
         reset( assumptions );

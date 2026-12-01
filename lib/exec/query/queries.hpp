@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/query/result.hpp"
+#include "exec/query/observer.hpp"
 #include "core/statistics.hpp"
 #include "smt/solver.hpp"
 
@@ -15,6 +16,11 @@ struct PathCond;
 struct Queries
 {
     Queries( smt::SolverFactory &solvers, SolverStatistics &stats );
+
+    void observe( QueryObserver *observer ) noexcept
+    {
+        _observer = observer;
+    }
 
     Expr::Context &expr_ctx() const
     {
@@ -46,6 +52,7 @@ private:
     smt::Solver _solver;
 
     SolverStatistics &_stats;
+    QueryObserver *_observer = nullptr;
 };
 
 } // namespace sala::sym::exec

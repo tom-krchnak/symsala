@@ -222,6 +222,17 @@ struct StateManager
 {
     using ReleaseObserver = std::function< void( const State & ) >;
 
+    struct Observer
+    {
+        virtual ~Observer() = default;
+        virtual void created( const State & ) noexcept = 0;
+        virtual void forked( const State &, const State & ) noexcept = 0;
+        virtual void transitioned( const State &,
+            State::Status previous ) noexcept = 0;
+    };
+
+    void observe( Observer *observer ) noexcept { _observer = observer; }
+
     explicit StateManager( ExecStatistics &stats, ReleaseObserver before_release = {} )
         : _stats( stats )
         , _before_release( std::move( before_release ) )
@@ -234,6 +245,9 @@ struct StateManager
 
         _states.push_back( make_ptr< State >( _next_id++, std::move( memory ) ) );
         count_created();
+        if ( _observer )
+            _observer->created( *_states.back() );
+
         return *_states.back();
     }
 
@@ -253,6 +267,9 @@ struct StateManager
         count_created();
         if constexpr ( Statistics::enabled )
             ++_stats.forks;
+
+        if ( _observer )
+            _observer->forked( parent, *_states.back() );
 
         return *_states.back();
     }
@@ -275,7 +292,11 @@ struct StateManager
         if ( release_payload )
             _retired.push_back( &state );
 
+        const auto previous = state._status;
         state._status = status;
+
+        if ( _observer )
+            _observer->transitioned( state, previous );
     }
 
     void release_terminal_payloads()
@@ -320,6 +341,7 @@ private:
 
     ExecStatistics &_stats;
     ReleaseObserver _before_release;
+    Observer *_observer = nullptr;
     std::vector< State * > _retired;
 
     void count_created()

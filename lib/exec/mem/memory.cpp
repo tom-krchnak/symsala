@@ -71,6 +71,17 @@ MemoryOutcomes< Expr > MemoryAccess::load(
 MemoryOutcomes< Expr > MemoryAccess::load( State &state,
     const Expr &address, const mem::LoadSpec &spec )
 {
+    if ( state.status() == State::Status::Running && state.path_cond.known_feasible() )
+    {
+        if ( auto value = _memory->try_load_native( state.mem, address, spec ) )
+        {
+            (void) _queries.may_be_true_on_path( ctx().TRUE, state.path_cond );
+            MemoryOutcomes< Expr > outcomes;
+            outcomes.push_back( { &state, ctx().TRUE, std::move( *value ) } );
+            return outcomes;
+        }
+    }
+
     auto step = _memory->load( fork( state.mem ), address, spec );
     return select( state, std::move( step ) );
 }

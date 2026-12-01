@@ -80,6 +80,40 @@ Memory::Step< Value > Memory::load( State &&state,
     return mem::ops::load( _context, _layout, std::move( state ), pointer, spec );
 }
 
+opt< Value > Memory::try_load_native( const State &state,
+    const Pointer &pointer, const LoadSpec &spec ) const
+{
+    const auto &access = spec.access;
+    const bool unsupported_access = !spec.enable.identical( _context.TRUE )
+        || !pointer.valid() || &pointer.ctx() != &_context || !pointer.is_bv()
+        || pointer.width() != _layout.ptr_bits || access.kind != AccessKind::Read
+        || access.byte_extent == 0 || access.byte_extent > 8
+        || access.value_bits != access.byte_extent * 8
+        || access.alignment != 1 || access.byte_order != ByteOrder::TargetDefault
+        || access.sub_byte != SubBytePolicy::ByteMultiple;
+
+    if ( unsupported_access )
+        return {};
+
+    const auto address = pointer.numeral_u64();
+    if ( !address )
+        return {};
+
+    const auto &data = memory_data( state );
+    const bool unsupported_storage = !data.allocator.is_concrete()
+        || !data.storage.is_pages() || data.allocator.check_access( *address,
+            access.byte_extent, AccessKind::Read );
+
+    if ( unsupported_storage )
+        return {};
+
+    const auto value = data.storage.read_native( *address, access.byte_extent );
+    if ( !value )
+        return {};
+
+    return _context.bv_val( *value, access.value_bits );
+}
+
 Memory::Step< Unit > Memory::store( State &&state, const Pointer &pointer,
     const Value &value, const StoreSpec &spec ) const
 {

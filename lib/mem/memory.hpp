@@ -84,6 +84,7 @@ struct Memory
     Step< Pointer > reallocate( State &&, const Pointer &, const Extent & ) const;
 
     Step< Value > load( State &&, const Pointer &, const LoadSpec & ) const;
+    opt< Value > try_load_native( const State &, const Pointer &, const LoadSpec & ) const;
     Step< Unit > store( State &&, const Pointer &, const Value &, const StoreSpec & ) const;
 
     Step< Unit > copy( State &&, const Pointer &dst,

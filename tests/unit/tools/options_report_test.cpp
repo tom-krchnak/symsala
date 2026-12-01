@@ -66,6 +66,47 @@ SYMSALA_TEST( allocation_failure_options )
             "--allocation-failure", "may-fail", "program.json" } ) );
 }
 
+SYMSALA_TEST( trace_options )
+{
+    SYMSALA_CHECK( options( { "program.json" } ).trace.empty() );
+
+    const auto parsed = options( { "--trace", "run.jsonl", "--trace-events", "12",
+        "--trace-memory-bytes", "64", "program.json" } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = parsed.trace,
+        .expected = "run.jsonl",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = parsed.trace_events,
+        .expected = 12u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = parsed.trace_memory_bytes,
+        .expected = 64u,
+    } );
+
+    for ( const auto value : { "0", "1000001", "12x", "18446744073709551616" } )
+    {
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            options( { "--trace", "run", "--trace-events", value, "program.json" } ) );
+    }
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "--trace-memory-bytes", "1", "program.json" } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "--trace-events", "1", "program.json" } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "--trace", "run", "--trace-memory-bytes", "257", "program.json" } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "--trace", "run", "--trace-events", "2",
+            "--trace-events", "2", "program.json" } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "--trace", "run", "--trace-memory-bytes", "0",
+            "--trace-memory-bytes", "0", "program.json" } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "--trace", "a", "--trace", "b", "program.json" } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, options( { "program.json", "--trace" } ) );
+}
+
 SYMSALA_TEST( generation_options )
 {
     const auto parsed = options( { "--generate-tests", "--source", "task.c",

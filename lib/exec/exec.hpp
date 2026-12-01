@@ -14,6 +14,7 @@
 #include "search/search.hpp"
 #include "smt/context.hpp"
 #include "smt/error.hpp"
+#include "trace/recorder.hpp"
 
 #include <array>
 
@@ -37,6 +38,10 @@ struct Executor
     Executor &operator=( Executor && ) = delete;
 
     RunResult run();
+    const char *trace_error() const noexcept
+    {
+        return _trace ? _trace->error() : nullptr;
+    }
 
     const Analysis &analysis() const
     {
@@ -64,6 +69,7 @@ private:
     Statistics _stats;
     Analysis _analysis;
     ptr< output::Session > _output;
+    ptr< trace::Recorder > _trace;
 
     smt::Context _smt;
     Expr::Context &_ctx;

@@ -49,6 +49,10 @@ bool run( const Options &opts )
     if ( !opts.property.empty() )
         config.analysis = PropertyFile().load( opts.property );
 
+    config.trace.file = opts.trace;
+    config.trace.max_events = opts.trace_events;
+    config.trace.memory_bytes = opts.trace_memory_bytes;
+
     config.output.generate_tests = opts.generate_tests;
     config.output.source = opts.source;
     config.output.data_bits = opts.data_bits;
@@ -72,11 +76,17 @@ bool run( const Options &opts )
     }
     catch ( const exc::Error & )
     {
+        if ( const auto *error = executor.trace_error() )
+            std::cerr << "warning: incomplete diagnostic trace: " << error << '\n';
+
         if ( executor.analysis().has_result() )
             report_result( std::cout, std::cerr, executor, opts.verbose );
 
         throw;
     }
+
+    if ( const auto *error = executor.trace_error() )
+        std::cerr << "warning: incomplete diagnostic trace: " << error << '\n';
 
     return report_result( std::cout, std::cerr, executor, opts.verbose );
 }

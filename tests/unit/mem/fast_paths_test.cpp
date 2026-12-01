@@ -267,17 +267,9 @@ SYMSALA_TEST( cache_collision_and_validation )
 
     mem::ArrayStorage storage( f.ctx, 64 );
     const auto zero = f.ctx.bv_val( 0, 64 );
-    Expr collision;
-    for ( u64 address = 1; address < 4096; ++address )
-    {
-        const auto candidate = f.ctx.bv_val( address, 64 );
-        if ( candidate.identity_hash() % 64 == zero.identity_hash() % 64 )
-        {
-            collision = candidate;
-            break;
-        }
-    }
-    SYMSALA_CHECK( collision.valid() );
+    const auto collision = f.ctx.bv_val( 64, 64 );
+    storage.write( zero, { f.ctx.bv_val( 17, 8 ), f.ctx.TRUE } );
+    storage.write( collision, { f.ctx.bv_val( 42, 8 ), f.ctx.FALSE } );
     storage.read( zero );
     storage.read( collision );
     f.faults.stage = QueryStage::Make;
@@ -292,6 +284,44 @@ SYMSALA_TEST( cache_collision_and_validation )
         storage.read( other.terms().bv_val( 64, 64 ) ) );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         storage.read( f.ctx.TRUE ) );
+}
+
+SYMSALA_TEST( concrete_writes_keep_unrelated_cache_facts )
+{
+    QueryFailureFixture f;
+    mem::ArrayStorage storage( f.ctx, 64 );
+    const auto first = f.ctx.bv_val( 1, 64 );
+    const auto second = f.ctx.bv_val( 2, 64 );
+    storage.write( first, { f.ctx.bv_val( 17, 8 ), f.ctx.TRUE } );
+    auto sibling = storage;
+    storage.write( second, { f.ctx.bv_val( 42, 8 ), f.ctx.TRUE } );
+
+    f.faults.stage = QueryStage::Make;
+    SYMSALA_CHECK( storage.read( first ).value.numeral_u64() == 17 );
+    SYMSALA_CHECK( storage.read( second ).value.numeral_u64() == 42 );
+    SYMSALA_CHECK( sibling.read( second ).initialized.is_false() );
+    SYMSALA_CHECK( sibling.read( first ).value.numeral_u64() == 17 );
+    f.faults.stage = QueryStage::None;
+}
+
+SYMSALA_TEST( failed_small_fill_keeps_roots_and_cache_valid )
+{
+    QueryFailureFixture f;
+    mem::ArrayStorage storage( f.ctx, 64 );
+    const auto first = f.ctx.bv_val( 5, 64 );
+    const auto second = f.ctx.bv_val( 6, 64 );
+    const auto count = f.ctx.bv_val( 2, 64 );
+    const mem::StorageByte byte{ f.ctx.bv_val( 42, 8 ), f.ctx.FALSE };
+    storage.write( first, { f.ctx.bv_val( 17, 8 ), f.ctx.TRUE } );
+
+    f.faults.stage = QueryStage::Make;
+    f.faults.skip = 3;
+    SYMSALA_CHECK_THROWS_AS( smt::BackendFailure, storage.fill( first, count, byte ) );
+    f.faults.stage = QueryStage::Make;
+    SYMSALA_CHECK( storage.read( first ).value.numeral_u64() == 17 );
+    SYMSALA_CHECK( storage.read( first ).initialized.is_true() );
+    SYMSALA_CHECK( storage.read( second ).initialized.is_false() );
+    f.faults.stage = QueryStage::None;
 }
 
 SYMSALA_TEST( failed_write_keeps_cache_valid )

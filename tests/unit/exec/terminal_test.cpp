@@ -474,7 +474,7 @@ SYMSALA_TEST( root_return )
         for_subtests( combinations( address_cases ),
             [ & ]( const auto &address )
         {
-            const auto *allocation = allocator.find( *address.numeral_u64() );
+            const auto allocation = allocator.find( *address.numeral_u64() );
 
             SYMSALA_CHECK( allocation && allocation->live );
             SYMSALA_CHECK_EQUAL( {
@@ -635,7 +635,7 @@ SYMSALA_TEST( invalid_free )
         } );
 
         const auto address = *f.state().frame().locals()[ 1 ].numeral_u64();
-        const auto *allocation = f.allocator( f.state() ).find( address );
+        const auto allocation = f.allocator( f.state() ).find( address );
 
         SYMSALA_CHECK( allocation && allocation->live );
         SYMSALA_CHECK_EQUAL( {

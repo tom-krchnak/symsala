@@ -51,7 +51,14 @@ ConcreteAllocator::AllocResult ConcreteAllocator::allocate( TargetLayout layout,
         .permissions = request.permissions
     };
 
-    _allocs.push_back( allocation );
+    _allocs.push_back( Placement{
+        .base = base,
+        .size = size,
+        .scope = request.scope.value_or( 0 ),
+        .duration = request.duration,
+        .permissions = request.permissions,
+        .has_scope = request.scope.has_value()
+    } );
     _next_address = reserved > layout.max() - base ? 0 : base + reserved;
 
     return allocation;
@@ -80,10 +87,45 @@ std::size_t ConcreteAllocator::find_index( u64 address ) const
     return first - 1;
 }
 
-const ConcreteAllocator::Allocation *ConcreteAllocator::find( u64 address ) const
+bool ConcreteAllocator::live( std::size_t index ) const
+{
+    const auto word = index / 64;
+    return word >= _retired.size()
+        || !( _retired[ word ] & ( u64( 1 ) << ( index % 64 ) ) );
+}
+
+void ConcreteAllocator::retire( std::size_t index )
+{
+    const auto word = index / 64;
+    while ( _retired.size() <= word )
+        _retired.push_back( 0 );
+
+    _retired.mutate( word ) |= u64( 1 ) << ( index % 64 );
+}
+
+ConcreteAllocator::Allocation ConcreteAllocator::describe( std::size_t index ) const
+{
+    const auto &placement = _allocs[ index ];
+    return Allocation{
+        .id = ObjectId( index ) + 1,
+        .base = placement.base,
+        .size = placement.size,
+        .duration = placement.duration,
+        .scope = placement.has_scope
+            ? opt< ScopeId >{ placement.scope }
+            : opt< ScopeId >{},
+        .permissions = placement.permissions,
+        .live = live( index )
+    };
+}
+
+opt< ConcreteAllocator::Allocation > ConcreteAllocator::find( u64 address ) const
 {
     const auto index = find_index( address );
-    return index == _allocs.size() ? nullptr : &_allocs[ index ];
+    if ( index == _allocs.size() )
+        return {};
+
+    return describe( index );
 }
 
 opt< Fault > ConcreteAllocator::check_access(
@@ -95,23 +137,24 @@ opt< Fault > ConcreteAllocator::check_access(
     if ( extent == 0 )
         return InvalidAccess( "empty scalar memory access" );
 
-    const auto *allocation = find( address );
-    if ( !allocation )
+    const auto index = find_index( address );
+    if ( index == _allocs.size() )
         return InvalidAccess( "address does not belong to an allocation" );
 
-    if ( allocation->size == 0 )
+    const auto &allocation = _allocs[ index ];
+    if ( allocation.size == 0 )
         return InvalidAccess( "access to a zero-size allocation" );
 
-    if ( extent > allocation->size - ( address - allocation->base ) )
+    if ( extent > allocation.size - ( address - allocation.base ) )
         return OutOfBounds( "access crosses allocation boundary" );
 
-    if ( !allocation->live )
+    if ( !live( index ) )
         return UseAfterLifetime( "access to a retired allocation" );
 
-    if ( kind == AccessKind::Read && !allocation->permissions.read )
+    if ( kind == AccessKind::Read && !allocation.permissions.read )
         return PermissionDenied( "read permission denied" );
 
-    if ( kind == AccessKind::Write && !allocation->permissions.write )
+    if ( kind == AccessKind::Write && !allocation.permissions.write )
         return PermissionDenied( "write permission denied" );
 
     return {};
@@ -122,7 +165,7 @@ opt< Fault > ConcreteAllocator::deallocate( u64 address )
     if ( address == 0 )
         return {};
 
-    const auto *allocation = find( address );
+    const auto allocation = find( address );
     if ( !allocation )
         return InvalidFree( "free requires an allocation base" );
 
@@ -135,7 +178,7 @@ opt< Fault > ConcreteAllocator::deallocate( u64 address )
     if ( !allocation->live )
         return InvalidFree( "allocation is already freed" );
 
-    _allocs.mutate( find_index( address ) ).live = false;
+    retire( allocation->id - 1 );
 
     return {};
 }
@@ -147,10 +190,10 @@ void ConcreteAllocator::retire_scope( ScopeId scope )
         const auto &allocation = _allocs[ i ];
         if ( allocation.duration != StorageDuration::Stack )
             continue;
-        if ( allocation.scope != scope || !allocation.live )
+        if ( !allocation.has_scope || allocation.scope != scope || !live( i ) )
             continue;
 
-        _allocs.mutate( i ).live = false;
+        retire( i );
     }
 }
 

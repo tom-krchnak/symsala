@@ -459,7 +459,7 @@ SYMSALA_TEST( forked_restore )
 
             const auto &frame = state.frame();
             const auto address = f.local_pointer( state, 1 );
-            const auto *object = f.allocator( state ).find( address );
+            const auto object = f.allocator( state ).find( address );
 
             SYMSALA_CHECK_EQUAL( {
                 .actual = frame.checkpoints.size(),

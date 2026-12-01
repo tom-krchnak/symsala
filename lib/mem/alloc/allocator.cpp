@@ -23,8 +23,9 @@ void Allocator::promote( Expr::Context &ctx, TargetLayout layout )
     };
 
     SymbolicAllocator candidate( ctx, layout, cursor(), source._next_object );
-    for ( const auto &allocation : source._allocs )
+    for ( std::size_t i = 0; i < source.size(); ++i )
     {
+        const auto allocation = source.describe( i );
         candidate.import( SymbolicAllocator::Allocation
         {
             .id = allocation.id,

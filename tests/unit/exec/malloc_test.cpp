@@ -41,7 +41,7 @@ SYMSALA_TEST( allocation_roundtrip )
             const auto address = f.static_pointer( f.state(), saved );
             SYMSALA_CHECK( address != 0 );
 
-            const auto *object = f.allocator( f.state() ).find( address );
+            const auto object = f.allocator( f.state() ).find( address );
             SYMSALA_CHECK( object );
             SYMSALA_CHECK_EQUAL( {
                 .actual = object->duration,
@@ -86,7 +86,7 @@ SYMSALA_TEST( uninitialized_bytes )
         } );
 
         const auto address = f.local_pointer( f.state(), 0 );
-        const auto *object = f.allocator( f.state() ).find( address );
+        const auto object = f.allocator( f.state() ).find( address );
         SYMSALA_CHECK( object && object->live );
     } );
 }

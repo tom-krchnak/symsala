@@ -72,7 +72,7 @@ struct Allocator
         return concrete().allocate( layout, request, size );
     }
 
-    const Allocation *find( u64 address ) const
+    opt< Allocation > find( u64 address ) const
     {
         return concrete().find( address );
     }

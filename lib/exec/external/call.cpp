@@ -1,5 +1,5 @@
 #include "exec/exec.hpp"
-#include "exec/fpclass.hpp"
+#include "exec/external/fpclass.hpp"
 
 #include <array>
 
@@ -92,6 +92,35 @@ static opt< ScanKind > scan_kind( std::string_view name )
     }
 
     return {};
+}
+
+void Executor::external_pointer_result( MemoryOutcomes< Expr > outcomes,
+    const Expr &destination )
+{
+    for ( auto &outcome : outcomes )
+    {
+        if ( !outcome.result.has_value() )
+        {
+            fail( *outcome.state, std::move( outcome.result.error() ),
+                std::move( outcome.guard ) );
+            continue;
+        }
+
+        attempt( *outcome.state, [ & ]
+        {
+            for ( auto &stored : _memory.store( *outcome.state, destination,
+                    _memory.layout().ptr_bits / 8, outcome.result.value() ) )
+            {
+                if ( stored.result.has_value() )
+                    handle( *stored.state, eval::Advance{} );
+                else
+                {
+                    fail( *stored.state, std::move( stored.result.error() ),
+                        std::move( stored.guard ) );
+                }
+            }
+        } );
+    }
 }
 
 void Executor::external_call( State &state, eval::Call &call )

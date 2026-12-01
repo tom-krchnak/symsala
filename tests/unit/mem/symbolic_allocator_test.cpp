@@ -31,7 +31,7 @@ SYMSALA_TEST( metadata_promotion )
             .actual = f.allocator().kind(),
             .expected = mem::AllocatorKind::Symbolic,
         } );
-        SYMSALA_CHECK( f.storage( f.state ).is_array() );
+        SYMSALA_CHECK( f.storage( f.state ).is_pages() );
         SYMSALA_CHECK( f.allocator( sibling ).is_concrete() );
         SYMSALA_CHECK( f.storage( sibling ).is_pages() );
         SYMSALA_CHECK_EQUAL( {

@@ -17,6 +17,8 @@ void Executor::external_step( State &state )
 
     if ( state.external->is_copy() )
         return copy_step( state );
+    if ( state.external->is_print() )
+        return output_step( state );
 
     switch ( state.external->string_scan().kind )
     {

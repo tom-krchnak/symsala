@@ -8,7 +8,8 @@ namespace sala::sym::exec
 {
 
 template< typename False, typename True >
-void Executor::scan_branch( State &state, const Expr &condition, False &&no, True &&yes )
+void Executor::scan_branch( State &state,
+    const Expr &condition, False &&no, True &&yes )
 {
     BranchTransitions branches( _states, _queries );
     for ( auto &arm : branches.apply( state, { condition, 0, 1 } ) )
@@ -29,7 +30,8 @@ void Executor::scan_branch( State &state, const Expr &condition, False &&no, Tru
 }
 
 template< typename Action >
-void Executor::scan_load( State &state, const Expr &base, u64 offset, Action &&action )
+void Executor::scan_load( State &state,
+    const Expr &base, u64 offset, Action &&action )
 {
     ASSERT( offset <= _memory.layout().max() );
 

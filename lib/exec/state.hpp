@@ -136,8 +136,15 @@ struct InputEvent
     u32 width;
     Expr value;
     ProgramLocation location;
+    bool replay_if_unobserved = false;
 
     std::string unsupported;
+
+    bool is_opaque_result() const
+    {
+        return replay_if_unobserved && !type && width == 0
+            && value.valid() && !unsupported.empty();
+    }
 };
 
 struct State

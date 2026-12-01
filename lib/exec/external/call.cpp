@@ -189,6 +189,36 @@ void Executor::external_call( State &state, eval::Call &call )
             request, overflow ), call.args[ 0 ] );
     }
 
+    if ( name == "puts" || name == "printf" )
+    {
+        const auto &function = _program.function( call.function );
+        const auto bits = _memory.layout().ptr_bits;
+        const bool valid_signature = function.parameters().size() == 2
+            && function.parameters()[ 0 ].num_bytes() == bits / 8
+            && function.parameters()[ 1 ].num_bytes() == bits / 8
+            && call.args.size() >= 2 && call.args[ 0 ].is_bv()
+            && call.args[ 0 ].width() == bits && call.args[ 1 ].is_bv()
+            && call.args[ 1 ].width() == bits
+            && ( name == "printf" || call.args.size() == 2 );
+        if ( !valid_signature )
+            throw UNSUPPORTED( name, " signature" );
+
+        PrintScan scan
+        {
+            .kind = name == "puts" ? PrintKind::Puts : PrintKind::Printf,
+            .destination = call.args[ 0 ],
+            .text = call.args[ 1 ],
+            .count = _ctx.bv_zero( 32 ),
+            .arguments = std::move( call.args )
+        };
+        state.external.emplace( std::move( scan ) );
+
+        State *successors[] = { &state };
+        update_search( state, successors );
+
+        return;
+    }
+
     if ( name == "strcpy" || name == "strncpy" )
     {
         const auto bits = _memory.layout().ptr_bits;

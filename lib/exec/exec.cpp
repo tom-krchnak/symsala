@@ -629,9 +629,35 @@ void Executor::generate_test( const State &state )
         for ( const auto &event : state.inputs )
             terms.push_back( event.value );
 
-        const auto values = _queries.get_values( terms, state.path_cond.constraints() );
+        const auto path = state.path_cond.constraints();
+        std::vector< Expr > replay_path;
+
+        for ( const auto &event : state.inputs )
+        {
+            const auto nan = replay_nan_bits( *event.type );
+            if ( !nan )
+                continue;
+
+            if ( replay_path.empty() )
+                replay_path.assign( path.begin(), path.end() );
+
+            const auto sort = event.width == 32
+                ? _ctx.fp_sort( 8, 24 )
+                : _ctx.fp_sort( 11, 53 );
+            replay_path.push_back( !fp_is_nan( fp_from_bits( event.value, sort ) )
+                || event.value == _ctx.bv_val( *nan, event.width ) );
+        }
+        const auto values = _queries.get_values( terms,
+            replay_path.empty() ? path : view< Expr >( replay_path ) );
+
         if ( values.is_failure() )
             throw EXEC_ERROR( "cannot extract testcase: ", values.failure().reason );
+
+        if ( !values.has_value() && !replay_path.empty() )
+        {
+            throw EXEC_ERROR( "no TestCoCa-representable floating-point"
+                " inputs on the covered path" );
+        }
 
         ASSERT( values.has_value(),
             "testcase extraction returned UNSAT for a confirmed satisfiable path" );

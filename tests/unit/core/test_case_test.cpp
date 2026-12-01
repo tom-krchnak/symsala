@@ -47,8 +47,8 @@ SYMSALA_TEST( floating_metadata )
             .actual = twice.width,
             .expected = 64u,
         } );
-        SYMSALA_CHECK( !single.replayable );
-        SYMSALA_CHECK( !twice.replayable );
+        SYMSALA_CHECK( single.replayable );
+        SYMSALA_CHECK( twice.replayable );
     } );
 }
 
@@ -68,6 +68,8 @@ SYMSALA_TEST( exact_decimal_values )
         { { InputType::UChar, 8, 255 }, "255" },
         { { InputType::Bool, 8, 0 }, "0" },
         { { InputType::Bool, 8, 1 }, "1" },
+        { { InputType::Float, 32, 0x80000000 }, "-0" },
+        { { InputType::Double, 64, 0x3ff0000000000000 }, "1" },
         { { InputType::Short, 16, 32767 }, "32767" },
         { { InputType::Short, 16, 32768 }, "-32768" },
         { { InputType::Short, 16, 65535 }, "-1" },
@@ -112,8 +114,10 @@ SYMSALA_TEST( exact_decimal_values )
 SYMSALA_TEST( invalid_input_values )
 {
     const ConcreteInput invalid[] = {
-        { InputType::Float, 32, 0 },
-        { InputType::Double, 64, 0 },
+        { InputType::Float, 32, u64{ 1 } << 32 },
+        { InputType::Double, 64, 0, 1 },
+        { InputType::Float, 32, 0x7fc00001 },
+        { InputType::Double, 64, 0x7ff8000000000001 },
         { InputType::Int, 16, 1 },
         { InputType::UInt128, 64, 1 },
         { InputType::Long, 16, 1 },

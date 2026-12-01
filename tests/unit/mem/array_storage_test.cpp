@@ -339,7 +339,7 @@ SYMSALA_TEST( storage_accessors )
         } );
         SYMSALA_CHECK( storage.is_pages() && !storage.is_array() );
 
-        storage.pages().write( 4 ) = u8( 42 );
+        storage.pages().write( 4, u8( 42 ) );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = view.pages().read( 4 ).concrete(),

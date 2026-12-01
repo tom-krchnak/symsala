@@ -96,6 +96,13 @@ opt< u64 > Expr::numeral_u64() const
 
 Expr Expr::simplify( u32 max_steps ) const
 {
+    const auto kind = op();
+    const bool is_literal = kind == Op::Numeral
+        || kind == Op::True || kind == Op::False;
+
+    if ( is_literal )
+        return *this;
+
     return Expr( _owner, ctx().backend().simplify( _handle, max_steps ) );
 }
 

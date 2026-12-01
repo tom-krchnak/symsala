@@ -17,8 +17,7 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
 
     ASSERT( spec.enable.is_bool(), "store enable must be boolean" );
 
-    const auto enable = spec.enable.is_true() || spec.enable.is_false()
-        ? spec.enable : spec.enable.simplify();
+    const auto enable = spec.enable.simplify();
     if ( enable.is_false() )
         return Step::success( ctx.bool_val( true ), std::move( state ), Unit{} );
 

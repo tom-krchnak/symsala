@@ -26,7 +26,7 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
 
     const auto write_bytes = [ & ]( ByteStorage &storage, u64 base, u64 bytes )
     {
-        const auto byte = value.is_numeral() ? value : value.simplify();
+        const auto byte = value.simplify();
         const auto native = byte.numeral_u64();
 
         for ( u64 i = 0; i < bytes; ++i )

@@ -17,8 +17,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
 
     ASSERT( spec.enable.is_bool(), "load enable must be boolean" );
 
-    const auto enable = spec.enable.is_true() || spec.enable.is_false()
-        ? spec.enable : spec.enable.simplify();
+    const auto enable = spec.enable.simplify();
     auto guard = ctx.bool_val( true );
 
     if ( !enable.is_true() )

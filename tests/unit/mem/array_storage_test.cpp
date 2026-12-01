@@ -2,6 +2,7 @@
 #include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/array_storage.hpp"
+#include "fixture/array_reader.hpp"
 
 namespace sala::sym::test
 {
@@ -60,6 +61,14 @@ SYMSALA_TEST( array_sorts_and_ops )
 
         SYMSALA_CHECK( f.ctx.array_select( fresh_flags, x ).is_bool() );
 
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = f.ctx.simplify_select( stored, y ),
+            .expected = expected
+        } );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.ctx.simplify_select( stored, f.ctx.bv_val( 0, 16 ) ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.ctx.simplify_select( x, y ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.ctx.array_select( stored, f.ctx.bv_val( 0, 16 ) ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
@@ -71,10 +80,79 @@ SYMSALA_TEST( array_sorts_and_ops )
         const auto foreign = other.terms().bv_val( 0, bits );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
+            f.ctx.simplify_select( stored, foreign ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.ctx.array_select( stored, foreign ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.ctx.const_array( index, foreign ) );
     } );
+}
+
+SYMSALA_TEST( specialized_select_store_and_lambda_fallbacks )
+{
+    ArrayReaderFixture f;
+    auto &ctx = f.ctx;
+    const auto i = ctx.bv_const( "i", 32 );
+    const auto x = ctx.bv_const( "x", 32 );
+    const auto zero = z3::const_array( ctx.bv_sort( 32 ), ctx.bv_val( 0, 8 ) );
+    const auto stored = z3::store( z3::store( zero, ctx.bv_val( 5, 32 ), ctx.bv_val( 42, 8 ) ),
+        ctx.bv_val( 7, 32 ), ctx.bv_val( 99, 8 ) );
+    const auto symbolic = z3::store( stored, x, ctx.bv_val( 17, 8 ) );
+    const auto guard = ctx.bool_const( "guard" );
+    const auto conditional = z3::lambda( i, z3::ite( guard,
+        z3::select( symbolic, i ), z3::select( stored, i ) ) );
+    for ( const auto address : { 0u, 5u, 7u } )
+    {
+        const auto index = ctx.bv_val( address, 32 );
+        f.check( stored, index );
+        f.check( symbolic, index );
+        f.check( conditional, index );
+    }
+    f.check( conditional, x );
+
+    const auto flags = z3::const_array( ctx.bv_sort( 32 ), ctx.bool_val( false ) );
+    f.check( z3::store( flags, x, ctx.bool_val( true ) ), ctx.bv_val( 5, 32 ) );
+}
+
+SYMSALA_TEST( specialized_select_preserves_outer_lambda_bindings )
+{
+    ArrayReaderFixture f;
+    auto &ctx = f.ctx;
+    const auto i = ctx.bv_const( "i", 32 );
+    const auto j = ctx.bv_const( "j", 32 );
+    const auto index = ctx.bv_val( 5, 32 );
+    const auto inner = z3::lambda( j,
+        z3::ite( j == i, ctx.bv_val( 42, 8 ), ctx.bv_val( 7, 8 ) ) );
+    const auto outer = z3::lambda( i, z3::ite( i == index,
+        z3::select( inner, i ), ctx.bv_val( 0, 8 ) ) );
+    f.check( outer, index );
+    SYMSALA_CHECK( f.reader.select( outer, index ).simplify().get_numeral_uint() == 42 );
+
+    // The same #0 node is bound inside identity but free in history's index.
+    // Seeing it at a deeper binder depth cannot prove it closed at depth zero.
+    const auto identity = z3::lambda( j, j );
+    const auto history = z3::store( z3::const_array( ctx.bv_sort( 32 ), ctx.bv_val( 0, 32 ) ),
+        i, z3::select( identity, ctx.bv_val( 3, 32 ) ) );
+    const auto mixed = z3::lambda( i, z3::ite( i == index,
+        z3::select( history, i ), ctx.bv_val( 0, 32 ) ) );
+    f.check( mixed, index );
+    SYMSALA_CHECK( f.reader.select( mixed, index ).simplify().get_numeral_uint() == 3 );
+}
+
+SYMSALA_TEST( specialized_select_closed_roots_and_cache_eviction )
+{
+    ArrayReaderFixture f;
+    auto &ctx = f.ctx;
+    const auto i = ctx.bv_const( "i", 32 );
+    const auto j = ctx.bv_const( "j", 32 );
+    for ( unsigned value = 0; value < 12; ++value )
+    {
+        const auto source = z3::lambda( j, j + ctx.bv_val( value, 32 ) );
+        const auto copied = z3::lambda( i, z3::ite( z3::ult( i, ctx.bv_val( 16, 32 ) ),
+            z3::select( source, i ), ctx.bv_val( 0, 32 ) ) );
+        for ( const auto address : { 5u, 20u } )
+            f.check( copied, ctx.bv_val( address, 32 ) );
+    }
 }
 
 SYMSALA_TEST( exact_symbolic_ranges )

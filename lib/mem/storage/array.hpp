@@ -37,8 +37,8 @@ struct ArrayStorage
 
         StorageByte byte
         {
-            select( _bytes, index ).simplify(),
-            select( _initialized, index ).simplify()
+            _bytes.ctx().simplify_select( _bytes, index ),
+            _initialized.ctx().simplify_select( _initialized, index )
         };
 
         if ( !_cache )

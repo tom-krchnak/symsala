@@ -1,6 +1,7 @@
 target_sources(symsala-lib
     PRIVATE
         backend.cpp
+        array_reader.hpp
         division_seed.hpp
         model.hpp
         solver.hpp

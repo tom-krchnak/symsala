@@ -6,8 +6,8 @@ namespace sala::sym::exec
 
 void Executor::compare_step( State &state )
 {
-    const auto scan = *state.comparison;
-    if ( scan.kind == ScanKind::Strcmp )
+    const auto scan = state.external->string_scan();
+    if ( scan.kind == StringKind::Strcmp )
         return compare_check( state );
 
     const auto offset = _ctx.bv_val( scan.offset, _memory.layout().ptr_bits );
@@ -18,7 +18,7 @@ void Executor::compare_step( State &state )
 
 void Executor::compare_check( State &state )
 {
-    const auto scan = *state.comparison;
+    const auto scan = state.external->string_scan();
     const auto room = _ctx.bv_val( _memory.layout().max() - scan.offset,
         _memory.layout().ptr_bits );
     scan_branch( state, ule( scan.left, room ) && ule( scan.right, room ),
@@ -32,18 +32,20 @@ void Executor::compare_check( State &state )
 
 void Executor::compare_read( State &state )
 {
-    const auto scan = *state.comparison;
+    const auto scan = state.external->string_scan();
     const auto offset = _ctx.bv_val( scan.offset, _memory.layout().ptr_bits );
     for ( auto &left : _memory.load( state, scan.left + offset, 1 ) )
     {
         if ( !left.result.has_value() )
         {
-            fail( *left.state, std::move( left.result.error() ), std::move( left.guard ) );
+            fail( *left.state, std::move( left.result.error() ),
+                std::move( left.guard ) );
             continue;
         }
         attempt( *left.state, [ & ]
         {
-            for ( auto &right : _memory.load( *left.state, scan.right + offset, 1 ) )
+            auto outcome = _memory.load( *left.state, scan.right + offset, 1 );
+            for ( auto &right : outcome )
             {
                 if ( !right.result.has_value() )
                 {
@@ -54,10 +56,10 @@ void Executor::compare_read( State &state )
 
                 attempt( *right.state, [ & ]
                 {
-                    auto &current = *right.state->comparison;
+                    auto &current = right.state->external->string_scan();
                     const auto difference = zext( left.result.value(), 24 )
                         - zext( right.result.value(), 24 );
-                    if ( current.kind == ScanKind::Memcmp )
+                    if ( current.kind == StringKind::Memcmp )
                     {
                         current.result = ite( current.result == _ctx.bv_zero( 32 ),
                             difference, current.result ).simplify();
@@ -79,7 +81,7 @@ void Executor::compare_read( State &state )
 
 void Executor::compare_finish( State &state )
 {
-    const auto scan = *state.comparison;
+    const auto scan = state.external->string_scan();
     scan_finish( state, 4, scan.result );
 }
 

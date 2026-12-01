@@ -528,6 +528,23 @@ SYMSALA_TEST( halt_error )
     } );
 }
 
+SYMSALA_TEST( release_terminal_payloads_keeps_diagnostics )
+{
+    ExecutorFixture f;
+    const auto main = f.function( "main", { 4 } );
+    f.emit( main, 0, Opcode::HALT );
+    (void) f.run();
+
+    const auto &state = f.executor->state( 0 );
+    SYMSALA_CHECK( state.id == 0 );
+    SYMSALA_CHECK( state.status() == exec::State::Status::Error );
+    SYMSALA_CHECK( !state.mem.has_storage() );
+    SYMSALA_CHECK( state.frames.empty() );
+    SYMSALA_CHECK( state.terminal && state.terminal->location );
+    SYMSALA_CHECK( state.terminal->location->func == main );
+    SYMSALA_CHECK( f.failure< exec::ProgramError >().reason == "halt instruction" );
+}
+
 SYMSALA_TEST( fault_details )
 {
     using Status = exec::State::Status;

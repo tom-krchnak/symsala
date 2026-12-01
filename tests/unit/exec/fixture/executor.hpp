@@ -16,6 +16,34 @@ namespace sala::sym::test
 
 struct ExecutorFixture : MemoryInspection
 {
+    struct InspectingExecutor : exec::Executor
+    {
+        InspectingExecutor( Program program, const ExecConfig &config )
+            : exec::Executor( std::move( program ), config,
+                [ this ]( const exec::State &state )
+                {
+                    if ( snapshots.size() <= state.id )
+                        snapshots.resize( state.id + 1 );
+                    snapshots[ state.id ] = state;
+                } )
+        {}
+
+        exec::RunResult run()
+        {
+            snapshots.clear();
+            return exec::Executor::run();
+        }
+
+        const exec::State &inspected_state( u64 index ) const
+        {
+            if ( index < snapshots.size() && snapshots[ index ] )
+                return *snapshots[ index ];
+            return state( index );
+        }
+
+        std::vector< opt< exec::State > > snapshots;
+    };
+
     u64 pointer_bytes() const { return test::pointer_bytes( config.layout.ptr_bits ); }
 
     void cover_error_call( std::string target = "reach_error" )
@@ -170,7 +198,7 @@ struct ExecutorFixture : MemoryInspection
     exec::RunResult run()
     {
         if ( !executor )
-            executor = make_ptr< exec::Executor >( Program( program ), config );
+            executor = make_ptr< InspectingExecutor >( Program( program ), config );
 
         const auto result = executor->run();
         check_statistics();
@@ -236,7 +264,7 @@ struct ExecutorFixture : MemoryInspection
     const exec::State &state( u64 index = 0 ) const
     {
         SYMSALA_CHECK( executor != nullptr );
-        return executor->state( index );
+        return executor->inspected_state( index );
     }
 
     template< typename Error >
@@ -304,7 +332,7 @@ struct ExecutorFixture : MemoryInspection
 
     sala::Program program;
     ExecConfig config;
-    ptr< exec::Executor > executor;
+    ptr< InspectingExecutor > executor;
 };
 
 } // namespace sala::sym::test

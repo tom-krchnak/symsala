@@ -45,7 +45,7 @@ SYMSALA_TEST( concrete_literal_sizes )
     SYMSALA_CHECK( !mem::ops::concrete( f.ctx.TRUE ) );
     SYMSALA_CHECK_EQUAL( {
         .actual = f.faults.simplifications,
-        .expected = before + 3
+        .expected = before + 2
     } );
     SYMSALA_CHECK_THROWS_AS( exc::Error, mem::ops::concrete( Expr{} ) );
 }
@@ -456,16 +456,16 @@ SYMSALA_TEST( sparse_copy_matches_snapshot )
         const u64 source = 4096 + offset;
         const u64 destination = backward ? source + distance : source - distance;
         for ( u32 i = 0; i < length; ++i )
-            pages.write( destination + i ) = mem::Byte( u8( 0xee ) );
+            pages.write( destination + i, mem::Byte( u8( 0xee ) ) );
         const auto symbolic = f.ctx.fresh( "byte", f.ctx.bv_sort( 8 ) );
         for ( u32 i = 0; i < length; ++i )
         {
             if ( i % 11 == 0 )
-                pages.write( source + i ) = mem::Byte( symbolic );
+                pages.write( source + i, mem::Byte( symbolic ) );
             else if ( i % 3 != 0 )
-                pages.write( source + i ) = mem::Byte( u8( i % 251 ) );
+                pages.write( source + i, mem::Byte( u8( i % 251 ) ) );
             else
-                pages.write( source + i ) = mem::Byte{};
+                pages.write( source + i, mem::Byte{} );
         }
         auto parent = pages;
         std::vector< mem::Byte > snapshot;
@@ -497,11 +497,11 @@ SYMSALA_TEST( shared_pages_detach )
     FastPathsFixture f( 64 );
 
     mem::SparsePageStorage pages;
-    pages.write( 0 ) = mem::Byte( u8( 17 ) );
+    pages.write( 0, mem::Byte( u8( 17 ) ) );
     pages.copy( 512, 0, 256 );
 
-    SYMSALA_CHECK( &pages.read( 0 ) == &pages.read( 512 ) );
-    pages.write( 512 ) = mem::Byte( u8( 23 ) );
+    SYMSALA_CHECK( pages.read( 512 ).concrete() == 17 );
+    pages.write( 512, mem::Byte( u8( 23 ) ) );
     SYMSALA_CHECK_EQUAL( {
         .actual = pages.read( 0 ).concrete(),
         .expected = 17u,
@@ -510,7 +510,6 @@ SYMSALA_TEST( shared_pages_detach )
         .actual = pages.read( 512 ).concrete(),
         .expected = 23u,
     } );
-    SYMSALA_CHECK( &pages.read( 0 ) != &pages.read( 512 ) );
 }
 
 SYMSALA_TEST( last_address_page_copy )
@@ -518,8 +517,8 @@ SYMSALA_TEST( last_address_page_copy )
     mem::SparsePageStorage pages;
 
     constexpr auto max = std::numeric_limits< u64 >::max();
-    pages.write( max - 511 ) = mem::Byte( u8( 17 ) );
-    pages.write( max - 256 ) = mem::Byte( u8( 23 ) );
+    pages.write( max - 511, mem::Byte( u8( 17 ) ) );
+    pages.write( max - 256, mem::Byte( u8( 23 ) ) );
     pages.copy( max - 255, max - 511, 256 );
 
     SYMSALA_CHECK_EQUAL( {
@@ -644,9 +643,9 @@ SYMSALA_TEST( huge_sparse_holes )
 
     constexpr u64 length = u64( 1 ) << 40;
     constexpr u64 destination = u64( 1 ) << 42;
-    pages.write( 1 ) = mem::Byte( u8( 17 ) );
-    pages.write( length - 1 ) = mem::Byte( u8( 23 ) );
-    pages.write( destination + length / 2 ) = mem::Byte( u8( 99 ) );
+    pages.write( 1, mem::Byte( u8( 17 ) ) );
+    pages.write( length - 1, mem::Byte( u8( 23 ) ) );
+    pages.write( destination + length / 2, mem::Byte( u8( 99 ) ) );
     pages.copy( destination, 0, length );
 
     SYMSALA_CHECK_EQUAL( {

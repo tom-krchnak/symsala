@@ -140,7 +140,7 @@ struct ByteStorage
         switch ( kind() )
         {
             case ByteStorageKind::Pages:
-                pages().write( address ) = std::move( byte );
+                pages().write( address, std::move( byte ) );
                 return;
             case ByteStorageKind::Array:
                 array().write( index( address ), describe( byte ) );

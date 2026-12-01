@@ -191,7 +191,7 @@ SYMSALA_TEST( page_prefixes_and_extreme_addresses )
         for ( u32 j = 0; j < keys.size(); ++j )
         {
             const auto i = reverse ? keys.size() - j - 1 : j;
-            pages.write( keys[ i ] * 256 + 255 ) = u8( i + 1 );
+            pages.write( keys[ i ] * 256 + 255, u8( i + 1 ) );
         }
 
         auto snapshot = pages;
@@ -202,7 +202,7 @@ SYMSALA_TEST( page_prefixes_and_extreme_addresses )
                 .expected = i + 1
             } );
 
-            pages.write( keys[ i ] * 256 + 255 ) = u8( 99 );
+            pages.write( keys[ i ] * 256 + 255, u8( 99 ) );
             SYMSALA_CHECK_EQUAL( {
                 .actual = snapshot.read( keys[ i ] * 256 + 255 ).concrete(),
                 .expected = i + 1
@@ -233,7 +233,7 @@ SYMSALA_TEST( sparse_range_erasure_collapses_and_reinserts )
     constexpr u64 length = u64( 1 ) << 40;
     mem::SparsePageStorage pages;
     for ( const auto at : { u64( 0 ), length / 2, length - 1, length + 7 } )
-        pages.write( at ) = u8( 42 );
+        pages.write( at, u8( 42 ) );
     const auto snapshot = pages;
     pages.copy( 0, 2 * length, length );
 
@@ -244,7 +244,7 @@ SYMSALA_TEST( sparse_range_erasure_collapses_and_reinserts )
     SYMSALA_CHECK( snapshot.read( length - 1 ).is_concrete() );
 
     for ( const auto at : { length / 2, u64( 0 ), length - 1 } )
-        pages.write( at ) = u8( 19 );
+        pages.write( at, u8( 19 ) );
 
     pages.copy( 256, 0, length );
 
@@ -267,7 +267,7 @@ SYMSALA_TEST( maximum_prefix_depth_and_half_address_space_copy )
 {
     mem::SparsePageStorage pages;
     for ( u32 bit = 0; bit < 56; ++bit )
-        pages.write( ( u64( 1 ) << bit ) * 256 ) = u8( bit + 1 );
+        pages.write( ( u64( 1 ) << bit ) * 256, u8( bit + 1 ) );
 
     const auto snapshot = pages;
     for ( u32 bit = 0; bit < 56; ++bit )
@@ -318,7 +318,7 @@ SYMSALA_TEST( randomized_pages_match_a_byte_snapshot_oracle )
             if ( step % 7 == 0 )
                 byte = mem::Byte{};
 
-            pages.write( at ) = byte;
+            pages.write( at, byte );
             oracle[ at ] = std::move( byte );
         }
         else

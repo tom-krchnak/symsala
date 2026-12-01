@@ -58,6 +58,33 @@ SYMSALA_TEST( boolean_constants )
         f.ctx.TRUE && other.terms().TRUE );
 }
 
+SYMSALA_TEST( simplify_literals_skips_backend )
+{
+    QueryFailureFixture f;
+    const std::array literals = {
+        f.ctx.TRUE, f.ctx.FALSE, f.ctx.bv_zero( 8 ), f.ctx.bv_ones( 128 )
+    };
+    const auto before = f.faults.simplifications;
+
+    for ( const auto &literal : literals )
+    {
+        SYMSALA_CHECK( literal.simplify().identical( literal ) );
+        SYMSALA_CHECK( literal.simplify( 1 ).identical( literal ) );
+    }
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.simplifications,
+        .expected = before
+    } );
+
+    const auto value = f.ctx.fresh( "value", f.ctx.bv_sort( 32 ) );
+    (void) value.simplify();
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.simplifications,
+        .expected = before + 1
+    } );
+}
+
 SYMSALA_TEST( bitvector_constants )
 {
     ExprHelpersFixture f;

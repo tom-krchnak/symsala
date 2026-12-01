@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <bitset>
+#include <map>
 #include <limits>
 #include <vector>
 
@@ -17,7 +19,7 @@ struct SparsePageStorage
 
     static constexpr u64 page_size = 256;
 
-    const Byte &read( u64 address ) const
+    Byte read( u64 address ) const
     {
         const auto number = address / page_size;
         const auto *node = _root.get();
@@ -25,13 +27,12 @@ struct SparsePageStorage
             node = ( number & node->mask ? node->right : node->left ).get();
 
         if ( node && node->key == number && node->page )
-            return ( *node->page )[ address % page_size ];
+            return node->page->read( address % page_size );
 
-        static const Byte empty;
-        return empty;
+        return {};
     }
 
-    Byte &write( u64 address )
+    void write( u64 address, Byte byte )
     {
         auto &page = writable_leaf( _root, address / page_size ).page;
         if ( !page )
@@ -39,7 +40,7 @@ struct SparsePageStorage
         else if ( !page.unique() )
             page = make_ref< Page >( *page );
 
-        return ( *page )[ address % page_size ];
+        page->write( address % page_size, std::move( byte ) );
     }
 
     void copy( u64 dest, u64 source, u64 length )
@@ -88,7 +89,7 @@ struct SparsePageStorage
             {
                 for ( u64 i = 0; i < page_size; ++i )
                 {
-                    const auto &byte = ( *page )[ i ];
+                    const auto byte = page->read( i );
                     if ( !byte.is_empty() )
                         function( number * page_size + i, byte );
                 }
@@ -97,7 +98,45 @@ struct SparsePageStorage
 
 private:
 
-    using Page = std::array< Byte, page_size >;
+    struct Page
+    {
+        std::array< u8, page_size > native{};
+        std::bitset< page_size > initialized;
+        std::bitset< page_size > symbolic;
+        std::map< u8, Expr > expressions;
+
+        Byte read( u64 offset ) const
+        {
+            if ( !initialized[ offset ] )
+                return {};
+            if ( symbolic[ offset ] )
+                return expressions.at( static_cast< u8 >( offset ) );
+
+            return native[ offset ];
+        }
+
+        void write( u64 offset, Byte byte )
+        {
+            const auto key = static_cast< u8 >( offset );
+            if ( byte.is_symbolic() )
+            {
+                expressions.insert_or_assign( key, byte.symbolic() );
+                initialized.set( offset );
+                symbolic.set( offset );
+                return;
+            }
+
+            if ( symbolic[ offset ] )
+            {
+                expressions.erase( key );
+                symbolic.reset( offset );
+            }
+
+            initialized.set( offset, byte.is_concrete() );
+            if ( byte.is_concrete() )
+                native[ offset ] = byte.concrete();
+        }
+    };
 
     struct Node
     {
@@ -208,7 +247,7 @@ private:
             for ( u64 i = length; i > 0; --i )
             {
                 const auto byte = read( source + i - 1 );
-                write( dest + i - 1 ) = byte;
+                write( dest + i - 1, byte );
             }
         }
         else
@@ -216,7 +255,7 @@ private:
             for ( u64 i = 0; i < length; ++i )
             {
                 const auto byte = read( source + i );
-                write( dest + i ) = byte;
+                write( dest + i, byte );
             }
         }
     }

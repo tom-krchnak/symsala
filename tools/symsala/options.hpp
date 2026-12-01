@@ -18,7 +18,6 @@ inline const char *usage()
         "  --data-model model   LP64 or ILP32 (required with --generate-tests)\n"
         "  --search strategy    dfs (default) or astar (requires an error-call property)\n"
         "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
-        "  --infer-complementary-branch  Skip the second check after a certified UNSAT arm\n"
         "  --verbose            Print execution details and enabled statistics\n"
         "  --help               Show this help and exit\n";
 }
@@ -35,7 +34,6 @@ struct Options
     unsigned data_bits = 0;
 
     bool generate_tests = false;
-    bool infer_complementary_branch = false;
     bool verbose = false;
     bool help = false;
 };
@@ -94,8 +92,6 @@ inline Options parse_options( int argc, char **argv )
         }
         else if ( arg == "--generate-tests" )
             opts.generate_tests = true;
-        else if ( arg == "--infer-complementary-branch" )
-            opts.infer_complementary_branch = true;
         else if ( arg == "--verbose" )
             opts.verbose = true;
         else if ( arg == "--help" )

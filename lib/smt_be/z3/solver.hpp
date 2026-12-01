@@ -1,10 +1,14 @@
 #pragma once
 
 #include "core/error.hpp"
+#include "core/experiments.hpp"
 #include "smt_be/solver.hpp"
 #include "smt_be/types.hpp"
+#include "smt_be/z3/division_seed.hpp"
 #include "smt_be/z3/model.hpp"
 #include "smt_be/z3/utils.hpp"
+
+#include <optional>
 
 
 namespace sala::sym::smt
@@ -21,6 +25,7 @@ struct Z3_Solver final : backend::Solver
         try
         {
             _solver.reset();
+            _seed_model.reset();
             _status = SolverStatus::UNKNOWN;
         }
         catch ( z3::exception &e )
@@ -34,6 +39,7 @@ struct Z3_Solver final : backend::Solver
         try
         {
             _solver.add( z3::expr( _solver.ctx(), ast( assertion ) ) );
+            _seed_model.reset();
             _status = SolverStatus::UNKNOWN;
         }
         catch ( z3::exception &e )
@@ -60,6 +66,18 @@ struct Z3_Solver final : backend::Solver
             z3::expr_vector assumptions( _solver.ctx() );
             if ( assertion )
                 assumptions.push_back( z3::expr( _solver.ctx(), ast( *assertion ) ) );
+
+            _seed_model.reset();
+            if constexpr ( experiments::division_seeds )
+            {
+                auto formulas = _solver.assertions();
+                if ( assertion )
+                    formulas.push_back( assumptions[ 0 ] );
+
+                _seed_model = division_seed_model( formulas );
+                if ( _seed_model )
+                    return _status = SolverStatus::SAT;
+            }
 
             switch ( assertion ? _solver.check( assumptions ) : _solver.check() )
             {
@@ -98,7 +116,8 @@ struct Z3_Solver final : backend::Solver
 
         try
         {
-            return make_ptr< Z3_Model >( _solver.get_model() );
+            return make_ptr< Z3_Model >(
+                _seed_model ? *_seed_model : _solver.get_model() );
         }
         catch ( z3::exception &e )
         {
@@ -109,6 +128,7 @@ struct Z3_Solver final : backend::Solver
 private:
 
     z3::solver _solver;
+    std::optional< z3::model > _seed_model;
     SolverStatus _status = SolverStatus::UNKNOWN;
 
 

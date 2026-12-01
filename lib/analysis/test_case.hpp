@@ -46,6 +46,8 @@ struct ConcreteInput
     u64 high = 0;
 };
 
+// Positive quiet NaN encoding accepted by the native replay format.
+opt< u64 > replay_nan_bits( InputType );
 std::string input_decimal( const ConcreteInput & );
 
 struct ConcreteTestCase

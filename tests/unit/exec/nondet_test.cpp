@@ -299,14 +299,11 @@ SYMSALA_TEST( floating_bit_patterns )
             .expected = width,
         } );
         SYMSALA_CHECK( event.value.is_bv() );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = event.unsupported,
-            .expected = name,
-        } );
+        SYMSALA_CHECK( event.unsupported.empty() );
     } );
 }
 
-SYMSALA_TEST( non_replayable_input )
+SYMSALA_TEST( replayable_mixed_inputs )
 {
     const std::array twice_cases = { false, true };
 
@@ -330,8 +327,10 @@ SYMSALA_TEST( non_replayable_input )
         f.emit( main, 0, Opcode::CALL, "fl", { integer, 2 } );
         f.emit( main, 0, Opcode::CALL, "f", { target } );
 
-        SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.run() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.run(),
+            .expected = exec::RunResult::Covered
+        } );
 
         f.check_statistics();
         SYMSALA_CHECK_EQUAL( {
@@ -344,20 +343,16 @@ SYMSALA_TEST( non_replayable_input )
             .expected = 3u,
         } );
         SYMSALA_CHECK( events[ 0 ].unsupported.empty() );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = events[ 1 ].unsupported,
-            .expected = name,
-        } );
+        SYMSALA_CHECK( events[ 1 ].unsupported.empty() );
         SYMSALA_CHECK( events[ 2 ].unsupported.empty() );
-        const auto &generated = f.executor->analysis().generation();
-        SYMSALA_CHECK( generated.failure );
-        SYMSALA_CHECK( util::contains( *generated.failure, name ) );
-        SYMSALA_CHECK( generated.tests.empty() );
-        SYMSALA_CHECK( !std::filesystem::exists(
-            f.executor->output()->directory() / "tests/test0001.xml" ) );
+        const auto &test = f.check_test();
         SYMSALA_CHECK_EQUAL( {
-            .actual = f.executor->statistics().solver.queries,
-            .expected = statistics_count( 1 ),
+            .actual = test.concrete.inputs.size(),
+            .expected = 3u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = test.concrete.inputs[ 1 ].type,
+            .expected = twice ? InputType::Double : InputType::Float
         } );
     } );
 }

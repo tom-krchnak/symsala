@@ -28,4 +28,21 @@ ExternalProject_Add(testcoca
     EXCLUDE_FROM_ALL TRUE
 )
 
+# Test-Comp includes ILP32 tasks. Upstream builds the 32-bit replay libraries
+# separately from its native tools; keep multilib optional for ordinary builds.
+ExternalProject_Add(testcoca32
+    DEPENDS testcoca
+    SOURCE_DIR "${testcoca_source_SOURCE_DIR}"
+    BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/build32"
+    DOWNLOAD_COMMAND ""
+    UPDATE_COMMAND ""
+    CMAKE_ARGS
+        "-DCMAKE_BUILD_TYPE=Release"
+        "-DCMAKE_INSTALL_PREFIX=${testcoca_dist}"
+        "-DLLVM_DIR=${LLVM_DIR}"
+        "-DBUILD_LIBS_32_BIT=Yes"
+    INSTALL_BYPRODUCTS "${testcoca_dist}/lib32/libtarget_Linux_Release.a"
+    EXCLUDE_FROM_ALL TRUE
+)
+
 set(SYMSALA_TESTCOCA "${testcoca_dist}/TestCoCa.py" PARENT_SCOPE)

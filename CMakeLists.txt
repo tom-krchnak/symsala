@@ -10,6 +10,7 @@ option(SYMSALA_ENABLE_STATISTICS
 option(SYMSALA_ENABLE_INTEGRATION_TESTS
     "Enable C pipeline and TestCoCa integration tests" OFF)
 
+add_subdirectory(data)
 add_subdirectory(deps)
 add_subdirectory(lib)
 add_subdirectory(tools)

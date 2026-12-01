@@ -122,6 +122,34 @@ SYMSALA_TEST( copy_snapshots )
     } );
 }
 
+SYMSALA_TEST( fixed_bulk_ranges_keep_pages_after_symbolic_allocation )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        SymbolicBulkFixture f( bits );
+        const auto src = f.allocate( 4 );
+        const auto dst = f.allocate( 4 );
+        (void) f.allocate_symbolic( f.extent() );
+        const auto sibling = f.memory.fork( f.state );
+
+        f.fill( src, f.ctx.bv_val( 0x5a, 8 ), 4 );
+        f.copy( dst, src, 4, mem::OverlapPolicy::Allow );
+        SYMSALA_CHECK( f.storage().is_pages() );
+        const auto actual = f.install( f.memory.load( f.memory.fork( f.state ),
+            dst, f.load_spec( 4 ) ) );
+        const auto original = f.install( f.memory.load( f.memory.fork( sibling ),
+            dst, f.load_spec( 4 ) ) );
+        f.check_equivalent( {
+            .actual = actual,
+            .expected = f.ctx.bv_val( 0x5a5a5a5a, 32 )
+        } );
+        f.check_equivalent( {
+            .actual = original,
+            .expected = f.ctx.bv_zero( 32 )
+        } );
+    } );
+}
+
 SYMSALA_TEST( fresh_symbolic_bytes )
 {
     for_pointer_widths( [ & ]( u32 bits )

@@ -21,17 +21,45 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
 
     const auto &view = memory_data( std::as_const( state ) );
 
-    if ( !concrete( dst ) || !concrete( extent ) || view.allocator.is_symbolic() )
+    const auto address = concrete( dst );
+    const auto length = concrete( extent );
+
+    const auto write_bytes = [ & ]( ByteStorage &storage, u64 base, u64 bytes )
     {
-        const auto checked = check_bulk_range( ctx, layout, view, dst, extent, AccessKind::Write );
+        const auto byte = value.is_numeral() ? value : value.simplify();
+        const auto native = byte.numeral_u64();
+
+        for ( u64 i = 0; i < bytes; ++i )
+        {
+            if ( native )
+                storage.write( base + i, static_cast< u8 >( *native ) );
+            else
+                storage.write( base + i, byte );
+        }
+    };
+
+    if ( !address || !length || view.allocator.is_symbolic() )
+    {
+        const auto checked = check_bulk_range( ctx, layout, view,
+            dst, extent, AccessKind::Write );
+
         if ( !checked.has_value() )
             return Step::failure( guard, checked.error() );
 
         return update_bulk( std::move( state ), checked.value(), extent,
             [ & ]( ByteStorage &storage )
             {
-                storage.promote();
-                storage.array().fill( dst, extent, { value, ctx.TRUE } );
+                const bool use_concrete = storage.is_pages()
+                    && address && length && *length && *length <= 65536
+                    && *length - 1 <= layout.max() - *address;
+
+                if ( use_concrete )
+                    write_bytes( storage, *address, *length );
+                else
+                {
+                    storage.promote();
+                    storage.array().fill( dst, extent, { value, ctx.TRUE } );
+                }
             } );
     }
 
@@ -45,15 +73,7 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
     if ( range.bytes == 0 )
         return Step::success( guard, std::move( state ), Unit{} );
 
-    const auto byte = value.simplify();
-    const auto native = byte.numeral_u64();
-    for ( u64 i = 0; i < range.bytes; ++i )
-    {
-        if ( native )
-            data.storage.write( range.address + i, static_cast< u8 >( *native ) );
-        else
-            data.storage.write( range.address + i, byte );
-    }
+    write_bytes( data.storage, range.address, range.bytes );
 
     return Step::success( guard, std::move( state ), Unit{} );
 }

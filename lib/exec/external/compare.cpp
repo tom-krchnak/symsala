@@ -1,4 +1,4 @@
-#include "exec/scan.hpp"
+#include "exec/external/scan.hpp"
 
 
 namespace sala::sym::exec

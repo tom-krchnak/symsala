@@ -1,16 +1,18 @@
 target_sources(symsala-lib
     PRIVATE
-        compare.cpp
         conversion.cpp
         exec.cpp
         exec.hpp
-        external.cpp
-        fpclass.hpp
         path_cond.hpp
-        strings.cpp
-        string_copy.cpp
-        scan.hpp
         state.hpp
+
+        external/call.cpp
+        external/input.cpp
+        external/compare.cpp
+        external/strings.cpp
+        external/string_copy.cpp
+        external/scan.hpp
+        external/fpclass.hpp
 
         branch/transitions.cpp
         branch/transitions.hpp

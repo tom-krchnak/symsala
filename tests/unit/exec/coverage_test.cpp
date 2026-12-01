@@ -177,7 +177,8 @@ SYMSALA_TEST( analysis_snapshots )
     f.emit( target, 0, Opcode::__INVALID__ );
     f.emit( main, 0, Opcode::CALL, "f", { target } );
     f.cover_error_call();
-    f.executor = make_ptr< exec::Executor >( Program( f.program ), f.config );
+    f.executor = make_ptr< ExecutorFixture::InspectingExecutor >(
+        Program( f.program ), f.config );
     exec::Executor independent( Program( f.program ), f.config );
 
     const auto &analysis = f.executor->analysis();

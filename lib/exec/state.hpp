@@ -9,6 +9,7 @@
 #include "utils/chunked.hpp"
 #include <mem/memory.hpp>
 
+#include <functional>
 #include <limits>
 #include <string>
 #include <utility>
@@ -249,8 +250,11 @@ private:
 
 struct StateManager
 {
-    explicit StateManager( ExecStatistics &stats )
+    using ReleaseObserver = std::function< void( const State & ) >;
+
+    explicit StateManager( ExecStatistics &stats, ReleaseObserver before_release = {} )
         : _stats( stats )
+        , _before_release( std::move( before_release ) )
     {}
 
     State &create( mem::State memory )
@@ -295,7 +299,33 @@ struct StateManager
             ++next;
         }
 
+        const bool release_payload = state._status == State::Status::Running
+            && status != State::Status::Running && status != State::Status::Covered;
+
+        if ( release_payload )
+            _retired.push_back( &state );
+
         state._status = status;
+    }
+
+    void release_terminal_payloads()
+    {
+        for ( auto *state : _retired )
+        {
+            ASSERT( state->status() != State::Status::Running );
+            if ( _before_release )
+                _before_release( *state );
+
+            state->mem = {};
+            state->path_cond = {};
+            std::vector< Expr >{}.swap( state->constants );
+            std::vector< Expr >{}.swap( state->statics );
+            std::vector< Frame >{}.swap( state->frames );
+            state->inputs = {};
+            state->comparison.reset();
+        }
+
+        _retired.clear();
     }
 
     const ExecStatistics &statistics() const
@@ -307,6 +337,7 @@ struct StateManager
 
     void reset()
     {
+        _retired.clear();
         _states.clear();
         _next_id = 0;
         _stats = {};
@@ -318,6 +349,8 @@ private:
     u32 _next_id = 0;
 
     ExecStatistics &_stats;
+    ReleaseObserver _before_release;
+    std::vector< State * > _retired;
 
     void count_created()
     {

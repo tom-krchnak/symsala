@@ -10,13 +10,14 @@
 namespace sala::sym::exec
 {
 
-Executor::Executor( Program program, const ExecConfig &config )
+Executor::Executor( Program program, const ExecConfig &config,
+    StateManager::ReleaseObserver before_release )
     : _program( std::move( program ) )
     , _config( verify_config( config, _program ) )
     , _analysis( config.analysis )
     , _smt( _config.solver.provider )
     , _ctx( _smt.terms() )
-    , _states( _stats.exec )
+    , _states( _stats.exec, std::move( before_release ) )
     , _queries( _smt.solvers(), _stats.solver )
     , _memory( _program, _config, _ctx, _states, _queries )
     , _eval( _program, _memory, _stats.eval )
@@ -369,6 +370,8 @@ void Executor::execute()
 {
     while ( !_analysis.coverage_hit() && !_search->empty() )
     {
+        _states.release_terminal_payloads();
+
         State &state = _search->take();
         if ( state.status() != State::Status::Running )
             continue;
@@ -388,6 +391,8 @@ void Executor::execute()
                 break;
         }
     }
+
+    _states.release_terminal_payloads();
 }
 
 void Executor::handle_result( State &state, eval::Result &&result )

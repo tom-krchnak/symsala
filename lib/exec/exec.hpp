@@ -27,7 +27,8 @@ RunResult result( const StateManager &states );
 
 struct Executor
 {
-    Executor( Program program, const ExecConfig &config );
+    Executor( Program program, const ExecConfig &config,
+        StateManager::ReleaseObserver before_release = {} );
 
     Executor( const Executor & ) = delete;
     Executor &operator=( const Executor & ) = delete;

@@ -107,6 +107,43 @@ SYMSALA_TEST( trace_options )
     SYMSALA_CHECK_THROWS_AS( exc::Error, options( { "program.json", "--trace" } ) );
 }
 
+SYMSALA_TEST( trace_skip_options )
+{
+    SYMSALA_CHECK_EQUAL( {
+        .actual = options( { "program.json" } ).trace_skip_events,
+        .expected = 0u,
+    } );
+    const auto parsed = options( { "--trace", "run.jsonl",
+        "--trace-skip-events", "25000", "program.json" } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = parsed.trace_skip_events,
+        .expected = 25000u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = options( { "--trace", "run", "--trace-skip-events", "0",
+            "program.json" } ).trace_skip_events,
+        .expected = 0u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = options( { "--trace", "run", "--trace-skip-events",
+            "1000000000", "program.json" } ).trace_skip_events,
+        .expected = 1000000000u,
+    } );
+    for ( const auto value : { "1000000001", "12x", "18446744073709551616" } )
+    {
+        SYMSALA_CHECK_THROWS_AS( exc::Error,
+            options( { "--trace", "run", "--trace-skip-events",
+                value, "program.json" } ) );
+    }
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "--trace-skip-events", "1", "program.json" } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "--trace", "run", "--trace-skip-events", "0",
+            "--trace-skip-events", "0", "program.json" } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        options( { "program.json", "--trace-skip-events" } ) );
+}
+
 SYMSALA_TEST( generation_options )
 {
     const auto parsed = options( { "--generate-tests", "--source", "task.c",

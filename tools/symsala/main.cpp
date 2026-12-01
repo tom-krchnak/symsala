@@ -51,6 +51,7 @@ bool run( const Options &opts )
 
     config.trace.file = opts.trace;
     config.trace.max_events = opts.trace_events;
+    config.trace.skip_events = opts.trace_skip_events;
     config.trace.memory_bytes = opts.trace_memory_bytes;
 
     config.output.generate_tests = opts.generate_tests;

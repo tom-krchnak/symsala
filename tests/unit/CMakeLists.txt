@@ -92,6 +92,7 @@ add_custom_target(symsala-unit-tests
 
         symsala-output-test
         trace-recorder-test
+        trace-window-test
         utils-string-test
         utils-chunked-test
 )

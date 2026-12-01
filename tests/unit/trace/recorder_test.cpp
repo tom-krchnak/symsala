@@ -78,12 +78,17 @@ SYMSALA_TEST( trace_preserves_execution_and_terminal_release )
             .expected = on.num_states(),
         } );
         SYMSALA_CHECK( trace_count( records, "select" ) > 0 );
-        SYMSALA_CHECK( trace_count( records, "query" ) > 0 );
+        SYMSALA_CHECK( trace_count( records, "query_end" ) > 0 );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = trace_count( records, "query_start" ),
+            .expected = trace_count( records, "query_end" ),
+        } );
         if constexpr ( Statistics::enabled )
             SYMSALA_CHECK_EQUAL( {
-                .actual = trace_count( records, "query" ),
+                .actual = trace_count( records, "query_end" ),
                 .expected = on.statistics().solver.queries,
             } );
+
         bool concrete = false, symbolic = false, uninitialized = false;
         for ( const auto &record : records )
         {
@@ -376,7 +381,7 @@ SYMSALA_TEST( query_trace_distinguishes_results_and_failures )
     std::vector< std::string > outcomes;
     for ( const auto &record : records )
     {
-        if ( !trace_type( record, "query" ) )
+        if ( !trace_type( record, "query_end" ) )
             continue;
 
         outcomes.emplace_back( record.at( "outcome" ).as_string().c_str() );

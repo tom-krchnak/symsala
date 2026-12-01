@@ -5,6 +5,7 @@
 #include "core/program.hpp"
 #include "core/types.hpp"
 #include "exec/eval/eval.hpp"
+#include "exec/branch/fold_analysis.hpp"
 #include "exec/mem/memory.hpp"
 #include "exec/query/queries.hpp"
 #include "exec/state.hpp"
@@ -114,15 +115,22 @@ private:
     void handle( State &, eval::Call && );
     void handle( State &, eval::FloatToInt && );
 
-    struct BranchFold
+    struct FoldInput
     {
-        std::array< u32, 2 > arms;
-        u32 join;
-        u32 destination;
+        Descriptor descriptor;
+        u32 index;
+        Expr value;
     };
 
-    opt< BranchFold > find_fold( ProgramLocation ) const;
-    opt< Expr > fold_value( const State &, const Instr & );
+    struct Temporary
+    {
+        u32 local;
+        Expr value;
+    };
+
+    BranchFoldAnalysis _branch_folds{ _program };
+    opt< Expr > fold_value( const State &, const Instr &,
+        view< Temporary > temporaries, std::vector< FoldInput > &inputs );
     bool fold_branch( State &, const eval::Branch & );
     bool fold_diamond( State &, const eval::Branch & );
 

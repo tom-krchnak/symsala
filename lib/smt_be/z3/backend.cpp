@@ -1,4 +1,5 @@
 #include "smt_be/provider.hpp"
+#include "smt_be/z3/array_reader.hpp"
 #include "smt_be/z3/solver.hpp"
 
 #include <algorithm>
@@ -128,6 +129,20 @@ struct Z3_Backend final : backend::Provider
         return own( Z3_mk_const_array( _ctx, sort, ast( value ) ) );
     }
 
+
+    ExprHandle simplify_select( ExprHandle array, ExprHandle index ) override
+    {
+        try
+        {
+            const z3::expr root( _context, ast( array ) );
+            const z3::expr at( _context, ast( index ) );
+            return own( _array_reader.select( root, at ).simplify() );
+        }
+        catch ( const z3::exception &error )
+        {
+            throw BackendFailure( error.what() );
+        }
+    }
 
     z3::expr range_guard( const z3::expr &index, const z3::expr &start,
         const z3::expr &length )
@@ -428,6 +443,7 @@ private:
 
     z3::context _context;
     Z3_context _ctx = _context;
+    Z3ArrayReader _array_reader{ _context };
 
 
     ExprHandle own( Z3_ast a ) const

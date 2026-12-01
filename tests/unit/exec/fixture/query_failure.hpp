@@ -190,6 +190,13 @@ struct FaultProvider final : smt::backend::Provider
         return provider->const_array( index, value );
     }
 
+    smt::ExprHandle simplify_select( smt::ExprHandle array, smt::ExprHandle index ) override
+    {
+        faults.hit( QueryStage::Make );
+        ++faults.simplifications;
+        return provider->simplify_select( array, index );
+    }
+
     smt::ExprHandle range_fill( smt::ExprHandle array, smt::ExprHandle start,
         smt::ExprHandle length, smt::ExprHandle value, opt< u64 > bound ) override
     {

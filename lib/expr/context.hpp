@@ -67,7 +67,10 @@ public:
     Expr make( Op op, const Expr &a, const Expr &b, const Expr &c );
 
     Expr const_array( Sort index, const Expr &value );
+
     Expr array_select( const Expr &array, const Expr &index );
+    Expr simplify_select( const Expr &array, const Expr &index );
+
     Expr array_store( const Expr &array, const Expr &index, const Expr &value );
 
     Expr range_fill( const Expr &array, const Expr &start, const Expr &length,

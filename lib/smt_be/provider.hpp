@@ -34,6 +34,8 @@ struct Provider
     [[nodiscard]] virtual ExprHandle make( expr::Op, view< ExprHandle >, u64, u64 ) = 0;
     [[nodiscard]] virtual ExprHandle const_array( expr::Sort index, ExprHandle value ) = 0;
 
+    [[nodiscard]] virtual ExprHandle simplify_select( ExprHandle array, ExprHandle index ) = 0;
+
     [[nodiscard]] virtual ExprHandle range_fill( ExprHandle array, ExprHandle start,
         ExprHandle length, ExprHandle value, opt< u64 > finite_bound ) = 0;
     [[nodiscard]] virtual ExprHandle range_copy( ExprHandle dest, ExprHandle source,

@@ -148,6 +148,15 @@ Expr Context::array_select( const Expr &array, const Expr &index )
     return make( Op::Select, array, index );
 }
 
+Expr Context::simplify_select( const Expr &array, const Expr &index )
+{
+    ASSERT( array.valid() && &array.ctx() == this && array.is_array() );
+    ASSERT( index.valid() && &index.ctx() == this && index.is_bv() );
+    ASSERT( index.width() == array.sort().index_width() );
+
+    return Expr( this, backend().simplify_select( array._handle, index._handle ) );
+}
+
 Expr Context::array_store( const Expr &array, const Expr &index, const Expr &value )
 {
     ASSERT( array.valid() && &array.ctx() == this && array.is_array() );

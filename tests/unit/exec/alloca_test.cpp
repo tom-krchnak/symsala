@@ -43,7 +43,7 @@ SYMSALA_TEST( mixed_width_product )
             f.check_completed();
 
             const auto address = f.static_pointer( f.state(), saved );
-            const auto *object = f.allocator( f.state() ).find( address );
+            const auto object = f.allocator( f.state() ).find( address );
             SYMSALA_CHECK( object );
             SYMSALA_CHECK_EQUAL( {
                 .actual = object->duration,
@@ -99,7 +99,7 @@ SYMSALA_TEST( zero_product_objects )
         {
             SYMSALA_CHECK( frame.dynamic_scopes[ i ] != frame.scope );
             const auto address = f.local_pointer( f.state(), i );
-            const auto *object = f.allocator( f.state() ).find( address );
+            const auto object = f.allocator( f.state() ).find( address );
 
             SYMSALA_CHECK( object && object->live );
             SYMSALA_CHECK_EQUAL( {
@@ -377,7 +377,7 @@ SYMSALA_TEST( forked_retirement )
         {
             const auto &state = f.state( i );
             const auto address = f.static_pointer( state, saved );
-            const auto *object = f.allocator( state ).find( address );
+            const auto object = f.allocator( state ).find( address );
 
             SYMSALA_CHECK( object && object->scope );
 

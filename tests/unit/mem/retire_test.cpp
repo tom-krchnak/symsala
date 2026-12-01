@@ -186,7 +186,7 @@ SYMSALA_TEST( zero_size_objects )
         f.retire_scope( 3 );
 
         const auto &allocator = f.allocator( f.state );
-        const auto *allocation = allocator.find( *empty.numeral_u64() );
+        const auto allocation = allocator.find( *empty.numeral_u64() );
 
         SYMSALA_CHECK( allocation );
         SYMSALA_CHECK( !allocation->live );
@@ -370,7 +370,7 @@ SYMSALA_TEST( frame_slot_lifetimes )
         for_subtests( combinations( address_cases ),
             [ & ]( const auto &address )
         {
-            const auto *allocation = allocator.find( *address.numeral_u64() );
+            const auto allocation = allocator.find( *address.numeral_u64() );
 
             SYMSALA_CHECK( allocation );
             SYMSALA_CHECK_EQUAL( {
@@ -442,7 +442,7 @@ SYMSALA_TEST( callee_return )
             f.memory->load( *f.state, callee_param, pointer_bytes( bits ) ) );
 
         const auto &allocator = f.allocator( f.state->mem );
-        const auto *empty = allocator.find( *empty_local.numeral_u64() );
+        const auto empty = allocator.find( *empty_local.numeral_u64() );
 
         SYMSALA_CHECK( empty && !empty->live );
 

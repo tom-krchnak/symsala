@@ -32,7 +32,7 @@ struct ConcreteAllocator
     AllocResult allocate( TargetLayout layout,
         const AllocRequest &request, u64 size );
 
-    const Allocation *find( u64 address ) const;
+    opt< Allocation > find( u64 address ) const;
     opt< Fault > check_access( u64 address, u64 extent, AccessKind kind ) const;
 
     opt< Fault > deallocate( u64 address );
@@ -45,9 +45,23 @@ struct ConcreteAllocator
 
 private:
 
-    util::Chunked< Allocation > _allocs;
+    struct Placement
+    {
+        u64 base;
+        u64 size;
+        ScopeId scope;
+        StorageDuration duration;
+        Permissions permissions;
+        bool has_scope;
+    };
+
+    util::Chunked< Placement > _allocs;
+    util::Chunked< u64 > _retired;
 
     std::size_t find_index( u64 address ) const;
+    Allocation describe( std::size_t index ) const;
+    bool live( std::size_t index ) const;
+    void retire( std::size_t index );
 
     u64 _next_address = 1;
     ObjectId _next_object = 1;

@@ -37,7 +37,7 @@ inline Memory::Step< Expr > reallocate( Expr::Context &ctx, TargetLayout layout,
     u64 old_size = 0;
     if ( *address != 0 )
     {
-        const auto *old = data.allocator.find( *address );
+        const auto old = data.allocator.find( *address );
         if ( !old )
             return Step::invalid_free( guard, "realloc requires an allocation base" );
 

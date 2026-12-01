@@ -16,7 +16,7 @@ SYMSALA_TEST( null_allocation )
         MemoryFixture f( bits );
 
         const auto address = f.reallocate( f.pointer( 0 ), 4 );
-        const auto *allocation = f.allocator( f.state ).find(
+        const auto allocation = f.allocator( f.state ).find(
             *address.numeral_u64() );
 
         SYMSALA_CHECK( allocation );
@@ -677,7 +677,7 @@ SYMSALA_TEST( failed_allocation_atomicity )
             .expected = mem::IncompleteKind::ResourceLimit,
         } );
         const auto fresh = f.reallocate( old, 2 );
-        const auto *allocation = f.allocator( f.state )
+        const auto allocation = f.allocator( f.state )
             .find( *fresh.numeral_u64() );
 
         SYMSALA_CHECK( allocation );

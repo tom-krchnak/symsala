@@ -912,7 +912,7 @@ SYMSALA_TEST( lookup_stability )
             if ( i % 2 == 0 )
                 SYMSALA_CHECK( !f.ledger.deallocate( allocation.base ) );
 
-            const auto *found = f.ledger.find( allocation.base );
+            const auto found = f.ledger.find( allocation.base );
 
             SYMSALA_CHECK( found );
             SYMSALA_CHECK_EQUAL( {
@@ -930,7 +930,7 @@ SYMSALA_TEST( lookup_stability )
 
             if ( allocation.size )
             {
-                const auto *last = f.ledger.find(
+                const auto last = f.ledger.find(
                     allocation.base + allocation.size - 1 );
 
                 SYMSALA_CHECK( last );

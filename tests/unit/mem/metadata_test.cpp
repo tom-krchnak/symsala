@@ -35,8 +35,8 @@ SYMSALA_TEST( concrete_snapshots )
             SYMSALA_CHECK( child.find( bases[ i ] + 1 )->base == bases[ i ] );
         }
 
-        SYMSALA_CHECK( child.find( 0 ) == nullptr );
-        SYMSALA_CHECK( child.find( heap + 4 ) == nullptr );
+        SYMSALA_CHECK( !child.find( 0 ) );
+        SYMSALA_CHECK( !child.find( heap + 4 ) );
 
         auto request = mem::AllocRequest{};
         const auto a = child.allocate( f.layout, request, 3 );

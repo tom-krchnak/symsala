@@ -7,6 +7,18 @@
 namespace sala::sym::mem::ops
 {
 
+inline Expr scalar_byte_origin( const Expr &byte, u64 offset, u64 width )
+{
+    const bool corresponding_extract = byte.op() == Expr::Op::Extract
+        && byte.parameter( 0 ) == offset * 8 + 7
+        && byte.parameter( 1 ) == offset * 8;
+    if ( !corresponding_extract )
+        return {};
+
+    auto source = byte.child( 0 );
+    return source.width() == width ? std::move( source ) : Expr{};
+}
+
 inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     State &&state, const Expr &pointer, const LoadSpec &spec )
 {
@@ -68,6 +80,9 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     }
 
     Expr value;
+    Expr whole;
+    const bool retain_scalar = spec.access.byte_extent > 1
+        && ( data.storage.is_array() || !address );
     auto initialized = ctx.bool_val( true );
 
     for ( u64 i = spec.access.byte_extent; i > 0; --i )
@@ -88,10 +103,35 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
                 enable, error, spec.fallback ), access.allocation, enable );
         }
 
-        value = value.valid()
-            ? concat( value, cell.value )
-            : std::move( cell.value );
+        const auto offset = i - 1;
+        if ( !value.valid() )
+        {
+            if ( retain_scalar )
+            {
+                whole = scalar_byte_origin( cell.value,
+                    offset, spec.access.value_bits );
+            }
+
+            value = std::move( cell.value );
+            continue;
+        }
+
+        if ( whole.valid() )
+        {
+            const auto origin = scalar_byte_origin( cell.value,
+                offset, spec.access.value_bits );
+            if ( origin.valid() && origin.identical( whole ) )
+                continue;
+
+            value = whole.extract( spec.access.value_bits - 1, i * 8 );
+            whole = {};
+        }
+
+        value = concat( value, cell.value );
     }
+
+    if ( whole.valid() )
+        value = whole;
 
     if ( spec.access.sub_byte == SubBytePolicy::LowBit )
         value = extract( value, 0, 0 );
@@ -99,19 +139,24 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
     if ( !enable.is_true() )
         value = ite( enable, value, *spec.fallback );
 
+    const auto finish_value = [ & ]()
+    {
+        return whole.valid() && enable.is_true() ? value : value.simplify();
+    };
+
     if ( !initialized.is_true() )
     {
         const auto failure = ( enable && !initialized ).simplify();
 
         auto step = Step::uninitialized( failure, "read of an uninitialized byte" );
         step.add_success( ( !failure ).simplify(),
-            std::move( state ), value.simplify() );
+            std::move( state ), finish_value() );
 
         return guard_access( std::move( step ), access.allocation, enable );
     }
 
     return guard_access( Step::success( guard, std::move( state ),
-        value.simplify() ), access.allocation, enable );
+        finish_value() ), access.allocation, enable );
 }
 
 } // namespace sala::sym::mem::ops

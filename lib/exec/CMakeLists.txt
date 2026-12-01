@@ -11,6 +11,7 @@ target_sources(symsala-lib
         external/compare.cpp
         external/strings.cpp
         external/string_copy.cpp
+        external/operation.hpp
         external/scan.hpp
         external/fpclass.hpp
 

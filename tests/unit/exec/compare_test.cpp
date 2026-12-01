@@ -54,7 +54,7 @@ SYMSALA_TEST( unsigned_first_difference )
                 .expected = exec::RunResult::Exhausted,
             } );
             f.check_completed();
-            SYMSALA_CHECK( !f.state().comparison );
+            SYMSALA_CHECK( !f.state().external );
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.result_bits( f.state(), result_slot ),
                 .expected = entry.result,
@@ -144,7 +144,7 @@ SYMSALA_TEST( validates_after_difference )
             .expected = 6u,
         } );
         SYMSALA_CHECK_EQUAL( {
-            .actual = f.state().comparison->offset,
+            .actual = f.state().external->string_scan().offset,
             .expected = 1u,
         } );
     } );
@@ -196,7 +196,7 @@ SYMSALA_TEST( symbolic_length )
                 .actual = state.status(),
                 .expected = exec::State::Status::Completed,
             } );
-            SYMSALA_CHECK( !state.comparison );
+            SYMSALA_CHECK( !state.external );
             const auto value = f.result_bits( state, result_slot );
             equal += value == 0;
             less += value == 0xffffffffu;
@@ -245,7 +245,7 @@ SYMSALA_TEST( symbolic_bytes_and_replay )
             .actual = result,
             .expected = exec::RunResult::Covered,
         } );
-        SYMSALA_CHECK( !f.covered_state().comparison );
+        SYMSALA_CHECK( !f.covered_state().external );
         const auto &test = f.check_test();
         SYMSALA_CHECK_EQUAL( {
             .actual = input_decimal( test.concrete.inputs[ 0 ] ),
@@ -354,7 +354,7 @@ SYMSALA_TEST( address_wraparound )
         } );
         f.check_fault( { .expected = mem::FaultKind::OutOfBounds } );
         SYMSALA_CHECK_EQUAL( {
-            .actual = f.state().comparison->offset,
+            .actual = f.state().external->string_scan().offset,
             .expected = 1u,
         } );
         SYMSALA_CHECK_EQUAL( {
@@ -433,7 +433,7 @@ SYMSALA_TEST( invalid_signatures )
             .expected = exec::RunResult::Incomplete,
         } );
         f.check_incomplete();
-        SYMSALA_CHECK( !f.state().comparison );
+        SYMSALA_CHECK( !f.state().external );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.result_bits( f.state(), result_slot ),
             .expected = 0x12345678u,

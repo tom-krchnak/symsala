@@ -5,6 +5,7 @@
 #include "core/program.hpp"
 #include "expr/expr.hpp"
 #include "exec/path_cond.hpp"
+#include "exec/external/operation.hpp"
 #include "core/statistics.hpp"
 #include "utils/chunked.hpp"
 #include <mem/memory.hpp>
@@ -139,44 +140,6 @@ struct InputEvent
     std::string unsupported;
 };
 
-enum class ScanKind
-{
-    Memcmp,
-    Strlen,
-    Strchr,
-    Strrchr,
-    Strcmp,
-    Strncmp,
-    Strstr,
-    Strcpy,
-    Strncpy,
-};
-
-enum class CopyPhase
-{
-    Read,
-    Check,
-    Write,
-};
-
-struct ExternalScan
-{
-    ScanKind kind;
-
-    Expr destination;
-    Expr left;
-    Expr right;
-    Expr length;
-
-    Expr character;
-    Expr result;
-
-    u64 offset = 0;
-    u64 matched = 0;
-
-    CopyPhase copy_phase = CopyPhase::Read;
-};
-
 struct State
 {
     enum class Status
@@ -213,7 +176,7 @@ struct State
     std::vector< Frame > frames;
 
     util::Chunked< InputEvent > inputs;
-    opt< ExternalScan > comparison;
+    opt< ExternalOperation > external;
 
 
     Frame &frame() { return frames.back(); }
@@ -322,7 +285,7 @@ struct StateManager
             std::vector< Expr >{}.swap( state->statics );
             std::vector< Frame >{}.swap( state->frames );
             state->inputs = {};
-            state->comparison.reset();
+            state->external.reset();
         }
 
         _retired.clear();

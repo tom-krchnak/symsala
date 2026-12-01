@@ -8,35 +8,37 @@ namespace sala::sym::exec
 
 void Executor::external_step( State &state )
 {
-    ASSERT( state.comparison.has_value() );
+    ASSERT( state.external.has_value() );
     ASSERT( state.depth != std::numeric_limits< u64 >::max() );
 
     ++state.depth;
     if constexpr ( Statistics::enabled )
         ++_stats.eval.instructions;
 
-    switch ( state.comparison->kind )
+    if ( state.external->is_copy() )
+        return copy_step( state );
+
+    switch ( state.external->string_scan().kind )
     {
-        case ScanKind::Memcmp:
-        case ScanKind::Strcmp:
-        case ScanKind::Strncmp:
+        case StringKind::Memcmp:
+        case StringKind::Strcmp:
+        case StringKind::Strncmp:
             return compare_step( state );
-        case ScanKind::Strlen:
-        case ScanKind::Strchr:
-        case ScanKind::Strrchr:
+        case StringKind::Strlen:
+        case StringKind::Strchr:
+        case StringKind::Strrchr:
             return string_step( state );
-        case ScanKind::Strstr:
+        case StringKind::Strstr:
             return substring_step( state );
-        case ScanKind::Strcpy:
-        case ScanKind::Strncpy:
-            return copy_step( state );
     }
     UNREACHABLE();
 }
 
 void Executor::scan_next( State &state, bool matched )
 {
-    auto &index = matched ? state.comparison->matched : state.comparison->offset;
+    auto &index = matched
+        ? state.external->string_scan().matched
+        : state.external->offset();
     if ( index == _memory.layout().max() )
     {
         return fail( state, mem::OutOfBounds(
@@ -51,12 +53,12 @@ void Executor::scan_next( State &state, bool matched )
 
 void Executor::scan_finish( State &state, u64 bytes, const Expr &value )
 {
-    const auto destination = state.comparison->destination;
+    const auto destination = state.external->destination();
     for ( auto &arm : _memory.store( state, destination, bytes, value ) )
     {
         if ( arm.result.has_value() )
         {
-            arm.state->comparison.reset();
+            arm.state->external.reset();
             handle( *arm.state, eval::Advance{} );
         }
         else
@@ -69,16 +71,17 @@ void Executor::scan_finish( State &state, u64 bytes, const Expr &value )
 
 void Executor::string_step( State &state )
 {
-    const auto scan = *state.comparison;
+    const auto scan = state.external->string_scan();
     const auto bits = _memory.layout().ptr_bits;
     const auto bytes = bits / 8;
+
     scan_load( state, scan.left, scan.offset,
         [ & ]( State &reading, const Expr &byte )
         {
             const auto terminator = byte == _ctx.bv_zero( 8 );
             const auto address = scan.left + _ctx.bv_val( scan.offset, bits );
 
-            if ( scan.kind == ScanKind::Strlen )
+            if ( scan.kind == StringKind::Strlen )
             {
                 scan_branch( reading, terminator,
                     [ & ]( State &next ) { scan_next( next ); },
@@ -91,16 +94,16 @@ void Executor::string_step( State &state )
             }
 
             const auto match = byte == scan.character;
-            if ( scan.kind == ScanKind::Strrchr )
+            if ( scan.kind == StringKind::Strrchr )
             {
-                reading.comparison->result = ite( match,
+                reading.external->string_scan().result = ite( match,
                     address, scan.result ).simplify();
 
                 scan_branch( reading, terminator,
                     [ & ]( State &next ) { scan_next( next ); },
                     [ & ]( State &done )
                     {
-                        const auto result = done.comparison->result;
+                        const auto result = done.external->string_scan().result;
                         scan_finish( done, bytes, result );
                     } );
                 return;
@@ -118,7 +121,7 @@ void Executor::string_step( State &state )
 
 void Executor::substring_step( State &state )
 {
-    const auto scan = *state.comparison;
+    const auto scan = state.external->string_scan();
     const auto max = _memory.layout().max();
     if ( scan.matched > max - scan.offset )
     {
@@ -137,7 +140,7 @@ void Executor::substring_needle( State &state, const Expr &needle )
 {
     const auto examine_candidate = [ & ]( State &candidate )
     {
-        const auto scan = *candidate.comparison;
+        const auto scan = candidate.external->string_scan();
         scan_load( candidate, scan.left, scan.offset + scan.matched,
             [ & ]( State &examining, const Expr &byte )
             {
@@ -146,7 +149,7 @@ void Executor::substring_needle( State &state, const Expr &needle )
     };
     const auto found = [ & ]( State &done )
     {
-        const auto scan = *done.comparison;
+        const auto scan = done.external->string_scan();
         const auto bits = _memory.layout().ptr_bits;
 
         scan_finish( done, bits / 8,
@@ -176,7 +179,7 @@ void Executor::substring_mismatch( State &state, const Expr &byte )
 {
     const auto next_candidate = [ & ]( State &next )
     {
-        next.comparison->matched = 0;
+        next.external->string_scan().matched = 0;
         scan_next( next );
     };
     const auto not_found = [ & ]( State &done )

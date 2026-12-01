@@ -70,19 +70,17 @@ static void check_pointer_arguments( const sala::Function &function,
     check_arguments( function, call, widths );
 }
 
-static opt< ScanKind > scan_kind( std::string_view name )
+static opt< StringKind > string_kind( std::string_view name )
 {
-    constexpr std::pair< std::string_view, ScanKind > kinds[] =
+    constexpr std::pair< std::string_view, StringKind > kinds[] =
     {
-        { "memcmp", ScanKind::Memcmp },
-        { "strlen", ScanKind::Strlen },
-        { "strchr", ScanKind::Strchr },
-        { "strrchr", ScanKind::Strrchr },
-        { "strcmp", ScanKind::Strcmp },
-        { "strncmp", ScanKind::Strncmp },
-        { "strstr", ScanKind::Strstr },
-        { "strcpy", ScanKind::Strcpy },
-        { "strncpy", ScanKind::Strncpy },
+        { "memcmp", StringKind::Memcmp },
+        { "strlen", StringKind::Strlen },
+        { "strchr", StringKind::Strchr },
+        { "strrchr", StringKind::Strrchr },
+        { "strcmp", StringKind::Strcmp },
+        { "strncmp", StringKind::Strncmp },
+        { "strstr", StringKind::Strstr },
     };
 
     for ( const auto &[label, kind] : kinds )
@@ -173,8 +171,8 @@ void Executor::external_call( State &state, eval::Call &call )
 
         if ( name == "realloc" )
         {
-            return external_pointer_result(
-                _memory.reallocate( state, call.args[ 1 ], call.args[ 2 ] ), call.args[ 0 ] );
+            return external_pointer_result( _memory.reallocate(
+                state, call.args[ 1 ], call.args[ 2 ] ), call.args[ 0 ] );
         }
 
         const auto product = zext( call.args[ 1 ], bits ) * zext( call.args[ 2 ], bits );
@@ -191,17 +189,43 @@ void Executor::external_call( State &state, eval::Call &call )
             request, overflow ), call.args[ 0 ] );
     }
 
-    if ( const auto kind = scan_kind( name ) )
+    if ( name == "strcpy" || name == "strncpy" )
     {
         const auto bits = _memory.layout().ptr_bits;
-        const bool character = *kind == ScanKind::Strchr
-            || *kind == ScanKind::Strrchr;
-        const bool bounded = *kind == ScanKind::Memcmp
-            || *kind == ScanKind::Strncmp || *kind == ScanKind::Strncpy;
-        const bool comparison = *kind == ScanKind::Memcmp
-            || *kind == ScanKind::Strcmp || *kind == ScanKind::Strncmp;
+        const bool bounded = name == "strncpy";
+        check_pointer_arguments( _program.function( call.function ),
+            call, bits, bounded ? 4 : 3 );
 
-        const auto width_count = *kind == ScanKind::Strlen ? 2 : bounded ? 4 : 3;
+        CopyScan scan
+        {
+            .kind = bounded ? CopyKind::Strncpy : CopyKind::Strcpy,
+            .destination = call.args[ 0 ],
+            .target = call.args[ 1 ],
+            .source = call.args[ 2 ]
+        };
+
+        if ( bounded )
+            scan.length = call.args[ 3 ];
+
+        state.external.emplace( std::move( scan ) );
+
+        State *successors[] = { &state };
+        update_search( state, successors );
+        return;
+    }
+
+    if ( const auto kind = string_kind( name ) )
+    {
+        const auto bits = _memory.layout().ptr_bits;
+        const bool character = *kind == StringKind::Strchr
+            || *kind == StringKind::Strrchr;
+        const bool bounded = *kind == StringKind::Memcmp
+            || *kind == StringKind::Strncmp;
+        const bool comparison = *kind == StringKind::Memcmp
+            || *kind == StringKind::Strcmp || *kind == StringKind::Strncmp;
+
+        const auto width_count = *kind == StringKind::Strlen
+            ? 2 : bounded ? 4 : 3;
         std::vector< u32 > widths( width_count, bits );
 
         if ( character )
@@ -209,7 +233,7 @@ void Executor::external_call( State &state, eval::Call &call )
 
         check_arguments( _program.function( call.function ), call, widths );
 
-        ExternalScan scan
+        StringScan scan
         {
             .kind = *kind,
             .destination = call.args[ 0 ],
@@ -219,13 +243,13 @@ void Executor::external_call( State &state, eval::Call &call )
 
         if ( character )
             scan.character = call.args[ 2 ].extract( 7, 0 );
-        else if ( *kind != ScanKind::Strlen )
+        else if ( *kind != StringKind::Strlen )
             scan.right = call.args[ 2 ];
 
         if ( bounded )
             scan.length = call.args[ 3 ];
 
-        state.comparison = std::move( scan );
+        state.external.emplace( std::move( scan ) );
 
         State *successors[] = { &state };
         update_search( state, successors );

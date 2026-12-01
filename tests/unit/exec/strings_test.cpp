@@ -35,7 +35,7 @@ SYMSALA_TEST( lengths )
                 .expected = exec::RunResult::Exhausted,
             } );
             f.check_completed();
-            SYMSALA_CHECK( !f.state().comparison );
+            SYMSALA_CHECK( !f.state().external );
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.static_pointer( f.state(), result_slot ),
                 .expected = text.size(),
@@ -389,7 +389,7 @@ SYMSALA_TEST( symbolic_comparison_replay )
             .actual = input_decimal( f.check_test().concrete.inputs[ 0 ] ),
             .expected = "97",
         } );
-        SYMSALA_CHECK( !f.covered_state().comparison );
+        SYMSALA_CHECK( !f.covered_state().external );
     } );
 }
 
@@ -435,7 +435,7 @@ SYMSALA_TEST( symbolic_substring_candidates )
                 .actual = state.status(),
                 .expected = exec::State::Status::Completed,
             } );
-            SYMSALA_CHECK( !state.comparison );
+            SYMSALA_CHECK( !state.external );
             const auto base = *state.statics[ haystack ].numeral_u64();
             const auto pointer = f.static_pointer( state, result_slot );
             absent += pointer == 0;
@@ -622,7 +622,7 @@ SYMSALA_TEST( invalid_signatures )
             .expected = exec::RunResult::Incomplete,
         } );
         f.check_incomplete();
-        SYMSALA_CHECK( !f.state().comparison );
+        SYMSALA_CHECK( !f.state().external );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.result_bits( f.state(), result_slot ),
             .expected = 123u,
@@ -702,7 +702,7 @@ SYMSALA_TEST( dispatch_priority )
             .actual = result,
             .expected = exec::RunResult::Covered,
         } );
-        SYMSALA_CHECK( !f.covered_state().comparison );
+        SYMSALA_CHECK( !f.covered_state().external );
         SYMSALA_CHECK( f.check_test().concrete.inputs.empty() );
     } );
 }
@@ -740,7 +740,7 @@ SYMSALA_TEST( invalid_sources_and_buffers )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_fault( { .expected = mem::FaultKind::InvalidAccess } );
-        SYMSALA_CHECK( f.state().comparison );
+        SYMSALA_CHECK( f.state().external );
     } );
 }
 

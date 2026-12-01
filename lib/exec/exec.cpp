@@ -377,7 +377,7 @@ void Executor::execute()
         if ( state.status() != State::Status::Running )
             continue;
 
-        if ( state.comparison )
+        if ( state.external )
         {
             attempt( state, [ & ] { external_step( state ); } );
             continue;

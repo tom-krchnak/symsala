@@ -43,7 +43,7 @@ SYMSALA_TEST( copy_and_padding )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_completed();
-        SYMSALA_CHECK( !f.state().comparison );
+        SYMSALA_CHECK( !f.state().external );
         const auto base = *f.state().statics[ destination ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.static_pointer( f.state(), result_slot ),
@@ -337,7 +337,7 @@ SYMSALA_TEST( symbolic_bound )
                 .actual = state.status(),
                 .expected = exec::State::Status::Completed,
             } );
-            SYMSALA_CHECK( !state.comparison );
+            SYMSALA_CHECK( !state.external );
             const auto base = *state.statics[ destination ].numeral_u64();
             const auto first = *f.storage( state ).read( base ).value.numeral_u64();
             const auto second = *f.storage( state ).read( base + 1 ).value.numeral_u64();
@@ -442,7 +442,7 @@ SYMSALA_TEST( bad_result_after_copy )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_fault( { .expected = mem::FaultKind::InvalidAccess } );
-        SYMSALA_CHECK( f.state().comparison.has_value() );
+        SYMSALA_CHECK( f.state().external.has_value() );
         const auto base = *f.state().statics[ destination ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.storage( f.state() ).read( base ).value.numeral_u64(),

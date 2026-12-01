@@ -1,8 +1,5 @@
 target_sources(symsala-lib
     PRIVATE
-        branch.cpp
-        branch.hpp
-        branch_fold.cpp
         compare.cpp
         conversion.cpp
         exec.cpp
@@ -13,6 +10,12 @@ target_sources(symsala-lib
         string_copy.cpp
         scan.hpp
         state.hpp
+
+        branch/transitions.cpp
+        branch/transitions.hpp
+        branch/fold.cpp
+        branch/fold_analysis.hpp
+        branch/fold_analysis.cpp
 
         query/queries.cpp
         query/queries.hpp

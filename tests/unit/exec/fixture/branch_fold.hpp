@@ -19,6 +19,36 @@ struct BranchFoldFixture : FloatingConversionFixture
         u32 output;
     };
 
+    Shape extended_diamond( bool edge_copies )
+    {
+        const auto shape = diamond( Opcode::EXTEND, Modifier::UNSIGNED,
+            1, 4, true, 17, 29, 17, 29 );
+        for ( u32 side = 0; side < 2; ++side )
+        {
+            auto &function = program.function_ref( shape.main );
+            const auto byte = static_cast< u32 >( function.local_variables().size() );
+            function.push_back_local_variable().set_num_bytes( 1 );
+            const auto word = static_cast< u32 >( function.local_variables().size() );
+            function.push_back_local_variable().set_num_bytes( 4 );
+            const auto arm = side == 0 ? shape.left : shape.right;
+            function.basic_block_ref( arm ).pop_back_instruction();
+            function.basic_block_ref( arm ).pop_back_instruction();
+
+            emit( shape.main, arm, Opcode::COPY, "ll", { byte, side + 2 } );
+            emit( shape.main, arm, Opcode::EXTEND, "ll", { word, byte }, "u" );
+            const auto edge = edge_copies ? block( shape.main ) : arm;
+            if ( edge_copies )
+            {
+                emit( shape.main, arm, Opcode::JUMP );
+                program.function_ref( shape.main ).basic_block_ref( arm ).successor_ref( 0 ) = edge;
+                program.function_ref( shape.main ).basic_block_ref( edge ).push_back_successor( shape.join );
+            }
+            emit( shape.main, edge, Opcode::COPY, "ll", { 4, word } );
+            emit( shape.main, edge, Opcode::JUMP );
+        }
+        return shape;
+    }
+
     Shape diamond( Opcode opcode = Opcode::COPY, Modifier modifier = Modifier::NONE,
         u32 source_bytes = 4, u32 target_bytes = 4, bool initialize = true,
         u64 left_value = 0x12345678, u64 right_value = 0x76543210,

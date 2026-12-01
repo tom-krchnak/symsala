@@ -1,5 +1,6 @@
 #include "exec/exec.hpp"
 
+#include <algorithm>
 #include <limits>
 
 
@@ -31,96 +32,25 @@ u32 fold_arity( Opcode opcode )
 
 } // namespace
 
-opt< Executor::BranchFold > Executor::find_fold( ProgramLocation loc ) const
-{
-    const auto &function = _program.function( loc.func );
-    const auto &blocks = function.basic_blocks();
-    const auto &successors = blocks.at( loc.block ).successors();
-    if ( successors.size() != 2 || successors[ 0 ] == successors[ 1 ] )
-        return {};
-
-    BranchFold fold{ { successors[ 0 ], successors[ 1 ] }, 0, 0 };
-    for ( u32 side = 0; side < 2; ++side )
-    {
-        const auto index = fold.arms[ side ];
-        const bool invalid_arm = index >= blocks.size() || index == loc.block;
-        if ( invalid_arm )
-            return {};
-
-        const auto &arm = blocks[ index ];
-        const bool invalid_shape = arm.instructions().size() != 2
-            || arm.successors().size() != 1
-            || arm.instructions().back().opcode() != Opcode::JUMP
-            || !arm.instructions().back().operands().empty()
-            || !arm.instructions().back().descriptors().empty();
-        if ( invalid_shape )
-            return {};
-
-        const auto join = arm.successors()[ 0 ];
-        const bool invalid_join = join >= blocks.size() || join == loc.block
-            || join == fold.arms[ 0 ] || join == fold.arms[ 1 ]
-            || ( side != 0 && join != fold.join );
-        if ( invalid_join )
-            return {};
-
-        fold.join = join;
-
-        const auto &instr = arm.instructions()[ 0 ];
-        const auto arity = fold_arity( instr.opcode() );
-        const bool invalid_instruction = arity == 0
-            || instr.operands().size() != arity
-            || instr.descriptors().size() != arity
-            || instr.descriptors()[ 0 ] != Descriptor::LOCAL
-            || instr.operands()[ 0 ] >= function.local_variables().size()
-            || instr.modifier() == Modifier::FLOATING
-            || instr.modifier() == Modifier::FLOATING_UNORDERED;
-        if ( invalid_instruction )
-            return {};
-
-        const auto destination = instr.operands()[ 0 ];
-        if ( side != 0 && destination != fold.destination )
-            return {};
-
-        fold.destination = destination;
-
-        for ( u32 operand = 1; operand < arity; ++operand )
-        {
-            const auto id = instr.operands()[ operand ];
-            switch ( instr.descriptors()[ operand ] )
-            {
-                case Descriptor::LOCAL:
-                    if ( id >= function.local_variables().size() )
-                        return {};
-                    break;
-                case Descriptor::PARAMETER:
-                    if ( id >= function.parameters().size() )
-                        return {};
-                    break;
-                case Descriptor::STATIC:
-                    if ( id >= _program.statics().size() )
-                        return {};
-                    break;
-                case Descriptor::CONSTANT:
-                    if ( id >= _program.constants().size() )
-                        return {};
-                    break;
-                case Descriptor::FUNCTION:
-                default:
-                    return {};
-            }
-        }
-    }
-
-    return fold;
-}
-
-opt< Expr > Executor::fold_value( const State &state, const Instr &instr )
+opt< Expr > Executor::fold_value( const State &state, const Instr &instr,
+    view< Temporary > temporaries, std::vector< FoldInput > &inputs )
 {
     const auto read = [ & ]( u32 operand ) -> opt< Expr >
     {
         const auto id = instr.operands()[ operand ];
+        const auto descriptor = instr.descriptors()[ operand ];
+        if ( descriptor == Descriptor::LOCAL )
+        {
+            for ( const auto &temporary : temporaries )
+                if ( temporary.local == id )
+                    return temporary.value;
+        }
+        for ( const auto &input : inputs )
+            if ( input.descriptor == descriptor && input.index == id )
+                return input.value;
+
         const Expr *address = nullptr;
-        switch ( instr.descriptors()[ operand ] )
+        switch ( descriptor )
         {
             case Descriptor::LOCAL:
                 address = &state.frame().locals().at( id ); break;
@@ -140,7 +70,10 @@ opt< Expr > Executor::fold_value( const State &state, const Instr &instr )
         if ( bytes == 0 || bytes > std::numeric_limits< u32 >::max() / 8 )
             return {};
 
-        return _memory.probe_load( state, *address, bytes );
+        const auto value = _memory.probe_load( state, *address, bytes );
+        if ( value )
+            inputs.push_back( { descriptor, id, *value } );
+        return value;
     };
 
     const auto source = read( 1 );
@@ -222,33 +155,68 @@ bool Executor::fold_branch( State &state, const eval::Branch &branch )
 bool Executor::fold_diamond( State &state, const eval::Branch &branch )
 {
     const auto func = state.frame().loc.func;
-    const auto fold = find_fold( state.frame().loc );
+    const auto fold = _branch_folds.find( state.frame().loc );
 
     const bool unsupported = !fold
         || branch.condition.is_true() || branch.condition.is_false()
-        || state.depth > std::numeric_limits< u64 >::max() - 2;
+        || state.depth > std::numeric_limits< u64 >::max() - fold->cost;
     if ( unsupported )
         return false;
 
-    if ( branch.false_block != fold->arms[ 0 ]
-            || branch.true_block != fold->arms[ 1 ] )
+    const bool mismatched_arms = branch.false_block != fold->arms[ 0 ]
+        || branch.true_block != fold->arms[ 1 ];
+    if ( mismatched_arms )
         return false;
 
-    const auto left = fold_value( state, _program.block(
-        func, fold->arms[ 0 ] ).instructions()[ 0 ] );
-    if ( !left )
-        return false;
+    std::vector< FoldInput > inputs;
+    std::array< opt< Expr >, 2 > values;
+    for ( u32 side = 0; side < 2; ++side )
+    {
+        std::vector< Temporary > temp;
+        const auto evaluate = [ & ]( u32 block ) -> bool
+        {
+            const auto &instructions = _program.block( func, block ).instructions();
+            for ( std::size_t i = 0; i + 1 < instructions.size(); ++i )
+            {
+                const auto &instr = instructions[ i ];
+                const auto value = fold_value( state, instr, temp, inputs );
+                if ( !value )
+                    return false;
 
-    const auto right = fold_value( state, _program.block(
-        func, fold->arms[ 1 ] ).instructions()[ 0 ] );
-    if ( !right )
-        return false;
+                const auto dest = instr.operands()[ 0 ];
+                const auto bytes = _program.locals( func )[ dest ].num_bytes();
 
-    const auto result = ite( branch.condition, *right, *left ).simplify();
+                const auto &local = state.frame().locals()[ dest ];
+                if ( !_memory.probe_store( state, local, bytes, *value ) )
+                    return false;
+
+                auto previous = std::find_if( temp.begin(), temp.end(),
+                    [ & ]( const auto &entry ) { return entry.local == dest; } );
+
+                if ( previous == temp.end() )
+                    temp.push_back( Temporary{ dest, *value } );
+                else
+                    previous->value = *value;
+
+                values[ side ] = *value;
+            }
+
+            return true;
+        };
+
+        const bool failed = !evaluate( fold->arms[ side ] )
+            || ( fold->edges[ side ] != fold->join
+                && !evaluate( fold->edges[ side ] ) );
+        if ( failed )
+            return false;
+    }
+
+    const auto result = ite( branch.condition,
+        *values[ 1 ], *values[ 0 ] ).simplify();
     const auto bytes = _program.locals( func )[ fold->destination ].num_bytes();
 
-    auto memory = _memory.probe_store( state, state.frame().locals()
-        .at( fold->destination ), bytes, result );
+    const auto &local = state.frame().locals().at( fold->destination );
+    auto memory = _memory.probe_store( state, local, bytes, result );
     if ( !memory )
         return false;
 
@@ -257,10 +225,10 @@ bool Executor::fold_diamond( State &state, const eval::Branch &branch )
         return false;
 
     state.mem = std::move( *memory );
-    state.depth += 2;
+    state.depth += fold->cost;
 
     if constexpr ( Statistics::enabled )
-        _stats.eval.instructions += 2;
+        _stats.eval.instructions += fold->cost;
 
     jump( state, fold->join );
     return true;

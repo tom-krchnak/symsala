@@ -78,6 +78,30 @@ SYMSALA_TEST( scalar_diamonds )
     } );
 }
 
+SYMSALA_TEST( bounded_sequences_and_phi_edges )
+{
+    const std::array modes = { false, true };
+    for_subtests( combinations( pointer_widths, modes ),
+        [ & ]( u32 pointer_bits, bool edge_copies )
+    {
+        BranchFoldFixture ordinary( pointer_bits );
+        BranchFoldFixture folded( pointer_bits );
+        ordinary.config.fold_branches = false;
+        ordinary.extended_diamond( edge_copies );
+        folded.extended_diamond( edge_copies );
+
+        SYMSALA_CHECK( ordinary.run() == exec::RunResult::Exhausted );
+        SYMSALA_CHECK( folded.run() == exec::RunResult::Exhausted );
+        SYMSALA_CHECK( ordinary.executor->num_states() == 2 );
+        SYMSALA_CHECK( folded.executor->num_states() == 1 );
+        folded.check_completed();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = folded.state().depth,
+            .expected = ordinary.state().depth
+        } );
+    } );
+}
+
 SYMSALA_TEST( constant_sources )
 {
     for_subtests( combinations( pointer_widths ),

@@ -1,4 +1,7 @@
 #include "exec/exec.hpp"
+#include "exec/fpclass.hpp"
+
+#include <array>
 
 #include <string_view>
 #include <utility>
@@ -103,6 +106,32 @@ void Executor::external_call( State &state, eval::Call &call )
 
         _states.set_status( state, status );
         update_search( state, {} );
+
+        return;
+    }
+
+    if ( name == "__llvm_intrinsic__is_fpclass_32"
+        || name == "__llvm_intrinsic__is_fpclass_64" )
+    {
+        const auto width = name == "__llvm_intrinsic__is_fpclass_32" ? 32u : 64u;
+        const std::array widths{ _memory.layout().ptr_bits, width, 32u };
+        check_arguments( _program.function( call.function ), call, widths );
+
+        const auto mask = call.args[ 2 ].numeral_u64();
+        if ( !mask || *mask > 0x3ff )
+            throw UNSUPPORTED( name, " requires a constant 10-bit class mask" );
+
+        const auto value = floating_class( call.args[ 1 ], *mask );
+        for ( auto &outcome : _memory.store( state, call.args[ 0 ], 1, value ) )
+        {
+            if ( outcome.result.has_value() )
+                handle( *outcome.state, eval::Advance{} );
+            else
+            {
+                fail( *outcome.state, std::move( outcome.result.error() ),
+                    std::move( outcome.guard ) );
+            }
+        }
 
         return;
     }

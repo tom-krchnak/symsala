@@ -5,6 +5,7 @@ target_sources(symsala-lib
         exec.cpp
         exec.hpp
         external.cpp
+        fpclass.hpp
         path_cond.hpp
         strings.cpp
         string_copy.cpp

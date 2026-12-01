@@ -16,6 +16,18 @@ enum class AnalysisResult
     Incomplete,
 };
 
+inline const char *to_string( AnalysisResult result )
+{
+    switch ( result )
+    {
+        case AnalysisResult::Exhausted:  return "exhausted";
+        case AnalysisResult::Covered:    return "covered";
+        case AnalysisResult::Incomplete: return "incomplete";
+    }
+
+    UNREACHABLE( "invalid analysis result" );
+}
+
 struct CoverageHit
 {
     u32 state;

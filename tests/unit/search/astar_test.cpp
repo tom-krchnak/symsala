@@ -3,12 +3,28 @@
 #include "search/target_distances.hpp"
 #include "search/astar.hpp"
 
+#include <string_view>
+
 namespace sala::sym::test
 {
 
 using search::TargetDistances;
 
 constexpr static auto inf = TargetDistances::infinity;
+
+SYMSALA_TEST( strategy_names )
+{
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( search::to_string( search::Strategy::DFS ) ),
+        .expected = "dfs",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( search::to_string( search::Strategy::AStar ) ),
+        .expected = "astar",
+    } );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        search::to_string( static_cast< search::Strategy >( 99 ) ) );
+}
 
 SYMSALA_TEST( cfg_target_distance )
 {

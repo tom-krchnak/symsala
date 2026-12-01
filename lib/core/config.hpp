@@ -6,6 +6,7 @@
 #include "output/config.hpp"
 #include "search/types.hpp"
 #include "smt_be/types.hpp"
+#include "trace/config.hpp"
 #include "utils/string.hpp"
 
 
@@ -39,6 +40,7 @@ struct ExecConfig
     bool fold_branches = true;
 
     output::Config output;
+    trace::Config trace;
 
     AnalysisRequest analysis = Verification{};
 };
@@ -68,6 +70,9 @@ inline const ExecConfig &verify_config(
     if ( config.alloc_failure != AllocFail::Never
             && config.alloc_failure != AllocFail::MayFail )
         throw UNSUPPORTED( "allocation-failure policy" );
+
+    if ( config.trace.enabled() )
+        config.trace.validate();
 
     const auto &output = config.output;
 

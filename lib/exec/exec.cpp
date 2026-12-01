@@ -31,8 +31,28 @@ RunResult Executor::run()
 
     verify_config( _config, _program );
 
+    const auto finish_trace = [ & ]( std::string_view outcome,
+        std::string_view reason = {} )
+    {
+        _states.observe( nullptr );
+        _queries.observe( nullptr );
+        if ( _trace )
+            _trace->finish( outcome, _stats, reason );
+    };
+
     try
     {
+        if ( _config.trace.enabled() )
+        {
+            const auto target = _analysis.request().cover_error_call()
+                ? _analysis.request().coverage().target : std::string_view{};
+            _trace = make_ptr< trace::Recorder >( _config.trace, _program,
+                search::to_string( _config.search.strategy ), target );
+
+            _states.observe( _trace.get() );
+            _queries.observe( _trace.get() );
+        }
+
         if ( _config.output.enabled )
         {
             auto target = _analysis.request().cover_error_call()
@@ -46,6 +66,7 @@ RunResult Executor::run()
         init();
         execute();
         _analysis.finish( result( _states ) );
+        finish_trace( to_string( _analysis.result() ) );
     }
     catch ( const output::Failure &error )
     {
@@ -53,12 +74,20 @@ RunResult Executor::run()
             _analysis.generation_failed( error.what() );
 
         _analysis.finish( AnalysisResult::Incomplete );
+        finish_trace( "failed", error.what() );
 
+        throw;
+    }
+    catch ( const std::exception &error )
+    {
+        _analysis.finish( AnalysisResult::Incomplete );
+        finish_trace( "failed", error.what() );
         throw;
     }
     catch ( ... )
     {
         _analysis.finish( AnalysisResult::Incomplete );
+        finish_trace( "failed", "non-standard exception" );
         throw;
     }
 
@@ -126,6 +155,9 @@ void Executor::init()
 
 void Executor::reset()
 {
+    _states.observe( nullptr );
+    _queries.observe( nullptr );
+    _trace.reset();
     _search.reset();
     _output.reset();
     _analysis.reset( _config.analysis, _config.output.generate_tests );
@@ -219,6 +251,8 @@ void Executor::init_program( State &initial )
     enter( initial, _program.initial_index(), {}, initial.new_scope() );
 
     _search->start( initial );
+    if ( _trace )
+        _trace->enqueued( initial, _search->size() );
     record_pending();
 }
 
@@ -366,6 +400,11 @@ void Executor::update_search( const State &state, view< State * > successors )
 {
     _search->update( state, successors );
     record_pending();
+    if ( _trace )
+    {
+        for ( const auto *successor : successors )
+            _trace->enqueued( *successor, _search->size() );
+    }
 }
 
 void Executor::execute()
@@ -375,6 +414,9 @@ void Executor::execute()
         _states.release_terminal_payloads();
 
         State &state = _search->take();
+        if ( _trace )
+            _trace->selected( state, _search->size() );
+
         if ( state.status() != State::Status::Running )
             continue;
 

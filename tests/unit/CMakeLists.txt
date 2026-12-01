@@ -23,6 +23,7 @@ add_subdirectory(expr)
 add_subdirectory(mem)
 add_subdirectory(search)
 add_subdirectory(tools)
+add_subdirectory(trace)
 add_subdirectory(utils)
 
 add_custom_target(symsala-unit-tests
@@ -90,6 +91,7 @@ add_custom_target(symsala-unit-tests
         search-astar-test
 
         symsala-output-test
+        trace-recorder-test
         utils-string-test
         utils-chunked-test
 )

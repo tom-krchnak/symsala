@@ -2,6 +2,8 @@
 
 #include "core/error.hpp"
 
+#include <charconv>
+#include <cstdint>
 #include <string>
 
 
@@ -18,6 +20,9 @@ inline const char *usage()
         "  --data-model model   LP64 or ILP32 (required with --generate-tests)\n"
         "  --search strategy    dfs (default) or astar (requires an error-call property)\n"
         "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
+        "  --trace file         Write an exclusive-create bounded diagnostic JSONL trace\n"
+        "  --trace-events N     Payload event limit, 1..1000000 (default: 10000)\n"
+        "  --trace-memory-bytes N  Raw page-backed frame bytes per snapshot, 0..256 (default: 0)\n"
         "  --verbose            Print execution details and enabled statistics\n"
         "  --help               Show this help and exit\n";
 }
@@ -30,6 +35,9 @@ struct Options
     std::string source;
     std::string alloc_failure;
     std::string search;
+    std::string trace;
+    std::uint64_t trace_events = 10000;
+    unsigned trace_memory_bytes = 0;
 
     unsigned data_bits = 0;
 
@@ -41,6 +49,8 @@ struct Options
 inline Options parse_options( int argc, char **argv )
 {
     Options opts;
+    bool trace_events_seen = false;
+    bool trace_memory_seen = false;
 
     for ( int i = 1; i < argc; ++i )
     {
@@ -58,6 +68,21 @@ inline Options parse_options( int argc, char **argv )
                 throw ERROR( arg, ": missing value" );
 
             v = argv[ ++i ];
+        };
+
+        const auto count = [ & ]( std::uint64_t low, std::uint64_t high )
+        {
+            std::string text;
+            value( text );
+
+            std::uint64_t parsed = 0;
+            const auto last = text.data() + text.size();
+            const auto result = std::from_chars( text.data(), last, parsed );
+            if ( result.ec != std::errc{} || result.ptr != text.data() + text.size()
+                    || parsed < low || parsed > high )
+                throw ERROR( arg, ": invalid bounded count" );
+
+            return parsed;
         };
 
         if ( arg == "--property" )
@@ -90,6 +115,24 @@ inline Options parse_options( int argc, char **argv )
             if ( opts.alloc_failure != "never" && opts.alloc_failure != "may-fail" )
                 throw ERROR( "--allocation-failure expects never or may-fail" );
         }
+        else if ( arg == "--trace" )
+            value( opts.trace );
+        else if ( arg == "--trace-events" )
+        {
+            if ( trace_events_seen )
+                throw ERROR( "duplicate --trace-events" );
+
+            trace_events_seen = true;
+            opts.trace_events = count( 1, 1000000 );
+        }
+        else if ( arg == "--trace-memory-bytes" )
+        {
+            if ( trace_memory_seen )
+                throw ERROR( "duplicate --trace-memory-bytes" );
+
+            trace_memory_seen = true;
+            opts.trace_memory_bytes = count( 0, 256 );
+        }
         else if ( arg == "--generate-tests" )
             opts.generate_tests = true;
         else if ( arg == "--verbose" )
@@ -106,6 +149,8 @@ inline Options parse_options( int argc, char **argv )
     {
         if ( opts.input.empty() )
             throw ERROR( usage() );
+        if ( opts.trace.empty() && ( trace_events_seen || trace_memory_seen ) )
+            throw ERROR( "trace capture controls require --trace" );
 
         if ( opts.generate_tests && ( opts.property.empty() || opts.source.empty() || !opts.data_bits ) )
             throw ERROR( "--generate-tests requires --property, --source, and --data-model" );

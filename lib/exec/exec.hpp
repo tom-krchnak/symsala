@@ -137,6 +137,16 @@ private:
     void external_call( State &, eval::Call & );
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );
     void external_step( State & );
+
+    void output_step( State & );
+    void output_string( State & );
+    void output_conversion( State &, const Expr & );
+    void output_argument_conversion( State &, const Expr & );
+    void output_integer_argument( State & );
+    void output_string_argument( State & );
+    void output_count( State &, const Expr & );
+    void output_finish( State & );
+
     void compare_step( State & );
     void compare_check( State & );
     void compare_read( State & );

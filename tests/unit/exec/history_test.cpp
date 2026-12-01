@@ -45,16 +45,16 @@ SYMSALA_TEST( ordered_histories )
         for ( unsigned i = 0; i < 260; ++i )
         {
             parent.inputs.push_back( exec::InputEvent{ {}, bits,
-                f.ctx.bv_val( i, bits ), {}, i == 129 ? "effect" : "" } );
+                f.ctx.bv_val( i, bits ), {}, false, i == 129 ? "effect" : "" } );
         }
 
         auto child = parent;
         SYMSALA_CHECK( &parent.inputs[ 129 ] == &child.inputs[ 129 ] );
 
         child.inputs.push_back( exec::InputEvent{ {}, bits,
-            f.ctx.bv_val( 777, bits ), {}, "child" } );
+            f.ctx.bv_val( 777, bits ), {}, false, "child" } );
         parent.inputs.push_back( exec::InputEvent{ {}, bits,
-            f.ctx.bv_val( 888, bits ), {}, "parent" } );
+            f.ctx.bv_val( 888, bits ), {}, false, "parent" } );
 
         unsigned i = 0;
         for ( const auto &event : child.inputs )

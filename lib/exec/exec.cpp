@@ -1,5 +1,6 @@
 #include "exec/exec.hpp"
 #include "exec/branch/transitions.hpp"
+#include "exec/external/replay.hpp"
 #include "core/experiments.hpp"
 
 #include "search/search.hpp"
@@ -561,23 +562,33 @@ void Executor::generate_test( const State &state )
 {
     try
     {
+        const auto path = state.path_cond.constraints();
+        std::vector< const InputEvent * > inputs;
         std::vector< Expr > terms;
-        terms.reserve( state.inputs.size() );
         for ( const auto &event : state.inputs )
         {
+            if ( event.is_opaque_result() )
+            {
+                if ( !opaque_result_independent( _ctx, _queries, path, event.value ) )
+                    throw EXEC_ERROR( "testcase cannot replay ", event.unsupported );
+
+                continue;
+            }
+
             if ( !event.unsupported.empty() )
                 throw EXEC_ERROR( "testcase cannot replay ", event.unsupported );
             if ( !event.type || !input_info( *event.type, _memory.layout().ptr_bits ).replayable )
                 throw EXEC_ERROR( "testcase contains a non-replayable input effect" );
-        }
-        for ( const auto &event : state.inputs )
-            terms.push_back( event.value );
 
-        const auto path = state.path_cond.constraints();
+            inputs.push_back( &event );
+            terms.push_back( event.value );
+        }
+
         std::vector< Expr > replay_path;
 
-        for ( const auto &event : state.inputs )
+        for ( const auto *input : inputs )
         {
+            const auto &event = *input;
             const auto nan = replay_nan_bits( *event.type );
             if ( !nan )
                 continue;
@@ -606,14 +617,14 @@ void Executor::generate_test( const State &state )
         ASSERT( values.has_value(),
             "testcase extraction returned UNSAT for a confirmed satisfiable path" );
 
-        ASSERT( values.value().size() == state.inputs.size(),
+        ASSERT( values.value().size() == inputs.size(),
             "model returned the wrong number of testcase inputs" );
 
         ConcreteTestCase test_case;
-        for ( std::size_t i = 0; i < state.inputs.size(); ++i )
+        for ( std::size_t i = 0; i < inputs.size(); ++i )
         {
             const auto &value = values.value()[ i ];
-            const auto &event = state.inputs[ i ];
+            const auto &event = *inputs[ i ];
             const auto info = input_info( *event.type, _memory.layout().ptr_bits );
             ASSERT( event.width == info.width && value.is_bv()
                 && value.width() == event.width && value.is_numeral(),

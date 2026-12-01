@@ -3,10 +3,29 @@
 #include "fixture/helpers.hpp"
 #include "fixture/executor.hpp"
 
+#include <string_view>
 #include <utility>
 
 namespace sala::sym::test
 {
+
+SYMSALA_TEST( run_result_names )
+{
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( to_string( exec::RunResult::Exhausted ) ),
+        .expected = "exhausted",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( to_string( exec::RunResult::Covered ) ),
+        .expected = "covered",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( to_string( exec::RunResult::Incomplete ) ),
+        .expected = "incomplete",
+    } );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        to_string( static_cast< exec::RunResult >( 99 ) ) );
+}
 
 SYMSALA_TEST( modifier_strings )
 {

@@ -37,6 +37,7 @@ struct ExecConfig
 
     AllocFail alloc_failure = AllocFail::Never;
     bool fold_branches = true;
+    bool infer_complementary_branch = false;
 
     output::Config output;
 

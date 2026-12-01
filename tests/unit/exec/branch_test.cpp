@@ -64,6 +64,32 @@ SYMSALA_TEST( both_feasible_arms )
     } );
 }
 
+SYMSALA_TEST( complementary_check_reuses_prefix )
+{
+    for ( const bool constrained : { false, true } )
+    {
+        BranchFixture f;
+        if ( constrained )
+        {
+            f.state->path_cond.add( f.condition );
+            const auto sat = f.queries.may_be_true_on_path( f.ctx.TRUE, f.state->path_cond );
+            SYMSALA_CHECK( sat.has_value() && sat.value() );
+        }
+
+        exec::BranchTransitions transitions( f.states, f.queries, true );
+        const auto arms = transitions.apply( *f.state,
+            exec::eval::Branch{ f.condition, f.false_block, f.true_block } );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = constrained ? 1u : 2u
+        } );
+        SYMSALA_CHECK( arms.back().block == f.true_block );
+        for ( const auto &arm : arms )
+            SYMSALA_CHECK( !arm.failure && f.proves( *arm.state, arm.guard ) );
+    }
+}
+
 SYMSALA_TEST( independent_forks )
 {
     BranchFixture f;

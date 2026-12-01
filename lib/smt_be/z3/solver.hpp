@@ -44,11 +44,24 @@ struct Z3_Solver final : backend::Solver
 
     void prepare_model_terms( view< ExprHandle > ) override {}
 
-    SolverStatus check() override
+    bool supports_assumptions() const override { return true; }
+
+    SolverStatus check_assuming( ExprHandle assertion ) override
+    {
+        return check_impl( &assertion );
+    }
+
+    SolverStatus check() override { return check_impl( nullptr ); }
+
+    SolverStatus check_impl( const ExprHandle *assertion )
     {
         try
         {
-            switch ( _solver.check() )
+            z3::expr_vector assumptions( _solver.ctx() );
+            if ( assertion )
+                assumptions.push_back( z3::expr( _solver.ctx(), ast( *assertion ) ) );
+
+            switch ( assertion ? _solver.check( assumptions ) : _solver.check() )
             {
                 case z3::sat:       _status = SolverStatus::SAT;     break;
                 case z3::unsat:     _status = SolverStatus::UNSAT;   break;

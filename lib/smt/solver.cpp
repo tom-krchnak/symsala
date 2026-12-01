@@ -159,6 +159,19 @@ SolverStatus Solver::check()
         throw;
     }
 }
+
+bool Solver::supports_assumptions() const
+{
+    return _impl->supports_assumptions();
+}
+
+SolverStatus Solver::check_assuming( const Expr &condition )
+{
+    ASSERT( _ctx == &condition.ctx() && condition.is_bool() );
+    ASSERT( supports_assumptions() );
+    return _impl->check_assuming( condition._handle );
+}
+
 std::string Solver::reason_unknown() const
 {
     return _impl->reason_unknown();

@@ -6,6 +6,8 @@
 #include "smt/error.hpp"
 #include "utils/string.hpp"
 
+#include <functional>
+
 
 namespace sala::sym::test
 {
@@ -29,6 +31,8 @@ struct QueryFaults
 {
     void hit( QueryStage current )
     {
+        if ( before_stage )
+            before_stage( current );
         if ( stage != current )
             return;
 
@@ -45,6 +49,7 @@ struct QueryFaults
         throw smt::BackendFailure( reason );
     }
 
+    std::function< void( QueryStage ) > before_stage;
     QueryStage stage = QueryStage::None;
     exec::QueryFailureKind kind = exec::QueryFailureKind::Failure;
     std::string reason = "injected failure";

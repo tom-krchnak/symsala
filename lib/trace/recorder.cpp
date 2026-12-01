@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <fcntl.h>
 #include <limits>
@@ -140,7 +141,13 @@ struct Recorder::Impl
     bool finished = false;
     bool truncated = false;
     u64 events = 0;
+    u64 observed_events = 0;
+    u64 skipped_events = 0;
+    u64 query_sequence = 0;
+    u64 queries_completed = 0;
+    u64 query_time_ns = 0;
     u64 sequence = 0;
+    std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     opt< u32 > dispatch;
 
     Impl( const Config &config, const Program &program,
@@ -170,13 +177,15 @@ struct Recorder::Impl
             write( {
                 { "type", "run_begin" },
                 { "format", "symsala-diagnostic-trace" },
-                { "version", 1 },
+                { "version", 2 },
                 { "search", clipped( search ) },
                 { "target", clipped( target ) },
                 { "pointer_bits", program.num_cpu_bits() },
                 { "entry", program.entry_index() },
                 { "functions", number( program.functions().size() ) },
                 { "event_limit", number( config.max_events ) },
+                { "skip_events", number( config.skip_events ) },
+                { "partial_history", config.skip_events != 0 },
                 { "memory_bytes", config.memory_bytes },
                 { "statistics_enabled", Statistics::enabled }
             } );
@@ -224,27 +233,80 @@ struct Recorder::Impl
         }
     }
 
+    object progress() const
+    {
+        const auto elapsed = std::chrono::duration_cast< std::chrono::nanoseconds >(
+            std::chrono::steady_clock::now() - started ).count();
+        return {
+            { "elapsed_ns", number( elapsed ) },
+            { "queries_started", number( query_sequence ) },
+            { "queries_completed", number( queries_completed ) },
+            { "query_time_ns", number( query_time_ns ) }
+        };
+    }
+
+    bool completed_query( u64 elapsed ) noexcept
+    {
+        const auto maximum = std::numeric_limits< u64 >::max();
+        if ( queries_completed == maximum || elapsed > maximum - query_time_ns )
+        {
+            encoding_error = true;
+            return false;
+        }
+        ++queries_completed;
+        query_time_ns += elapsed;
+        return true;
+    }
+
     template< typename Build >
-    void event( Build &&build ) noexcept
+    bool event( Build &&build ) noexcept
     {
         if ( failed() || finished )
-            return;
+            return false;
+
+        if ( observed_events == std::numeric_limits< u64 >::max() )
+        {
+            encoding_error = true;
+            return false;
+        }
+
+        ++observed_events;
+        if ( skipped_events < config.skip_events )
+        {
+            ++skipped_events;
+            return false;
+        }
 
         if ( events >= config.max_events )
         {
             truncated = true;
-            return;
+            return false;
         }
 
         try
         {
-            write( build() );
+            auto record = build();
+            record[ "event" ] = number( observed_events );
+            record[ "progress" ] = progress();
+            write( std::move( record ) );
+            if ( failed() )
+                return false;
+
             ++events;
+            return true;
         }
         catch ( ... )
         {
             encoding_error = true;
+            return false;
         }
+    }
+
+    boost::json::value dispatch_state() const
+    {
+        return dispatch
+            ? boost::json::value( number( *dispatch ) )
+            : boost::json::value( nullptr );
     }
 
     struct MemoryBudget
@@ -506,23 +568,52 @@ void Recorder::enqueued( const exec::State &state, u64 pending_after ) noexcept
     } );
 }
 
+exec::QueryToken Recorder::query_started( exec::QueryKind kind,
+    view< Expr > terms, u64 assumptions ) noexcept
+{
+    if ( _impl->query_sequence == std::numeric_limits< u64 >::max() )
+    {
+        _impl->encoding_error = true;
+        return {};
+    }
+
+    exec::QueryToken token{ .id = ++_impl->query_sequence };
+    token.start_recorded = _impl->event( [ & ]
+    {
+        return object{
+            { "type", "query_start" },
+            { "query", number( token.id ) },
+            { "kind", query_name( kind ) },
+            { "assumptions", number( assumptions ) },
+            { "term_count", number( terms.size() ) },
+            { "dispatch_state", _impl->dispatch_state() },
+            { "terms", expressions( terms ) }
+        };
+    } );
+
+    return token;
+}
+
 void Recorder::query( const exec::QueryObservation &query ) noexcept
 {
+    if ( !_impl->completed_query( query.elapsed_ns ) )
+        return;
+
     _impl->event( [ & ]
     {
         object record{
-            { "type", "query" },
+            { "type", "query_end" },
+            { "query", number( query.token.id ) },
+            { "start_recorded", query.token.start_recorded },
             { "kind", query_name( query.kind ) },
             { "outcome", outcome_name( query.outcome ) },
             { "elapsed_ns", number( query.elapsed_ns ) },
             { "assumptions", number( query.assumptions ) },
             { "term_count", number( query.terms.size() ) },
-            { "reason", clipped( query.reason ) }
+            { "reason", clipped( query.reason ) },
+            { "dispatch_state", _impl->dispatch_state() },
+            { "terms", expressions( query.terms ) }
         };
-        record[ "dispatch_state" ] = _impl->dispatch
-            ? boost::json::value( number( *_impl->dispatch ) )
-            : boost::json::value( nullptr );
-        record[ "terms" ] = expressions( query.terms );
 
         return record;
     } );
@@ -542,9 +633,12 @@ void Recorder::finish( std::string_view result, const Statistics &stats,
             { "result", clipped( result ) },
             { "reason", clipped( reason ) },
             { "events", number( _impl->events ) },
+            { "observed_events", number( _impl->observed_events ) },
+            { "skipped_events", number( _impl->skipped_events ) },
             { "truncated", _impl->truncated },
             { "instructions", number( stats.eval.instructions ) },
-            { "queries", number( stats.solver.queries ) }
+            { "queries", number( stats.solver.queries ) },
+            { "progress", _impl->progress() }
         } );
     }
     catch ( ... )

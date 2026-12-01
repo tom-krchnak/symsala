@@ -83,6 +83,10 @@ static QueryResult< T > measure_query( SolverStatistics &stats,
             return run_query< T >( std::forward< Action >( action ) );
     }
 
+    const auto token = observer
+        ? observer->query_started( kind, terms, assumptions )
+        : QueryToken{};
+
     using clock = std::chrono::steady_clock;
     const auto start = clock::now();
     auto result = run_query< T >( std::forward< Action >( action ) );
@@ -123,7 +127,7 @@ static QueryResult< T > measure_query( SolverStatistics &stats,
         observer->query( { kind, query_outcome( result ), terms, assumptions,
             static_cast< u64 >( elapsed ), result.is_failure()
                 ? std::string_view( result.failure().reason )
-                : std::string_view{} } );
+                : std::string_view{}, token } );
     }
     return result;
 }

@@ -22,6 +22,7 @@ inline const char *usage()
         "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
         "  --trace file         Write an exclusive-create bounded diagnostic JSONL trace\n"
         "  --trace-events N     Payload event limit, 1..1000000 (default: 10000)\n"
+        "  --trace-skip-events N  Skip 0..1000000000 payload events before capture (default: 0)\n"
         "  --trace-memory-bytes N  Raw page-backed frame bytes per snapshot, 0..256 (default: 0)\n"
         "  --verbose            Print execution details and enabled statistics\n"
         "  --help               Show this help and exit\n";
@@ -37,6 +38,7 @@ struct Options
     std::string search;
     std::string trace;
     std::uint64_t trace_events = 10000;
+    std::uint64_t trace_skip_events = 0;
     unsigned trace_memory_bytes = 0;
 
     unsigned data_bits = 0;
@@ -50,6 +52,7 @@ inline Options parse_options( int argc, char **argv )
 {
     Options opts;
     bool trace_events_seen = false;
+    bool trace_skip_seen = false;
     bool trace_memory_seen = false;
 
     for ( int i = 1; i < argc; ++i )
@@ -125,6 +128,14 @@ inline Options parse_options( int argc, char **argv )
             trace_events_seen = true;
             opts.trace_events = count( 1, 1000000 );
         }
+        else if ( arg == "--trace-skip-events" )
+        {
+            if ( trace_skip_seen )
+                throw ERROR( "duplicate --trace-skip-events" );
+
+            trace_skip_seen = true;
+            opts.trace_skip_events = count( 0, 1000000000 );
+        }
         else if ( arg == "--trace-memory-bytes" )
         {
             if ( trace_memory_seen )
@@ -149,7 +160,7 @@ inline Options parse_options( int argc, char **argv )
     {
         if ( opts.input.empty() )
             throw ERROR( usage() );
-        if ( opts.trace.empty() && ( trace_events_seen || trace_memory_seen ) )
+        if ( opts.trace.empty() && ( trace_events_seen || trace_skip_seen || trace_memory_seen ) )
             throw ERROR( "trace capture controls require --trace" );
 
         if ( opts.generate_tests && ( opts.property.empty() || opts.source.empty() || !opts.data_bits ) )

@@ -28,6 +28,8 @@ struct Recorder final
     void forked( const exec::State &, const exec::State & ) noexcept override;
     void transitioned( const exec::State &,
         exec::State::Status previous ) noexcept override;
+    exec::QueryToken query_started( exec::QueryKind, view< Expr >,
+        u64 assumptions ) noexcept override;
     void query( const exec::QueryObservation & ) noexcept override;
 
     void selected( const exec::State &, u64 pending_after ) noexcept;

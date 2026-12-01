@@ -1,1 +1,6 @@
-# Trace sources will be registered here when added.
+target_sources(symsala-lib
+    PRIVATE
+        config.hpp
+        recorder.hpp
+        recorder.cpp
+)

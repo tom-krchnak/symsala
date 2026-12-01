@@ -88,6 +88,108 @@ SYMSALA_TEST( array_sorts_and_ops )
     } );
 }
 
+SYMSALA_TEST( derived_cache_shared_eviction_and_symbolic_aliases )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        ArrayStorageFixture f( bits );
+        mem::ArrayStorage storage( f.ctx, bits );
+        const auto one = f.ctx.bv_val( 1, bits );
+        const auto two = f.ctx.bv_val( 2, bits );
+        storage.write( one, { f.ctx.bv_val( 17, 8 ), f.ctx.TRUE } );
+        auto sibling = storage;
+
+        Expr symbolic;
+        for ( unsigned attempt = 0; attempt < 4096; ++attempt )
+        {
+            auto candidate = f.ctx.fresh( "cache_index", f.ctx.bv_sort( bits ) );
+            if ( candidate.identity_hash() % 64 == 1 )
+            {
+                symbolic = std::move( candidate );
+                break;
+            }
+        }
+        SYMSALA_CHECK( symbolic.valid() );
+        storage.read( symbolic );
+        SYMSALA_CHECK( sibling.read( one ).value.numeral_u64() == 17 );
+        storage.read( symbolic );
+
+        storage.write( two, { f.ctx.bv_val( 42, 8 ), f.ctx.TRUE } );
+        const auto selected = storage.read( symbolic );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = selected.value,
+            .expected = ite( symbolic == one, f.ctx.bv_val( 17, 8 ),
+                ite( symbolic == two, f.ctx.bv_val( 42, 8 ), f.ctx.bv_zero( 8 ) ) )
+        } );
+
+        storage.write( symbolic, { f.ctx.bv_val( 99, 8 ), f.ctx.TRUE } );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = storage.read( one ).value,
+            .expected = ite( symbolic == one,
+                f.ctx.bv_val( 99, 8 ), f.ctx.bv_val( 17, 8 ) )
+        } );
+        SYMSALA_CHECK( sibling.read( two ).initialized.is_false() );
+    } );
+}
+
+SYMSALA_TEST( derived_cache_copy_snapshots_and_collisions )
+{
+    const std::array destinations = { 0u, 1u, 64u };
+    for_subtests( combinations( pointer_widths, destinations ),
+        [ & ]( u32 bits, unsigned destination )
+    {
+        ArrayStorageFixture f( bits );
+        mem::ArrayStorage storage( f.ctx, bits );
+        for ( unsigned i = 0; i < 40; ++i )
+            storage.write( f.ctx.bv_val( i, bits ),
+                { f.ctx.bv_val( i + 1, 8 ), f.ctx.bool_val( i % 3 != 0 ) } );
+        const auto before = storage;
+        const unsigned source = destination == 0 ? 1 : 0;
+        storage.copy( destination, source, 24 );
+        for ( unsigned i = 0; i < 24; ++i )
+        {
+            const auto byte = storage.read( f.ctx.bv_val( destination + i, bits ) );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = byte.value.numeral_u64(),
+                .expected = source + i + 1
+            } );
+            
+            const bool initialized = ( source + i ) % 3 != 0;
+            SYMSALA_CHECK( initialized
+                ? byte.initialized.is_true()
+                : byte.initialized.is_false() );
+            SYMSALA_CHECK( before.read( f.ctx.bv_val( i, bits ) )
+                .value.numeral_u64() == i + 1 );
+        }
+    } );
+}
+
+SYMSALA_TEST( derived_cache_nonwrapping_ranges_and_selective_fill )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        ArrayStorageFixture f( bits );
+        mem::ArrayStorage storage( f.ctx, bits );
+        const auto zero = f.ctx.bv_val( 0, bits );
+        const auto end = f.ctx.bv_val( f.memory.layout().max() - 1, bits );
+        storage.write( zero, { f.ctx.bv_val( 99, 8 ), f.ctx.TRUE } );
+        storage.fill( end, f.ctx.bv_val( 4, bits ), { f.ctx.bv_val( 7, 8 ), f.ctx.FALSE } );
+        SYMSALA_CHECK( storage.read( zero ).value.numeral_u64() == 99 );
+        storage.copy( end, zero, f.ctx.bv_val( 4, bits ) );
+        SYMSALA_CHECK( storage.read( zero ).value.numeral_u64() == 99 );
+
+        storage.fill( f.ctx.bv_val( 8, bits ), f.ctx.bv_val( 2, bits ),
+            { f.ctx.bv_val( 42, 8 ), f.ctx.FALSE } );
+        const auto before = storage;
+        storage.symbolize( f.ctx.bv_val( 8, bits ), f.ctx.bv_val( 1, bits ) );
+        SYMSALA_CHECK( !storage.read( f.ctx.bv_val( 8, bits ) ).value.is_numeral() );
+        SYMSALA_CHECK( storage.read( f.ctx.bv_val( 8, bits ) ).initialized.is_true() );
+        SYMSALA_CHECK( storage.read( f.ctx.bv_val( 9, bits ) ).value.numeral_u64() == 42 );
+        SYMSALA_CHECK( storage.read( f.ctx.bv_val( 9, bits ) ).initialized.is_false() );
+        SYMSALA_CHECK( before.read( f.ctx.bv_val( 8, bits ) ).initialized.is_false() );
+    } );
+}
+
 SYMSALA_TEST( specialized_select_store_and_lambda_fallbacks )
 {
     ArrayReaderFixture f;

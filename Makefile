@@ -1,7 +1,7 @@
 BUILD_DIR ?= build
 CMAKE ?= cmake
 
-.PHONY: symsala salac unit integration test clean
+.PHONY: symsala salac benchmarks unit integration test clean
 .DEFAULT_GOAL := symsala
 
 symsala:
@@ -11,6 +11,9 @@ symsala:
 salac:
 	$(CMAKE) -S . -B $(BUILD_DIR)
 	$(CMAKE) --build $(BUILD_DIR) --target salac
+
+benchmarks:
+	$(CMAKE) -P data/fetch-sv-benchmarks.cmake
 
 unit:
 	$(CMAKE) -S . -B $(BUILD_DIR) -DBUILD_TESTING=ON -DSYMSALA_ENABLE_INTEGRATION_TESTS=OFF

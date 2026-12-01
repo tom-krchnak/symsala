@@ -23,7 +23,6 @@ inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
     if ( !size || data.allocator.is_symbolic() )
     {
         data.allocator.promote( ctx, layout );
-        data.storage.promote();
         const auto allocated = data.allocator.symbolic().allocate( request );
         if ( !allocated.has_value() )
             return Step::failure( guard, allocated.error() );
@@ -31,11 +30,15 @@ inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
         const auto &placement = allocated.value();
         if ( request.contents == InitialContents::Zero )
         {
+            data.storage.promote();
             data.storage.array().fill(
                 placement.base, request.size, { ctx.bv_zero( 8 ), ctx.TRUE } );
         }
         else if ( request.contents == InitialContents::Symbolic )
+        {
+            data.storage.promote();
             data.storage.array().symbolize( placement.base, request.size );
+        }
 
         auto step = Step::success( placement.guard, std::move( state ),
             AllocResult{ placement.object, placement.base } );

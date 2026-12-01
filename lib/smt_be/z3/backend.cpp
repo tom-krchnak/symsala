@@ -144,6 +144,23 @@ struct Z3_Backend final : backend::Provider
         }
     }
 
+    ExprHandle substitute( ExprHandle term, view< ExprHandle > from,
+        view< ExprHandle > to ) override
+    {
+        ASSERT( from.size() == to.size() );
+        ASSERT( from.size() <= std::numeric_limits< u32 >::max() );
+
+        std::vector< Z3_ast > sources, replacements;
+        for ( u64 i = 0; i < from.size(); ++i )
+        {
+            sources.push_back( ast( from[ i ] ) );
+            replacements.push_back( ast( to[ i ] ) );
+        }
+
+        return own( Z3_substitute( _ctx, ast( term ), from.size(),
+            sources.data(), replacements.data() ) );
+    }
+
     z3::expr range_guard( const z3::expr &index, const z3::expr &start,
         const z3::expr &length )
     {

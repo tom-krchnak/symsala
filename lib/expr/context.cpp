@@ -199,6 +199,27 @@ Expr Context::range_copy( const Expr &dest, const Expr &source, const Expr &leng
         length._handle, dst_start._handle, src_start._handle, finite_bound ) );
 }
 
+Expr Context::substitute( const Expr &term, view< Expr > from, view< Expr > to )
+{
+    ASSERT( term.valid() && &term.ctx() == this );
+    ASSERT( from.size() == to.size() );
+    ASSERT( from.size() <= std::numeric_limits< u32 >::max() );
+
+    std::vector< smt::ExprHandle > sources, replacements;
+    for ( u64 i = 0; i < from.size(); ++i )
+    {
+        ASSERT( from[ i ].valid() && &from[ i ].ctx() == this );
+        ASSERT( to[ i ].valid() && &to[ i ].ctx() == this );
+        ASSERT( from[ i ].sort() == to[ i ].sort() );
+
+        sources.push_back( from[ i ]._handle );
+        replacements.push_back( to[ i ]._handle );
+    }
+
+    return Expr( this, backend().substitute( term._handle,
+        sources, replacements ) );
+}
+
 Expr Context::fp_canonical_bits( const Expr &floating )
 {
     ASSERT( floating.valid() && &floating.ctx() == this && floating.is_fp() );

@@ -197,6 +197,13 @@ struct FaultProvider final : smt::backend::Provider
         return provider->simplify_select( array, index );
     }
 
+    smt::ExprHandle substitute( smt::ExprHandle term, view< smt::ExprHandle > from,
+        view< smt::ExprHandle > to ) override
+    {
+        faults.hit( QueryStage::Make );
+        return provider->substitute( term, from, to );
+    }
+
     smt::ExprHandle range_fill( smt::ExprHandle array, smt::ExprHandle start,
         smt::ExprHandle length, smt::ExprHandle value, opt< u64 > bound ) override
     {

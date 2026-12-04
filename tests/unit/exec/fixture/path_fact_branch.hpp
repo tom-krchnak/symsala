@@ -17,7 +17,7 @@ struct PathFactBranchFixture : FaultBranchFixture
 
     exec::BranchOutcomes branch( exec::State &input, const Expr &condition )
     {
-        exec::BranchTransitions transitions( states, queries, true );
+        exec::BranchTransitions transitions( states, queries );
         return transitions.apply( input, exec::eval::Branch{ condition, 1, 2 } );
     }
 

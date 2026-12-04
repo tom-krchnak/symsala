@@ -76,7 +76,7 @@ SYMSALA_TEST( complementary_check_reuses_prefix )
             SYMSALA_CHECK( sat.has_value() && sat.value() );
         }
 
-        exec::BranchTransitions transitions( f.states, f.queries, true );
+        exec::BranchTransitions transitions( f.states, f.queries );
         const auto arms = transitions.apply( *f.state,
             exec::eval::Branch{ f.condition, f.false_block, f.true_block } );
 
@@ -87,6 +87,68 @@ SYMSALA_TEST( complementary_check_reuses_prefix )
         SYMSALA_CHECK( arms.back().block == f.true_block );
         for ( const auto &arm : arms )
             SYMSALA_CHECK( !arm.failure && f.proves( *arm.state, arm.guard ) );
+    }
+}
+
+SYMSALA_TEST( complementary_inference_requires_a_feasible_certificate )
+{
+    const std::array certificates = { false, true };
+    for_subtests( combinations( certificates ), [ & ]( const bool certified )
+    {
+        FaultBranchFixture f;
+        const auto condition = f.ctx.fresh( "condition", f.ctx.bool_sort() );
+        const auto related = f.ctx.fresh( "related", f.ctx.bool_sort() );
+        f.state->path_cond.add( condition == related );
+        f.state->path_cond.add( related );
+        if ( certified )
+        {
+            const auto sat = f.queries.may_be_true_on_path( f.ctx.TRUE, f.state->path_cond );
+            SYMSALA_CHECK( sat.has_value() && sat.value() );
+        }
+        SYMSALA_CHECK( !f.state->path_cond.known_truth( !condition ).has_value() );
+        const auto before = f.faults.checks;
+        const auto arms = f.fork( condition );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.checks - before,
+            .expected = certified ? 1u : 2u,
+        } );
+        SYMSALA_CHECK_EQUAL( { .actual = arms.size(), .expected = 1u } );
+        SYMSALA_CHECK_EQUAL( { .actual = arms[ 0 ].block, .expected = 2u } );
+        SYMSALA_CHECK( !arms[ 0 ].failure );
+        SYMSALA_CHECK( arms[ 0 ].state->path_cond.known_feasible() );
+        SYMSALA_CHECK_EXPR( f.owner.solvers(), {
+            .actual = arms[ 0 ].guard,
+            .expected = condition,
+        } );
+    } );
+}
+
+SYMSALA_TEST( complementary_arms_reuse_only_the_current_branch_prefix )
+{
+    FaultBranchFixture f;
+    f.faults.assumptions = true;
+    auto solver = f.owner.solvers().create();
+    SYMSALA_CHECK( solver.supports_assumptions() );
+    const auto condition = f.ctx.fresh( "condition", f.ctx.bool_sort() );
+    const auto prefix = f.ctx.fresh( "prefix", f.ctx.bool_sort() );
+    f.state->path_cond.add( prefix );
+    u32 resets = 0;
+    u32 additions = 0;
+    f.faults.before_stage = [ & ]( QueryStage stage )
+    {
+        resets += stage == QueryStage::Reset;
+        additions += stage == QueryStage::Add;
+    };
+    const auto arms = f.fork( condition );
+    SYMSALA_CHECK_EQUAL( { .actual = arms.size(), .expected = 2u } );
+    SYMSALA_CHECK_EQUAL( { .actual = f.faults.checks, .expected = 2u } );
+    SYMSALA_CHECK_EQUAL( { .actual = resets, .expected = 1u } );
+    SYMSALA_CHECK_EQUAL( { .actual = additions, .expected = 1u } );
+    for ( const auto &arm : arms )
+    {
+        SYMSALA_CHECK( !arm.failure );
+        const auto proof = f.queries.must_be_true( prefix, arm.state->path_cond.constraints() );
+        SYMSALA_CHECK( proof.has_value() && proof.value() );
     }
 }
 

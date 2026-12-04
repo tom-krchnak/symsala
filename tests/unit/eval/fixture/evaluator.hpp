@@ -100,13 +100,13 @@ struct EvaluatorFixture : MemoryInspection
         auto bindings = make_ref< exec::FrameBindings >();
         for ( const auto &parameter : function.parameters() )
         {
-            bindings->params.push_back( allocate( parameter.num_bytes(),
+            bindings->add_parameter( allocate( parameter.num_bytes(),
                 mem::StorageDuration::Stack, frame.scope ) );
         }
 
         for ( const auto &local : function.local_variables() )
         {
-            bindings->locals.push_back( allocate( local.num_bytes(),
+            bindings->add_local( allocate( local.num_bytes(),
                 mem::StorageDuration::Stack, frame.scope ) );
         }
 
@@ -179,7 +179,7 @@ struct EvaluatorFixture : MemoryInspection
 
         function.push_back_parameter().set_num_bytes( size );
         auto bindings = make_ref< exec::FrameBindings >( state->frame().addresses() );
-        bindings->params.push_back( allocate( size,
+        bindings->add_parameter( allocate( size,
             mem::StorageDuration::Stack, state->frame().scope ) );
         state->frame().bindings = std::move( bindings );
 

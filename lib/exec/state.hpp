@@ -5,6 +5,7 @@
 #include "core/program.hpp"
 #include "expr/expr.hpp"
 #include "exec/path_cond.hpp"
+#include "exec/frame_bindings.hpp"
 #include "exec/external/operation.hpp"
 #include "core/statistics.hpp"
 #include "utils/chunked.hpp"
@@ -26,12 +27,6 @@ struct StackCheckpoint
     u64 dynamic_count;
 };
 
-struct FrameBindings
-{
-    std::vector< Expr > locals;
-    std::vector< Expr > params;
-};
-
 struct Frame
 {
     ProgramLocation loc{};
@@ -48,8 +43,18 @@ struct Frame
         return bindings ? *bindings : empty;
     }
 
-    const std::vector< Expr > &locals() const { return addresses().locals; }
-    const std::vector< Expr > &params() const { return addresses().params; }
+    const Expr &local_address( u64 index ) const
+    {
+        return addresses().local_address( index );
+    }
+
+    const Expr &parameter_address( u64 index ) const
+    {
+        return addresses().parameter_address( index );
+    }
+
+    const std::vector< Expr > &locals() const { return addresses().locals(); }
+    const std::vector< Expr > &params() const { return addresses().params(); }
 };
 
 struct ProgramError

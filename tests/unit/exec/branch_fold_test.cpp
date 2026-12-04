@@ -1,10 +1,64 @@
 #include "fixture/branch_fold.hpp"
 #include "fixture/combinations.hpp"
 #include "eval/fixture/evaluator.hpp"
+#include "exec/fixture/fold_direct_read.hpp"
 
 
 namespace sala::sym::test
 {
+
+SYMSALA_TEST( bounded_direct_object_loads_are_not_opaque_observers )
+{
+    using Read = FoldDirectReadFixture::Read;
+    const std::array kinds = { Read::Direct, Read::Offset, Read::EscapingOffset,
+        Read::NegativeOffset, Read::Overflow, Read::DynamicOffset, Read::Forged,
+        Read::InterveningCall, Read::AddressTakenTemporary, Read::WrongPointerWidth };
+
+    for_subtests( combinations( pointer_widths, kinds ), [ & ]( u32 bits, Read kind )
+    {
+        FoldDirectReadFixture f( bits );
+        const auto shape = f.reader( kind );
+        const bool bounded = kind == Read::Direct || kind == Read::Offset;
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.recognized( shape ),
+            .expected = bounded
+        } );
+    } );
+}
+
+SYMSALA_TEST( bounded_direct_object_loads_preserve_execution_and_astar_depth )
+{
+    using Read = FoldDirectReadFixture::Read;
+    const std::array kinds = { Read::Direct, Read::Offset };
+
+    for_subtests( combinations( pointer_widths, kinds ),
+        [ & ]( u32 bits, Read kind )
+    {
+        FoldDirectReadFixture ordinary( bits );
+        ordinary.config.fold_branches = false;
+        ordinary.reader( kind );
+        FoldDirectReadFixture folded( bits );
+        folded.reader( kind );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = ordinary.run(),
+            .expected = exec::RunResult::Exhausted
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = folded.run(),
+            .expected = exec::RunResult::Exhausted
+        } );
+        ordinary.check_completed();
+        folded.check_completed();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = folded.executor->num_states(),
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = folded.state().depth,
+            .expected = ordinary.state().depth
+        } );
+    } );
+}
 
 SYMSALA_TEST( scalar_diamonds )
 {
@@ -90,10 +144,22 @@ SYMSALA_TEST( bounded_sequences_and_phi_edges )
         ordinary.extended_diamond( edge_copies );
         folded.extended_diamond( edge_copies );
 
-        SYMSALA_CHECK( ordinary.run() == exec::RunResult::Exhausted );
-        SYMSALA_CHECK( folded.run() == exec::RunResult::Exhausted );
-        SYMSALA_CHECK( ordinary.executor->num_states() == 2 );
-        SYMSALA_CHECK( folded.executor->num_states() == 1 );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = ordinary.run(),
+            .expected = exec::RunResult::Exhausted
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = folded.run(),
+            .expected = exec::RunResult::Exhausted
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = ordinary.executor->num_states(),
+            .expected = 2u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = folded.executor->num_states(),
+            .expected = 1u
+        } );
         folded.check_completed();
         SYMSALA_CHECK_EQUAL( {
             .actual = folded.state().depth,
@@ -334,7 +400,14 @@ SYMSALA_TEST( visible_temporary_stores )
             left += value == 0x11;
             right += value == 0x22;
         }
-        SYMSALA_CHECK( left == 1 && right == 1 );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = left,
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = right,
+            .expected = 1u
+        } );
     } );
 }
 

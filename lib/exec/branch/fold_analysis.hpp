@@ -63,7 +63,9 @@ private:
         const std::array< ArmFacts, 2 > & );
 
     bool indirect_read( const Instr & ) const;
-    bool block_reads_indirectly( const sala::BasicBlock & ) const;
+    bool direct_object_read( u32 function, const sala::BasicBlock &,
+        std::size_t index ) const;
+    bool block_reads_indirectly( u32 function, const sala::BasicBlock & ) const;
     void analyze_indirect_functions();
     void analyze_observers( u32 function );
     bool observable_from( u32 function, u32 block );

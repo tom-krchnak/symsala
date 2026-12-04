@@ -339,8 +339,7 @@ void Executor::enter( State &state, u32 function_index,
     }
 
     auto bindings = make_ref< FrameBindings >();
-    bindings->params.reserve( function.parameters().size() );
-    bindings->locals.reserve( function.local_variables().size() );
+    bindings->reserve( function.parameters().size(), function.local_variables().size() );
 
     const auto params = function.parameters().size();
     const auto slots = params + function.local_variables().size();
@@ -355,29 +354,25 @@ void Executor::enter( State &state, u32 function_index,
         for ( const auto &local : function.local_variables() )
             sizes.push_back( local.num_bytes() );
 
-        std::vector< Expr > bases;
+        auto anchor = _ctx.bv_zero( _memory.layout().ptr_bits );
+        std::vector< u64 > bases;
         batched = _memory.allocate_stack_batch( state, scope, sizes, bases );
         if ( batched )
-        {
-            for ( auto &base : std::span( bases ).first( params ) )
-                bindings->params.push_back( std::move( base ) );
-            for ( auto &base : std::span( bases ).subspan( params ) )
-                bindings->locals.push_back( std::move( base ) );
-        }
+            bindings->bind_concrete( std::move( bases ), params, std::move( anchor ) );
     }
 
     if ( !batched )
     {
         for ( const auto &param : function.parameters() )
-            bindings->params.push_back( allocate_stack( state, param.num_bytes(), scope ) );
+            bindings->add_parameter( allocate_stack( state, param.num_bytes(), scope ) );
 
         for ( const auto &local : function.local_variables() )
-            bindings->locals.push_back( allocate_stack( state, local.num_bytes(), scope ) );
+            bindings->add_local( allocate_stack( state, local.num_bytes(), scope ) );
     }
 
     for ( u64 i = 0; i < args.size(); ++i )
     {
-        store( state, bindings->params[ i ],
+        store( state, bindings->parameter_address( i ),
             function.parameters()[ i ].num_bytes(), args[ i ] );
     }
 

@@ -50,6 +50,8 @@ struct MemoryAccess
         const Expr &overflow );
     bool allocate_stack_batch( State &, mem::ScopeId, view< u64 > sizes,
         std::vector< Expr > &addresses );
+    bool allocate_stack_batch( State &, mem::ScopeId, view< u64 > sizes,
+        std::vector< u64 > &addresses );
     MemoryOutcomes< mem::Allocation > allocate( State &, const mem::AllocRequest & );
     MemoryOutcomes< mem::Allocation > allocate( State &,
         const mem::AllocRequest &, const Expr &overflow );

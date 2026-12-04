@@ -80,6 +80,8 @@ struct Memory
 
     bool allocate_stack_batch( State &, mem::ScopeId, view< u64 > sizes,
         std::vector< Expr > &addresses ) const;
+    bool allocate_stack_batch( State &, mem::ScopeId, view< u64 > sizes,
+        std::vector< u64 > &addresses ) const;
     Step< Unit > deallocate( State &&, const Pointer & ) const;
     Step< Pointer > reallocate( State &&, const Pointer &, const Extent & ) const;
 

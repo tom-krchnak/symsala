@@ -5,6 +5,8 @@ target_sources(symsala-lib
         exec.hpp
         path_cond.hpp
         state.hpp
+        frame_bindings.hpp
+        frame_bindings.cpp
 
         external/call.cpp
         external/input.cpp

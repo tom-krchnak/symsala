@@ -26,16 +26,20 @@ Memory::Step< Allocation > Memory::allocate(
     return mem::ops::allocate( _context, _layout, std::move( state ), request );
 }
 
-bool Memory::allocate_stack_batch( State &state, mem::ScopeId scope,
-    view< u64 > sizes, std::vector< Expr > &addresses ) const
+namespace
+{
+
+template< typename Address, typename MakeAddress >
+bool allocate_batch( const Memory &memory, State &state, mem::ScopeId scope,
+    view< u64 > sizes, std::vector< Address > &addresses, MakeAddress make_address )
 {
     if ( !scope || memory_data( state ).allocator.is_symbolic() )
         return false;
 
-    auto snapshot = fork( state );
+    auto snapshot = memory.fork( state );
     auto &allocator = memory_data( snapshot ).allocator;
 
-    std::vector< Expr > bases;
+    std::vector< Address > bases;
     bases.reserve( sizes.size() );
 
     const AllocRequest request
@@ -46,21 +50,37 @@ bool Memory::allocate_stack_batch( State &state, mem::ScopeId scope,
 
     for ( const auto size : sizes )
     {
-        if ( size > _layout.max() )
+        if ( size > memory.layout().max() )
             return false;
 
-        const auto placement = allocator.allocate( _layout, request, size );
+        const auto placement = allocator.allocate( memory.layout(), request, size );
         if ( !placement.has_value() )
             return false;
 
         const u64 base = placement.value().base;
-        bases.push_back( _context.bv_val( base, _layout.ptr_bits ) );
+        bases.push_back( make_address( base ) );
     }
 
     state = std::move( snapshot );
     addresses = std::move( bases );
 
     return true;
+}
+
+} // namespace
+
+bool Memory::allocate_stack_batch( State &state, mem::ScopeId scope,
+    view< u64 > sizes, std::vector< Expr > &addresses ) const
+{
+    return allocate_batch( *this, state, scope, sizes, addresses,
+        [ & ]( u64 base ) { return _context.bv_val( base, _layout.ptr_bits ); } );
+}
+
+bool Memory::allocate_stack_batch( State &state, mem::ScopeId scope,
+    view< u64 > sizes, std::vector< u64 > &addresses ) const
+{
+    return allocate_batch( *this, state, scope, sizes, addresses,
+        []( u64 base ) { return base; } );
 }
 
 Memory::Step< Unit > Memory::deallocate( State &&state, const Pointer &pointer ) const

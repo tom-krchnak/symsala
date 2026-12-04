@@ -845,7 +845,7 @@ SYMSALA_TEST( save_write_failure )
 
         f.add( Opcode::STACKSAVE, { { 0, Descriptor::LOCAL } } );
         auto bindings = make_ref< exec::FrameBindings >( f.state->frame().addresses() );
-        bindings->locals[ 0 ] = f.ctx.bv_zero( bits );
+        bindings->set_local( 0, f.ctx.bv_zero( bits ) );
         f.state->frame().bindings = std::move( bindings );
 
         const auto outcomes = f.step();

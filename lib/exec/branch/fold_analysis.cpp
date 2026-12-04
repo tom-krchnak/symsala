@@ -1,6 +1,7 @@
 #include "exec/branch/fold_analysis.hpp"
 
 #include <algorithm>
+#include <limits>
 
 
 namespace sala::sym::exec
@@ -96,10 +97,111 @@ bool BranchFoldAnalysis::indirect_read( const Instr &instr ) const
         && name != "__assert_fail" && name != "exit";
 }
 
-bool BranchFoldAnalysis::block_reads_indirectly( const sala::BasicBlock &block ) const
+bool BranchFoldAnalysis::direct_object_read( u32 function,
+    const sala::BasicBlock &block, std::size_t index ) const
 {
-    return std::any_of( block.instructions().begin(), block.instructions().end(),
-        [ & ]( const Instr &instr ) { return indirect_read( instr ); } );
+    const auto &instructions = block.instructions();
+    const auto &load = instructions[ index ];
+    const auto &locals = _program.locals( function );
+    const auto bits = _program.num_cpu_bits();
+
+    const bool unsupported_load = index == 0 || ( bits != 32 && bits != 64 )
+        || load.opcode() != Opcode::LOAD || load.modifier() != Modifier::NONE
+        || load.operands().size() != 2 || load.descriptors().size() != 2
+        || load.descriptors()[ 0 ] != Descriptor::LOCAL
+        || load.descriptors()[ 1 ] != Descriptor::LOCAL
+        || load.operands()[ 0 ] >= locals.size()
+        || load.operands()[ 1 ] >= locals.size();
+    if ( unsupported_load )
+        return false;
+
+    const auto pointer = load.operands()[ 1 ];
+    if ( locals[ pointer ].num_bytes() != bits / 8 )
+        return false;
+
+    const auto limit = bits == 32
+        ? u64( std::numeric_limits< u32 >::max() )
+        : std::numeric_limits< u64 >::max();
+
+    const auto constant = [ & ]( u32 id ) -> opt< u64 >
+    {
+        if ( id >= _program.constants().size() )
+            return {};
+
+        const auto &bytes = _program.constants()[ id ].bytes();
+        if ( bytes.size() != bits / 8 )
+            return {};
+
+        u64 value = 0;
+        for ( u32 i = 0; i < bytes.size(); ++i )
+            value |= u64( bytes[ i ] ) << ( 8 * i );
+
+        return value;
+    };
+
+    u64 offset = 0;
+    auto previous = index - 1;
+    const auto &move = instructions[ previous ];
+    if ( move.opcode() == Opcode::MOVEPTR )
+    {
+        const bool unsupported_move = previous == 0 || move.modifier() != Modifier::NONE
+            || move.operands().size() != 4 || move.descriptors().size() != 4
+            || move.descriptors()[ 0 ] != Descriptor::LOCAL
+            || move.descriptors()[ 1 ] != Descriptor::LOCAL
+            || move.descriptors()[ 2 ] != Descriptor::CONSTANT
+            || move.descriptors()[ 3 ] != Descriptor::CONSTANT
+            || move.operands()[ 0 ] != pointer
+            || move.operands()[ 1 ] != pointer;
+
+        if ( unsupported_move )
+            return false;
+
+        const auto count = constant( move.operands()[ 2 ] );
+        const auto stride = constant( move.operands()[ 3 ] );
+        if ( !count || !stride || ( *stride && *count > limit / *stride ) )
+            return false;
+
+        offset = *count * *stride;
+        --previous;
+    }
+
+    const auto &address = instructions[ previous ];
+    const bool unsupported_address = address.opcode() != Opcode::ADDRESS
+        || address.modifier() != Modifier::NONE
+        || address.operands().size() != 2 || address.descriptors().size() != 2
+        || address.descriptors()[ 0 ] != Descriptor::LOCAL
+        || address.descriptors()[ 1 ] != Descriptor::LOCAL
+        || address.operands()[ 0 ] != pointer
+        || address.operands()[ 1 ] >= locals.size();
+
+    if ( unsupported_address )
+        return false;
+
+    const auto object = address.operands()[ 1 ];
+    const auto extent = locals[ object ].num_bytes();
+    const auto bytes = locals[ load.operands()[ 0 ] ].num_bytes();
+
+    return extent <= limit && bytes != 0
+        && bytes <= extent && offset <= extent - bytes;
+}
+
+bool BranchFoldAnalysis::block_reads_indirectly( u32 function,
+    const sala::BasicBlock &block ) const
+{
+    for ( std::size_t index = 0; index < block.instructions().size(); ++index )
+    {
+        const auto &instr = block.instructions()[ index ];
+        const bool bounded_local_read = instr.opcode() == Opcode::LOAD
+            && direct_object_read( function, block, index );
+
+        if ( bounded_local_read )
+            continue;
+
+        if ( indirect_read( instr ) )
+            return true;
+    }
+
+    return false;
 }
 
 void BranchFoldAnalysis::analyze_indirect_functions()
@@ -116,7 +218,7 @@ void BranchFoldAnalysis::analyze_indirect_functions()
 
             for ( const auto &block : _program.function( f ).basic_blocks() )
             {
-                if ( block_reads_indirectly( block ) )
+                if ( block_reads_indirectly( f, block ) )
                 {
                     _indirect_functions[ f ] = true;
                     changed = true;
@@ -145,7 +247,7 @@ void BranchFoldAnalysis::analyze_observers( u32 function )
                 predecessors[ successor ].push_back( index );
         }
 
-        observable[ index ] = block_reads_indirectly( block );
+        observable[ index ] = block_reads_indirectly( function, block );
         if ( observable[ index ] )
             pending.push_back( index );
     }

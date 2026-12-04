@@ -1,7 +1,6 @@
 #pragma once
 
 #include "core/error.hpp"
-#include "core/experiments.hpp"
 #include "smt_be/solver.hpp"
 #include "smt_be/types.hpp"
 #include "smt_be/z3/division_seed.hpp"
@@ -68,16 +67,13 @@ struct Z3_Solver final : backend::Solver
                 assumptions.push_back( z3::expr( _solver.ctx(), ast( *assertion ) ) );
 
             _seed_model.reset();
-            if constexpr ( experiments::division_seeds )
-            {
-                auto formulas = _solver.assertions();
-                if ( assertion )
-                    formulas.push_back( assumptions[ 0 ] );
+            auto formulas = _solver.assertions();
+            if ( assertion )
+                formulas.push_back( assumptions[ 0 ] );
 
-                _seed_model = division_seed_model( formulas );
-                if ( _seed_model )
-                    return _status = SolverStatus::SAT;
-            }
+            _seed_model = division_seed_model( formulas );
+            if ( _seed_model )
+                return _status = SolverStatus::SAT;
 
             switch ( assertion ? _solver.check( assumptions ) : _solver.check() )
             {

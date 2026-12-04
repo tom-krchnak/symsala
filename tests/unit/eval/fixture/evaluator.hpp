@@ -1,6 +1,7 @@
 #pragma once
 
 #include "framework.hpp"
+#include "smt_be/provider.hpp"
 #include "eval/fixture/evaluator_driver.hpp"
 #include "eval/fixture/memory_driver.hpp"
 #include "exec/query/queries.hpp"
@@ -48,7 +49,9 @@ struct EvaluatorFixture : MemoryInspection
     using il = std::initializer_list< T >;
 
     EvaluatorFixture( il< u64 > local_sizes = {},
-        il< il< u8 > > constants = {}, unsigned pointer_bits = 64 )
+        il< il< u8 > > constants = {}, unsigned pointer_bits = 64,
+        ptr< smt::backend::Provider > provider = {} )
+        : owner( provider ? std::move( provider ) : smt::make_z3() )
     {
         program.set_num_cpu_bits( pointer_bits );
         config.layout.ptr_bits = pointer_bits;

@@ -9,6 +9,15 @@
 namespace sala::sym::exec
 {
 
+QueryResult< bool > MemoryAccess::prove_on_path( const State &state,
+    const Expr &condition )
+{
+    if ( !state.path_cond.known_feasible() )
+        return false;
+
+    return _queries.must_be_true( condition, state.path_cond.constraints() );
+}
+
 MemoryAccess::MemoryAccess( const Program &program, const ExecConfig &config,
         Expr::Context &context, StateManager &states, Queries &queries )
     : _config( config )

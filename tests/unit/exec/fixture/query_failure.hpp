@@ -56,6 +56,7 @@ struct QueryFaults
 
     u32 skip = 0;
     bool unknown = false;
+    bool assumptions = false;
     opt< u32 > unknown_at;
     u32 checks = 0;
     u32 finished = 0;
@@ -126,6 +127,21 @@ struct FaultSolver final : smt::backend::Solver
         return forced_unknown
             ? smt::SolverStatus::UNKNOWN
             : solver->check();
+    }
+
+    bool supports_assumptions() const override
+    {
+        return faults.assumptions && solver->supports_assumptions();
+    }
+
+    smt::SolverStatus check_assuming( smt::ExprHandle condition ) override
+    {
+        faults.hit( QueryStage::Check );
+        ++faults.checks;
+        forced_unknown = faults.unknown || faults.unknown_at == faults.checks;
+        return forced_unknown
+            ? smt::SolverStatus::UNKNOWN
+            : solver->check_assuming( condition );
     }
 
     std::string reason_unknown() const override

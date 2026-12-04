@@ -37,6 +37,16 @@ BranchOutcomes BranchTransitions::literal_branch( State &state,
 
 void BranchTransitions::check_feasibility( Cases &cases, const PathCond &path )
 {
+    if ( path.known_feasible() )
+    {
+        if ( const auto known = path.known_truth( cases[ 0 ].guard ) )
+        {
+            cases[ 0 ].feasible = *known;
+            cases[ 1 ].feasible = !*known;
+            return;
+        }
+    }
+
     bool reuse_prefix = false;
     for ( auto &arm : cases )
     {

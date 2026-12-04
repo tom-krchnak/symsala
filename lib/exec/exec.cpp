@@ -1,7 +1,6 @@
 #include "exec/exec.hpp"
 #include "exec/branch/transitions.hpp"
 #include "exec/external/replay.hpp"
-#include "core/experiments.hpp"
 
 #include "search/search.hpp"
 #include "smt/error.hpp"
@@ -525,8 +524,7 @@ void Executor::handle( State &state, eval::Branch &&branch )
     if ( _config.fold_branches && fold_branch( state, branch ) )
         return;
 
-    BranchTransitions transitions( _states, _queries,
-        experiments::infer_complementary_branch );
+    BranchTransitions transitions( _states, _queries );
     const auto arms = transitions.apply( state, branch );
 
     if ( arms.empty() )

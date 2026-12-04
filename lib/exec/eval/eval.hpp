@@ -62,7 +62,7 @@ private:
     Expr integer_to_floating( const State &, const Instr &, const Expr & );
     FloatToInt floating_to_integer( const State &, const Instr &, const Expr & );
 
-    Expr quotient( const Expr &, const Expr &, Expr::Op );
+    QueryResult< Expr > quotient( const State &, const Expr &, const Expr &, Expr::Op );
     Expr conversion( const State &, const Instr &, const Expr &, Opcode );
 };
 

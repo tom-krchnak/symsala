@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/state.hpp"
+#include "exec/query/result.hpp"
 #include "utils/expected.hpp"
 
 namespace sala::sym::exec
@@ -70,6 +71,8 @@ struct MemoryAccess
     MemoryOutcomes< Unit > copy( State &, const Expr &, const Expr &,
         const Expr &, mem::OverlapPolicy );
     MemoryOutcomes< Unit > fill( State &, const Expr &, const Expr &, const Expr & );
+
+    QueryResult< bool > prove_on_path( const State &, const Expr & );
 
     Expr::Context &ctx() const
     {

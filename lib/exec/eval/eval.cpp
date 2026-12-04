@@ -395,7 +395,8 @@ void Evaluator::save_stack( State &state, const Instr &instr, Outcomes &out )
     }
 }
 
-Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
+QueryResult< Expr > Evaluator::quotient( const State &state,
+    const Expr &lhs, const Expr &rhs, Expr::Op op )
 {
     check_widths( lhs, rhs );
 
@@ -413,8 +414,20 @@ Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
     if ( auto value = native_binary( opcode, sign, lhs, rhs ) )
         return *value;
 
+    auto impossible = [ & ]( const Expr &bad ) -> QueryResult< bool >
+    {
+        if ( bad.simplify().is_false() )
+            return true;
+
+        return _memory.prove_on_path( state, !bad );
+    };
+
     const auto zero = _ctx.bv_zero( rhs.width() );
-    if ( !( rhs == zero ).simplify().is_false() )
+    const auto nonzero = impossible( rhs == zero );
+    if ( nonzero.is_failure() )
+        return nonzero.failure();
+
+    if ( !nonzero.has_value() || !nonzero.value() )
         throw UNSUPPORTED( "division with a possibly zero divisor" );
 
     if ( op == Expr::Op::SDiv || op == Expr::Op::SRem )
@@ -425,7 +438,11 @@ Expr Evaluator::quotient( const Expr &lhs, const Expr &rhs, Expr::Op op )
 
         const auto overflow = ( ( lhs == shl( one, shift ) ) && ( rhs == ones ) );
 
-        if ( !overflow.simplify().is_false() )
+        const auto safe = impossible( overflow );
+        if ( safe.is_failure() )
+            return safe.failure();
+
+        if ( !safe.has_value() || !safe.value() )
             throw UNSUPPORTED( "signed division with possible overflow" );
     }
 
@@ -498,6 +515,16 @@ void Evaluator::evaluate( State &state,
     auto save = [ & ]( const Expr &value )
     {
         write( state, instr, value, out );
+    };
+
+    auto divide = [ & ]( Expr::Op op )
+    {
+        const auto value = quotient( state, v[ 0 ], v[ 1 ], op );
+        if ( value.is_failure() )
+            return complete( GuardedError{ to_incomplete( value.failure() ), _ctx.TRUE } );
+
+        ASSERT( value.has_value(), "division safety did not return a value or failure" );
+        save( value.value() );
     };
 
     using Binary = Expr ( * )( const Expr &, const Expr & );
@@ -654,12 +681,12 @@ void Evaluator::evaluate( State &state,
                 return binary( operator/ );
 
             const auto op = sign ? Op::SDiv : Op::UDiv;
-            return save( quotient( v[ 0 ], v[ 1 ], op ) );
+            return divide( op );
         }
         case Opcode::REM:
         {
             const auto op = sign ? Op::SRem : Op::URem;
-            return save( quotient( v[ 0 ], v[ 1 ], op ) );
+            return divide( op );
         }
 
         case Opcode::EQUAL:         return compare( eq );

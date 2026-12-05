@@ -4,6 +4,9 @@ target_sources(symsala-lib
         search.hpp
         types.hpp
 
+        finite/decode.cpp
+        finite/machine.cpp
+        finite/probe.cpp
         dfs.hpp
         astar.hpp
         astar.cpp

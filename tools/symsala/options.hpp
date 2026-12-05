@@ -19,6 +19,7 @@ inline const char *usage()
         "  --source file.c      Original C source for generated test metadata\n"
         "  --data-model model   LP64 or ILP32 (required with --generate-tests)\n"
         "  --search strategy    dfs (default) or astar (requires an error-call property)\n"
+        "  --finite-input       Try bounded scalar input loops before the selected search (Linux)\n"
         "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
         "  --trace file         Write an exclusive-create bounded diagnostic JSONL trace\n"
         "  --trace-events N     Payload event limit, 1..1000000 (default: 10000)\n"
@@ -44,6 +45,7 @@ struct Options
     unsigned data_bits = 0;
 
     bool generate_tests = false;
+    bool finite_input = false;
     bool verbose = false;
     bool help = false;
 };
@@ -144,6 +146,8 @@ inline Options parse_options( int argc, char **argv )
             trace_memory_seen = true;
             opts.trace_memory_bytes = count( 0, 256 );
         }
+        else if ( arg == "--finite-input" )
+            opts.finite_input = true;
         else if ( arg == "--generate-tests" )
             opts.generate_tests = true;
         else if ( arg == "--verbose" )

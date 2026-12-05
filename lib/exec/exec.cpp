@@ -24,6 +24,38 @@ Executor::Executor( Program program, const ExecConfig &config,
     , _eval( _program, _memory, _stats.eval )
 {}
 
+bool Executor::confirms( Program program, ExecConfig config, const ConcreteTestCase &test )
+{
+    config.output.enabled = config.output.generate_tests = false;
+    config.trace = {};
+    config.search.strategy = search::Strategy::DFS;
+    config.fold_branches = false;
+    ASSERT( config.analysis.cover_error_call() );
+
+    Executor replay( std::move( program ), config );
+    replay._forced = &test;
+    const bool single_covered_state = replay.run() == RunResult::Covered
+        && replay.num_states() == 1;
+    if ( !single_covered_state )
+        return false;
+
+    const auto &events = replay.state( 0 ).inputs;
+    if ( events.size() != test.inputs.size() )
+        return false;
+
+    for ( size_t i = 0; i < events.size(); ++i )
+    {
+        const auto &event = events[ i ];
+        const auto &input = test.inputs[ i ];
+        const bool event_matches = event.unsupported.empty() && event.type == input.type
+            && event.width == input.width && event.value.numeral_u64() == input.low;
+        if ( !event_matches )
+            return false;
+    }
+
+    return true;
+}
+
 RunResult Executor::run()
 {
     reset();

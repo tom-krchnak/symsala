@@ -1,3 +1,4 @@
+#include "finite_trial.hpp"
 #include "options.hpp"
 #include "report.hpp"
 
@@ -68,6 +69,11 @@ bool run( const Options &opts )
             std::cout << "Output directory: " << path.string() << std::endl;
         };
     }
+
+    const bool covered_by_finite_input = opts.finite_input
+        && try_finite_input( program, config, opts.verbose );
+    if ( covered_by_finite_input )
+        return true;
 
     exec::Executor executor( std::move( program ), config );
 

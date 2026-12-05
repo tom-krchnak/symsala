@@ -165,6 +165,7 @@ def run_case(args):
     stdout, stderr = execute([
         executor,
         "--search", args.search,
+        *(["--finite-input"] if args.finite_input else []),
         "--property", prop,
         "--generate-tests",
         "--source", local_source,
@@ -230,6 +231,7 @@ def main():
     parser.add_argument("--expect", choices=RESULTS, required=True)
     parser.add_argument("--expect-generation-failure")
     parser.add_argument("--search", choices=("dfs", "astar"), default="dfs")
+    parser.add_argument("--finite-input", action="store_true")
     parser.add_argument("--stderr-contains")
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--testcoca-timeout", type=float, default=120)

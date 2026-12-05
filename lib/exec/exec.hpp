@@ -38,6 +38,9 @@ struct Executor
     Executor &operator=( Executor && ) = delete;
 
     RunResult run();
+
+    static bool confirms( Program, ExecConfig, const ConcreteTestCase & );
+
     const char *trace_error() const noexcept
     {
         return _trace ? _trace->error() : nullptr;
@@ -63,6 +66,7 @@ struct Executor
 
 private:
 
+    const ConcreteTestCase *_forced = nullptr;
     Program _program;
     const ExecConfig &_config;
 

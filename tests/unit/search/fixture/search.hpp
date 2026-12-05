@@ -2,9 +2,18 @@
 
 #include "exec/fixture/executor.hpp"
 
+#include <chrono>
+
 
 namespace sala::sym::test
 {
+
+struct DispatchClock
+{
+    using time_point = std::chrono::steady_clock::time_point;
+    static inline time_point time{};
+    static time_point now() { return time; }
+};
 
 struct SearchFixture : ExecutorFixture
 {

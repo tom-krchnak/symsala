@@ -35,11 +35,10 @@ bool run( const Options &opts )
 
     ExecConfig config;
     config.layout.ptr_bits = program.num_cpu_bits();
-    if ( !opts.search.empty() )
-    {
-        config.search.strategy = opts.search == "astar"
-            ? search::Strategy::AStar : search::Strategy::DFS;
-    }
+    if ( opts.search == "astar" )
+        config.search.strategy = search::Strategy::AStar;
+    else if ( opts.search == "progress-astar" )
+        config.search.strategy = search::Strategy::ProgressAStar;
 
     if ( !opts.alloc_failure.empty() )
     {

@@ -58,7 +58,9 @@ inline const ExecConfig &verify_config(
     if ( !config.analysis.empty() && !config.analysis.cover_error_call() )
         throw UNSUPPORTED( "requested analysis" );
 
-    if ( config.search.strategy == search::Strategy::AStar )
+    const bool uses_astar = config.search.strategy == search::Strategy::AStar
+        || config.search.strategy == search::Strategy::ProgressAStar;
+    if ( uses_astar )
     {
         if ( !config.analysis.cover_error_call() )
             throw UNSUPPORTED( "A* search requires an error-call coverage" );

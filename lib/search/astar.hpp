@@ -3,6 +3,7 @@
 #include "search/target_distances.hpp"
 #include "search/search.hpp"
 
+#include <algorithm>
 #include <queue>
 #include <tuple>
 
@@ -51,6 +52,16 @@ struct AStar : Searcher
         return _pending.size();
     }
 
+protected:
+
+    bool _progress = false;
+
+    void finish_progress()
+    {
+        _pending.restore_astar_scores();
+        _progress = false;
+    }
+
 private:
 
     struct Pending
@@ -72,20 +83,31 @@ private:
         }
     };
 
+    struct Frontier : std::priority_queue< Pending, std::vector< Pending >, Later >
+    {
+        void restore_astar_scores()
+        {
+            // Pending states do not execute or change depth while enqueued.
+            for ( auto &entry : c )
+                entry.score = TargetDistances::add( entry.state->depth, entry.distance );
+            std::make_heap( c.begin(), c.end(), comp );
+        }
+    };
+
     void publish( exec::State *state )
     {
         ASSERT( state != nullptr, "cannot enqueue a null state" );
         ASSERT( _ticket != TargetDistances::infinity, "search ticket IDs exhausted" );
 
         const auto remaining = distance( *state );
-        const auto added = TargetDistances::add( state->depth, remaining );
+        const auto score = _progress ? remaining : TargetDistances::add( state->depth, remaining );
 
-        _pending.push( { state, added, remaining, _ticket++ } );
+        _pending.push( { state, score, remaining, _ticket++ } );
     }
 
     TargetDistances _distances;
 
-    std::priority_queue< Pending, std::vector< Pending >, Later > _pending;
+    Frontier _pending;
     u64 _ticket = 0;
 };
 

@@ -11,6 +11,7 @@ enum class Strategy
 {
     DFS,
     AStar,
+    ProgressAStar,
 };
 
 inline const char *to_string( Strategy strategy )
@@ -19,6 +20,7 @@ inline const char *to_string( Strategy strategy )
     {
         case Strategy::DFS:   return "dfs";
         case Strategy::AStar: return "astar";
+        case Strategy::ProgressAStar: return "progress-astar";
     }
 
     UNREACHABLE( "invalid search strategy" );

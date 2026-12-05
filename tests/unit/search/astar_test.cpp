@@ -1,7 +1,7 @@
 #include "framework.hpp"
 #include "fixture/search.hpp"
 #include "search/target_distances.hpp"
-#include "search/astar.hpp"
+#include "search/progress_astar.hpp"
 
 #include <string_view>
 
@@ -21,6 +21,10 @@ SYMSALA_TEST( strategy_names )
     SYMSALA_CHECK_EQUAL( {
         .actual = std::string_view( search::to_string( search::Strategy::AStar ) ),
         .expected = "astar",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( search::to_string( search::Strategy::ProgressAStar ) ),
+        .expected = "progress-astar",
     } );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         search::to_string( static_cast< search::Strategy >( 99 ) ) );
@@ -365,6 +369,63 @@ SYMSALA_TEST( queue_order )
     } );
 }
 
+SYMSALA_TEST( progress_astar_deadline_and_retention )
+{
+    SearchFixture f;
+    const auto main = f.function();
+    const auto target = f.function( "reach_error" );
+    const auto done = f.block( main );
+    f.emit( main, 0, Opcode::NOP );
+    f.emit( main, 0, Opcode::NOP );
+    f.emit( main, 0, Opcode::CALL, "f", { target } );
+    f.emit( main, done, Opcode::RET );
+
+    const Program program( f.program );
+    search::ProgressAStar< DispatchClock > search( program, "reach_error" );
+    auto far = f.pending( 0, { { main, 0, 0 } } );       // h=2, f=2
+    auto deep = f.pending( 1, { { main, 0, 2 } } );      // h=0, f=90
+    auto second = f.pending( 2, { { main, 0, 2 } } );    // h=0, f=20
+    auto held = f.pending( 3, { { main, 0, 2 } } );      // h=0, f=50
+    auto near = f.pending( 4, { { main, 0, 1 } } );      // h=1, f=2
+    auto twin = f.pending( 5, { { main, 0, 1 } } );
+    auto later = f.pending( 6, { { main, 0, 1 } } );
+    auto unreachable = f.pending( 7, { { main, done, 0 } } );
+    deep.depth = 90;
+    second.depth = 20;
+    held.depth = 50;
+    near.depth = twin.depth = later.depth = 1;
+    exec::State *siblings[] = { &unreachable, &deep, &near, &twin, &second, &held };
+
+    DispatchClock::time = {};
+    search.start( far );
+    search.update( far, siblings );
+    SYMSALA_CHECK( &search.take() == &deep );  // FIFO at h=0, regardless of depth
+    DispatchClock::time += std::chrono::milliseconds( 89999 );
+    SYMSALA_CHECK( &search.take() == &second );
+    DispatchClock::time += std::chrono::milliseconds( 1 );
+    SYMSALA_CHECK( &search.take() == &near );  // first expired dispatch, not held
+    exec::State *fresh[] = { &later };
+    search.update( near, fresh );
+    for ( auto *expected : { &twin, &later, &far, &held, &unreachable } )
+        SYMSALA_CHECK( &search.take() == expected );
+    SYMSALA_CHECK( search.empty() );
+
+    // A new execution gets its own window, but no window is renewed mid-run.
+    search.start( far );
+    search.update( far, siblings );
+    SYMSALA_CHECK( &search.take() == &deep );
+
+    // Same pending states: the existing modes have distinct, unchanged orders.
+    for ( auto strategy : { search::Strategy::AStar, search::Strategy::DFS } )
+    {
+        auto baseline = make_searcher( { strategy }, program, "reach_error" );
+        baseline->start( far );
+        baseline->update( far, siblings );
+        SYMSALA_CHECK( &baseline->take() == ( strategy == search::Strategy::AStar
+            ? &near : &unreachable ) );
+    }
+}
+
 SYMSALA_TEST( infinite_distance )
 {
     SearchFixture f;
@@ -539,13 +600,15 @@ SYMSALA_TEST( target_requirement )
     const auto main = f.function();
     f.emit( main, 0, Opcode::RET );
 
-    f.config.search.strategy = search::Strategy::AStar;
-    SYMSALA_CHECK_THROWS_AS( exc::Unsupported,
-        f.run() );
+    for ( auto strategy : { search::Strategy::AStar, search::Strategy::ProgressAStar } )
+    {
+        f.config.analysis = Verification{};
+        f.config.search.strategy = strategy;
+        SYMSALA_CHECK_THROWS_AS( exc::Unsupported, f.run() );
 
-    f.cover_error_call( "" );
-    SYMSALA_CHECK_THROWS_AS( exc::Unsupported,
-        f.run() );
+        f.cover_error_call( "" );
+        SYMSALA_CHECK_THROWS_AS( exc::Unsupported, f.run() );
+    }
 
     f.config.search.strategy = static_cast< search::Strategy >( 99 );
     SYMSALA_CHECK_THROWS_AS( exc::Assert,

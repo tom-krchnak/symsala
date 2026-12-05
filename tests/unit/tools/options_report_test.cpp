@@ -31,7 +31,7 @@ SYMSALA_TEST( property_and_verbose_options )
 SYMSALA_TEST( search_options )
 {
     SYMSALA_CHECK( options( { "program.json" } ).search.empty() );
-    for ( const auto strategy : { "dfs", "astar" } )
+    for ( const auto strategy : { "dfs", "astar", "progress-astar" } )
     {
         SYMSALA_CHECK_EQUAL( {
             .actual = options( { "--search", strategy, "program.json" } ).search,

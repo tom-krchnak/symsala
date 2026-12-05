@@ -2,7 +2,7 @@
 
 #include "core/config.hpp"
 #include "search/dfs.hpp"
-#include "search/astar.hpp"
+#include "search/progress_astar.hpp"
 
 
 namespace sala::sym
@@ -16,6 +16,11 @@ ptr< Searcher > make_searcher( const SearchConfig &config,
         case search::Strategy::DFS:
         {
             return make_ptr< search::DFS >();
+        }
+        case search::Strategy::ProgressAStar:
+        {
+            ASSERT( !target.empty(), "progress A* search requires a target" );
+            return make_ptr< search::ProgressAStar<> >( program, target );
         }
         case search::Strategy::AStar:
         {

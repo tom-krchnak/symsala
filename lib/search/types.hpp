@@ -12,6 +12,7 @@ enum class Strategy
     DFS,
     AStar,
     ProgressAStar,
+    BFS,
 };
 
 inline const char *to_string( Strategy strategy )
@@ -19,6 +20,7 @@ inline const char *to_string( Strategy strategy )
     switch ( strategy )
     {
         case Strategy::DFS:   return "dfs";
+        case Strategy::BFS:   return "bfs";
         case Strategy::AStar: return "astar";
         case Strategy::ProgressAStar: return "progress-astar";
     }

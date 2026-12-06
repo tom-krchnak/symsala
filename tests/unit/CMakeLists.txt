@@ -92,6 +92,7 @@ add_custom_target(symsala-unit-tests
         mem-array-storage-test
         mem-symbolic-allocator-test
 
+        search-bfs-test
         search-astar-test
 
         symsala-output-test

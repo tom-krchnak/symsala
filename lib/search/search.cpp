@@ -1,6 +1,7 @@
 #include "search/search.hpp"
 
 #include "core/config.hpp"
+#include "search/bfs.hpp"
 #include "search/dfs.hpp"
 #include "search/progress_astar.hpp"
 
@@ -16,6 +17,10 @@ ptr< Searcher > make_searcher( const SearchConfig &config,
         case search::Strategy::DFS:
         {
             return make_ptr< search::DFS >();
+        }
+        case search::Strategy::BFS:
+        {
+            return make_ptr< search::BFS >();
         }
         case search::Strategy::ProgressAStar:
         {

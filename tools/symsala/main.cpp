@@ -35,7 +35,9 @@ bool run( const Options &opts )
 
     ExecConfig config;
     config.layout.ptr_bits = program.num_cpu_bits();
-    if ( opts.search == "astar" )
+    if ( opts.search == "bfs" )
+        config.search.strategy = search::Strategy::BFS;
+    else if ( opts.search == "astar" )
         config.search.strategy = search::Strategy::AStar;
     else if ( opts.search == "progress-astar" )
         config.search.strategy = search::Strategy::ProgressAStar;

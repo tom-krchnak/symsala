@@ -19,6 +19,10 @@ SYMSALA_TEST( strategy_names )
         .expected = "dfs",
     } );
     SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( search::to_string( search::Strategy::BFS ) ),
+        .expected = "bfs",
+    } );
+    SYMSALA_CHECK_EQUAL( {
         .actual = std::string_view( search::to_string( search::Strategy::AStar ) ),
         .expected = "astar",
     } );

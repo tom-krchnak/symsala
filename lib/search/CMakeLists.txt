@@ -12,6 +12,8 @@ target_sources(symsala-lib
         progress_astar.hpp
         astar.hpp
         astar.cpp
+        astar2.hpp
+        astar2.cpp
         target_distances.hpp
         target_distances.cpp
 )

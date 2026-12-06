@@ -59,7 +59,8 @@ inline const ExecConfig &verify_config(
         throw UNSUPPORTED( "requested analysis" );
 
     const bool uses_astar = config.search.strategy == search::Strategy::AStar
-        || config.search.strategy == search::Strategy::ProgressAStar;
+        || config.search.strategy == search::Strategy::ProgressAStar
+        || config.search.strategy == search::Strategy::AStar2;
     if ( uses_astar )
     {
         if ( !config.analysis.cover_error_call() )

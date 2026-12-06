@@ -94,6 +94,7 @@ add_custom_target(symsala-unit-tests
 
         search-bfs-test
         search-astar-test
+        search-astar2-test
 
         symsala-output-test
         trace-recorder-test

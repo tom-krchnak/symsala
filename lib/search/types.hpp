@@ -12,6 +12,7 @@ enum class Strategy
     DFS,
     AStar,
     ProgressAStar,
+    AStar2,
     BFS,
 };
 
@@ -23,6 +24,7 @@ inline const char *to_string( Strategy strategy )
         case Strategy::BFS:   return "bfs";
         case Strategy::AStar: return "astar";
         case Strategy::ProgressAStar: return "progress-astar";
+        case Strategy::AStar2: return "astar2";
     }
 
     UNREACHABLE( "invalid search strategy" );

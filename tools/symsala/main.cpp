@@ -41,6 +41,8 @@ bool run( const Options &opts )
         config.search.strategy = search::Strategy::AStar;
     else if ( opts.search == "progress-astar" )
         config.search.strategy = search::Strategy::ProgressAStar;
+    else if ( opts.search == "astar2" )
+        config.search.strategy = search::Strategy::AStar2;
 
     if ( !opts.alloc_failure.empty() )
     {

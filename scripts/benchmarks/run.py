@@ -307,7 +307,7 @@ def parse_arguments():
         help="defaults to SYMSALA_TEST_CLANG in the build cache")
     parser.add_argument("--jobs", type=int,
         default=48)
-    parser.add_argument("--search", choices=("dfs", "bfs", "astar", "progress-astar"),
+    parser.add_argument("--search", choices=("dfs", "bfs", "astar", "progress-astar", "astar2"),
         default="astar")
     parser.add_argument("--time-limit", type=int,
         default=900)

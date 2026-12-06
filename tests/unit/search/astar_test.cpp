@@ -30,6 +30,10 @@ SYMSALA_TEST( strategy_names )
         .actual = std::string_view( search::to_string( search::Strategy::ProgressAStar ) ),
         .expected = "progress-astar",
     } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( search::to_string( search::Strategy::AStar2 ) ),
+        .expected = "astar2",
+    } );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         search::to_string( static_cast< search::Strategy >( 99 ) ) );
 }
@@ -604,7 +608,8 @@ SYMSALA_TEST( target_requirement )
     const auto main = f.function();
     f.emit( main, 0, Opcode::RET );
 
-    for ( auto strategy : { search::Strategy::AStar, search::Strategy::ProgressAStar } )
+    for ( auto strategy : { search::Strategy::AStar, search::Strategy::ProgressAStar,
+            search::Strategy::AStar2 } )
     {
         f.config.analysis = Verification{};
         f.config.search.strategy = strategy;

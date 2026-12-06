@@ -7,6 +7,8 @@
 #include <vector>
 
 
+namespace sala::sym::exec { struct State; }
+
 namespace sala::sym::search
 {
 
@@ -19,6 +21,10 @@ struct TargetDistances
 
     Distance distance( ProgramLocation ) const;
     Distance return_distance( ProgramLocation ) const;
+    Distance stack_distance( const exec::State & ) const;
+
+    u64 instr_id( ProgramLocation ) const;
+    u64 instruction_count() const { return _distances.size(); }
 
     Distance entry_distance() const
     {
@@ -38,8 +44,6 @@ struct TargetDistances
 private:
 
     struct Builder;
-
-    u64 node( ProgramLocation ) const;
 
     u32 _entry;
     u32 _initializer;

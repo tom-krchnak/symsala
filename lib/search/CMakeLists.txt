@@ -8,6 +8,7 @@ target_sources(symsala-lib
         finite/machine.cpp
         finite/probe.cpp
         dfs.hpp
+        bfs.hpp
         progress_astar.hpp
         astar.hpp
         astar.cpp

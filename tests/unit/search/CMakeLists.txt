@@ -1,1 +1,2 @@
+add_unit_test(search-bfs bfs_test.cpp)
 add_unit_test(search-astar astar_test.cpp)

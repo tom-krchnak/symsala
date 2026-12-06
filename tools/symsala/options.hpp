@@ -18,7 +18,8 @@ inline const char *usage()
         "  --generate-tests     Publish concrete error-call tests immediately\n"
         "  --source file.c      Original C source for generated test metadata\n"
         "  --data-model model   LP64 or ILP32 (required with --generate-tests)\n"
-        "  --search strategy    dfs (default), astar, or progress-astar (both A* modes require an error-call property)\n"
+        "  --search strategy    dfs (default), bfs, astar, or progress-astar\n"
+        "                       A* modes require an error-call property\n"
         "  --finite-input       Try bounded scalar input loops before the selected search (Linux)\n"
         "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
         "  --trace file         Write an exclusive-create bounded diagnostic JSONL trace\n"
@@ -111,10 +112,10 @@ inline Options parse_options( int argc, char **argv )
         else if ( arg == "--search" )
         {
             value( opts.search );
-            const bool valid_strategy = opts.search == "dfs" || opts.search == "astar"
-                || opts.search == "progress-astar";
+            const bool valid_strategy = opts.search == "dfs" || opts.search == "bfs"
+                || opts.search == "astar" || opts.search == "progress-astar";
             if ( !valid_strategy )
-                throw ERROR( "--search expects dfs, astar, or progress-astar" );
+                throw ERROR( "--search expects dfs, bfs, astar, or progress-astar" );
         }
         else if ( arg == "--allocation-failure" )
         {

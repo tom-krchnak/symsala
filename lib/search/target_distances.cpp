@@ -1,5 +1,7 @@
 #include "search/target_distances.hpp"
+#include "exec/state.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <queue>
 #include <utility>
@@ -11,7 +13,7 @@ namespace sala::sym::search
 template< typename T, typename Comp >
 using priority_queue = std::priority_queue< T, std::vector< T >, Comp >;
 
-u64 TargetDistances::node( ProgramLocation loc ) const
+u64 TargetDistances::instr_id( ProgramLocation loc ) const
 {
     const u64 function = loc.func;
     if ( function + 1 >= _function_offsets.size() )
@@ -31,14 +33,44 @@ u64 TargetDistances::node( ProgramLocation loc ) const
 
 TargetDistances::Distance TargetDistances::distance( ProgramLocation loc ) const
 {
-    const auto id = node( loc );
+    const auto id = instr_id( loc );
     return id == infinity ? infinity : _distances[ id ].target;
 }
 
-TargetDistances::Distance TargetDistances::return_distance( ProgramLocation loc ) const
+TargetDistances::Distance TargetDistances::return_distance(
+    ProgramLocation loc ) const
 {
-    const auto id = node( loc );
+    const auto id = instr_id( loc );
     return id == infinity ? infinity : _distances[ id ].returning;
+}
+
+TargetDistances::Distance TargetDistances::stack_distance(
+    const exec::State &state ) const
+{
+    const auto &frames = state.frames;
+    if ( frames.empty() )
+        return infinity;
+
+    auto best = infinity;
+    Distance ret = 0;
+    for ( auto frame = frames.rbegin(); frame != frames.rend(); ++frame )
+    {
+        auto loc = frame->loc;
+        if ( frame != frames.rbegin() )
+        {
+            if ( loc.instr == std::numeric_limits< u32 >::max() )
+                return best;
+            ++loc.instr;
+        }
+
+        best = std::min( best, add( ret, distance( loc ) ) );
+        ret = add( ret, return_distance( loc ) );
+    }
+
+    if ( is_initializer( frames.front().loc.func ) )
+        best = std::min( best, add( ret, entry_distance() ) );
+
+    return best;
 }
 
 struct TargetDistances::Builder
@@ -121,8 +153,8 @@ private:
 
     void build_instruction_edges( ProgramLocation loc )
     {
-        const auto id = result.node( loc );
-        const auto next = result.node( { loc.func, loc.block, loc.instr + 1 } );
+        const auto id = result.instr_id( loc );
+        const auto next = result.instr_id( { loc.func, loc.block, loc.instr + 1 } );
         const auto &instr = program.instr( loc );
 
         switch ( instr.opcode() )
@@ -138,7 +170,7 @@ private:
             case Opcode::BRANCH:
             {
                 for ( const auto successor : program.block( loc ).successors() )
-                    add_edge( id, result.node( { loc.func, successor, 0 } ) );
+                    add_edge( id, result.instr_id( { loc.func, successor, 0 } ) );
 
                 return;
             }
@@ -179,7 +211,7 @@ private:
             return;
         }
 
-        const auto entry = result.node( { callee_id, 0, 0 } );
+        const auto entry = result.instr_id( { callee_id, 0, 0 } );
         const auto index = calls.size();
         calls.push_back( { id, entry, next } );
 

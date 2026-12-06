@@ -1,0 +1,154 @@
+#include "framework.hpp"
+#include "fixture/astar2.hpp"
+
+
+namespace sala::sym::test
+{
+
+SYMSALA_TEST( astar2_paper_score )
+{
+    AStar2Fixture f;
+    auto search = f.scheduler();
+    auto path = f.pending( 0, { f.root } );
+    auto rival = f.pending( 1, { f.right } );
+    path.depth = 5000; // Accumulated instruction depth must not enter the score.
+
+    const auto first = [ & ]( unsigned visits, ProgramLocation competitor )
+    {
+        path.frame().loc = f.root;
+        search.start( path );
+        SYMSALA_CHECK( &search.take() == &path );
+        f.step( search, path, f.left ); // first rank g=2
+        f.step( search, path, f.continuation ); // new observation does NOT raise left's rank
+        for ( unsigned i = 2; i < visits; ++i )
+            f.step( search, path, f.left );
+
+        path.frame().loc = f.left;
+        rival.frame().loc = competitor;
+        exec::State *children[] = { &path, &rival };
+        search.update( path, children );
+        return &search.take();
+    };
+
+    SYMSALA_CHECK( first( 3, f.right ) == &path );  // 1 + 0, FIFO tie with h=1
+    SYMSALA_CHECK( first( 4, f.right ) == &rival ); // 1 + 2 log10(2) > 1
+    SYMSALA_CHECK( first( 5, f.far ) == &path );    // 1 + 2 log10(3) < 2
+    SYMSALA_CHECK( first( 6, f.far ) == &rival );   // 1 + 2 log10(4) > 2
+}
+
+SYMSALA_TEST( astar2_forked_histories )
+{
+    AStar2Fixture f;
+    auto search = f.scheduler();
+    auto path = f.pending( 0, { f.root } );
+    auto sibling = f.pending( 1, { f.right } );
+    search.start( path );
+    SYMSALA_CHECK( &search.take() == &path );
+    f.step( search, path, f.left );
+    f.step( search, path, f.left );
+
+    // One dispatch may publish a reused parent, report a terminal outcome, then
+    // separately publish a fork. The callback argument need not be the taken state.
+    f.publish( search, path );                 // third visit to left, older ticket
+    search.update( sibling, {} );
+    f.publish( search, sibling );              // first visit to right
+    SYMSALA_CHECK( &search.take() == &path );
+    f.publish( search, path );                 // fourth visit to left: penalized
+    SYMSALA_CHECK( &search.take() == &sibling );
+    sibling.frame().loc = f.left;
+    f.publish( search, sibling );              // only the third on this path
+    SYMSALA_CHECK( &search.take() == &sibling );
+    SYMSALA_CHECK( &search.take() == &path );
+    SYMSALA_CHECK( search.empty() );
+}
+
+SYMSALA_TEST( astar2_keeps_last_observation )
+{
+    AStar2Fixture f;
+    auto search = f.scheduler();
+    auto path = f.pending( 0, { f.root } );
+    auto fresh = f.pending( 1, { f.right } );
+    search.start( path );
+    SYMSALA_CHECK( &search.take() == &path );
+    for ( unsigned i = 0; i < 6; ++i )
+        f.step( search, path, f.left );
+
+    // No new observation at this NOP's fall-through. Keep the last penalty
+    // (1 < 2 log10(4) < 2) but compute h at the new PC (h=0).
+    auto far = f.pending( 2, { f.far } );
+    path.frame().loc = f.interior;
+    f.publish( search, path );
+    f.publish( search, fresh );
+    f.publish( search, far );
+    SYMSALA_CHECK( &search.take() == &fresh );
+    SYMSALA_CHECK( &search.take() == &path );
+    SYMSALA_CHECK( &search.take() == &far );
+}
+
+SYMSALA_TEST( astar2_tie_is_fifo_not_remaining_distance )
+{
+    AStar2Fixture f;
+    auto search = f.scheduler();
+    auto path = f.pending( 0, { f.root } );
+    auto far = f.pending( 1, { f.far } );
+    search.start( path );
+    SYMSALA_CHECK( &search.take() == &path );
+    for ( unsigned i = 0; i < 12; ++i )
+        f.step( search, path, f.left );
+
+    path.frame().loc = f.interior; // h=0, g=2, mu=12: total 2
+    f.publish( search, far );      // h=2, first visit: same total, older ticket
+    f.publish( search, path );
+    SYMSALA_CHECK( &search.take() == &far );
+    SYMSALA_CHECK( &search.take() == &path );
+}
+
+SYMSALA_TEST( astar2_call_continuations_and_external_substeps )
+{
+    AStar2Fixture f;
+    auto search = f.scheduler();
+    auto path = f.pending( 0, { f.root } );
+    auto fresh = f.pending( 1, { f.right } );
+    for ( unsigned visits : { 3u, 4u } )
+    {
+        path.frame().loc = f.root;
+        search.start( path );
+        SYMSALA_CHECK( &search.take() == &path );
+        for ( unsigned i = 1; i < visits; ++i )
+            f.step( search, path, f.continuation );
+
+        path.external.emplace( exec::StringScan{ .kind = exec::StringKind::Strlen } );
+        for ( unsigned i = 0; i < 6; ++i )
+            f.step( search, path, f.continuation );
+        path.external.reset();
+        f.publish( search, path );
+        f.publish( search, fresh );
+        SYMSALA_CHECK( &search.take() == ( visits == 3 ? &path : &fresh ) );
+    }
+}
+
+SYMSALA_TEST( astar2_retains_unknowns_and_resets )
+{
+    AStar2Fixture f;
+    auto search = f.scheduler();
+    auto empty = f.pending( 0, {} );
+    auto unknown = f.pending( 1, { { 0, 999, 0 } } );
+    auto live = f.pending( 2, { f.root } );
+    search.start( empty );
+    SYMSALA_CHECK( &search.take() == &empty );
+    exec::State *children[] = { &unknown, &empty, &live };
+    search.update( empty, children );
+    SYMSALA_CHECK( search.size() == 3 );
+    SYMSALA_CHECK( &search.take() == &live );
+    SYMSALA_CHECK( &search.take() == &unknown );
+    SYMSALA_CHECK( &search.take() == &empty );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, search.take() );
+
+    search.update( empty, children );
+    search.start( live );
+    SYMSALA_CHECK( search.size() == 1 );
+    SYMSALA_CHECK( &search.take() == &live );
+    SYMSALA_CHECK( search.empty() );
+}
+
+} // namespace sala::sym::test

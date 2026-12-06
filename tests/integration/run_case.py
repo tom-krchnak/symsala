@@ -230,7 +230,7 @@ def main():
     prop.add_argument("--target")
     parser.add_argument("--expect", choices=RESULTS, required=True)
     parser.add_argument("--expect-generation-failure")
-    parser.add_argument("--search", choices=("dfs", "bfs", "astar", "progress-astar"),
+    parser.add_argument("--search", choices=("dfs", "bfs", "astar", "progress-astar", "astar2"),
         default="dfs")
     parser.add_argument("--finite-input", action="store_true")
     parser.add_argument("--stderr-contains")

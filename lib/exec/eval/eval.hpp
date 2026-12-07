@@ -51,7 +51,9 @@ private:
     void load( State &, const Instr &, const Expr &, Outcomes & );
 
     void allocate( State &, const Instr &, mem::AllocRequest,
-        const Expr &overflow, Outcomes & );
+        const Expr &failure_guard, Outcomes & );
+    void allocate_aligned_heap( State &, const Instr &,
+        const Expr &alignment, const Expr &size, Outcomes & );
     void allocate_stack( State &, const Instr &,
         const Expr &count, const Expr &size, Outcomes & );
     void save_stack( State &, const Instr &, Outcomes & );

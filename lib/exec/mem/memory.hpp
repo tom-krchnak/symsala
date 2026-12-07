@@ -47,8 +47,10 @@ struct MemoryAccess
     MemoryOutcomes< Unit > restore_stack( State &, const Expr &token );
 
     MemoryOutcomes< Expr > allocate_heap( State &, const mem::AllocRequest & );
+    // A true force_null guard returns NULL without creating a heap object
+    // (e.g. calloc overflow or a size not divisible by the requested alignment).
     MemoryOutcomes< Expr > allocate_heap( State &, const mem::AllocRequest &,
-        const Expr &overflow );
+        const Expr &force_null );
     bool allocate_stack_batch( State &, mem::ScopeId, view< u64 > sizes,
         std::vector< Expr > &addresses );
     bool allocate_stack_batch( State &, mem::ScopeId, view< u64 > sizes,

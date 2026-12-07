@@ -60,6 +60,7 @@ add_custom_target(symsala-unit-tests
         exec-string-copy-test
         exec-floating-conversion-test
         exec-malloc-test
+        exec-aligned-malloc-test
         exec-alloca-test
         exec-stack-test
         exec-allocation-policy-test

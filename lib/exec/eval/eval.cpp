@@ -63,6 +63,11 @@ Inputs inputs( const Instr &instr )
         case Opcode::MOVEPTR:
             return { 1, 4 };
 
+        case Opcode::ALIGNED_MALLOC:
+            if ( instr.operands().size() != 3 || instr.modifier() != Modifier::NONE )
+                throw UNSUPPORTED( "invalid ALIGNED_MALLOC instruction" );
+            return { 1, 3 };
+
         case Opcode::ALLOCA:
             return { 1, 3 };
 
@@ -305,17 +310,14 @@ void Evaluator::load( State &state, const Instr &instr,
 }
 
 void Evaluator::allocate( State &state, const Instr &instr,
-    mem::AllocRequest request, const Expr &overflow, Outcomes &out )
+    mem::AllocRequest request, const Expr &failure_guard, Outcomes &out )
 {
     if ( operand_size( state, instr, 0 ) != _memory.layout().ptr_bits / 8 )
         throw UNSUPPORTED( "allocation destination must have pointer width" );
 
     if ( request.duration == mem::StorageDuration::Heap )
     {
-        ASSERT( overflow.is_false(),
-            "heap allocation overflow must be handled before allocation" );
-
-        for ( auto &outcome : _memory.allocate_heap( state, request ) )
+        for ( auto &outcome : _memory.allocate_heap( state, request, failure_guard ) )
         {
             if ( auto *pointer = take_success( outcome, out ) )
             {
@@ -330,7 +332,7 @@ void Evaluator::allocate( State &state, const Instr &instr,
     if ( request.duration == mem::StorageDuration::Stack )
         request.scope = state.new_scope();
 
-    auto outcomes = _memory.allocate( state, request, overflow );
+    auto outcomes = _memory.allocate( state, request, failure_guard );
 
     for ( auto &outcome : outcomes )
     {
@@ -343,6 +345,27 @@ void Evaluator::allocate( State &state, const Instr &instr,
                 { write( *outcome.state, instr, allocation->base, out ); } );
         }
     }
+}
+
+void Evaluator::allocate_aligned_heap( State &state, const Instr &instr,
+    const Expr &alignment, const Expr &size, Outcomes &out )
+{
+    const auto bits = _memory.layout().ptr_bits;
+    if ( operand_size( state, instr, 0 ) != bits / 8 || alignment.width() != bits
+            || size.width() != bits )
+        throw UNSUPPORTED( "ALIGNED_MALLOC requires pointer-width operands" );
+
+    const auto a = alignment.simplify().numeral_u64();
+    if ( !a )
+        throw UNSUPPORTED( "symbolic ALIGNED_MALLOC alignment" );
+    if ( *a == 0 || ( *a & ( *a - 1 ) ) != 0 )
+        return write( state, instr, _memory.null_ptr(), out );
+
+    const auto zero = _ctx.bv_zero( bits );
+    const auto mask = _ctx.bv_val( *a - 1, bits );
+    const auto invalid = ( ( size == zero ) || ( ( size & mask ) != zero ) ).simplify();
+    mem::AllocRequest request{ .size = size, .alignment = *a };
+    allocate( state, instr, std::move( request ), invalid, out );
 }
 
 void Evaluator::allocate_stack( State &state, const Instr &instr,
@@ -600,6 +623,8 @@ void Evaluator::evaluate( State &state,
             mem::AllocRequest request{ .size = v[ 0 ] };
             return allocate( state, instr, std::move( request ), _ctx.FALSE, out );
         }
+        case Opcode::ALIGNED_MALLOC:
+            return allocate_aligned_heap( state, instr, v[ 0 ], v[ 1 ], out );
         case Opcode::ALLOCA:
         {
             return allocate_stack( state, instr, v[ 0 ], v[ 1 ], out );

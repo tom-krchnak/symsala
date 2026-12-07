@@ -248,7 +248,7 @@ MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
 }
 
 MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
-    const mem::AllocRequest &request, const Expr &overflow )
+    const mem::AllocRequest &request, const Expr &force_null )
 {
     ASSERT( request.duration == mem::StorageDuration::Heap && !request.scope,
         "runtime heap allocation must not have a stack scope" );
@@ -256,12 +256,12 @@ MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
     using Step = mem::Memory::Step< Expr >;
     using AllocStep = mem::Memory::Step< mem::Allocation >;
 
-    ASSERT( overflow.valid() && overflow.is_bool() && &overflow.ctx() == &ctx(),
-        "heap allocation overflow must be a boolean in the memory context" );
+    ASSERT( force_null.valid() && force_null.is_bool() && &force_null.ctx() == &ctx(),
+        "heap allocation failure guard must be a boolean in the memory context" );
 
-    const auto exceeded = overflow.simplify();
-    if ( exceeded.is_true() )
-        return select( state, Step::success( exceeded, fork( state.mem ), null_ptr() ) );
+    const auto invalid = force_null.simplify();
+    if ( invalid.is_true() )
+        return select( state, Step::success( invalid, fork( state.mem ), null_ptr() ) );
 
     auto allocated = _memory->allocate( fork( state.mem ), request );
 
@@ -280,12 +280,12 @@ MemoryOutcomes< Expr > MemoryAccess::allocate_heap( State &state,
     for ( u64 i = 1; i < allocated.size(); ++i )
         step.add( pointer( allocated[ i ] ) );
 
-    if ( !exceeded.is_false() )
+    if ( !invalid.is_false() )
     {
         for ( u64 i = 0; i < step.size(); ++i )
-            step[ i ].guard = ( !exceeded && step[ i ].guard ).simplify();
+            step[ i ].guard = ( !invalid && step[ i ].guard ).simplify();
 
-        step.add_success( exceeded, fork( state.mem ), null_ptr() );
+        step.add_success( invalid, fork( state.mem ), null_ptr() );
     }
 
     return select( state, allocation_policy( state, std::move( step ) ) );

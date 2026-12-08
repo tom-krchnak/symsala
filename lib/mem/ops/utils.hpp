@@ -3,6 +3,7 @@
 #include "expr/context.hpp"
 #include "mem/memory.hpp"
 #include "mem/data.hpp"
+#include "mem/ops/page_window.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -49,6 +50,7 @@ struct ScalarAccess
 {
     opt< u64 > address;
     AllocationAccess allocation;
+    opt< PageWindow > window = {};
 };
 
 using Access = util::expected< ScalarAccess, mem::Error >;
@@ -134,7 +136,19 @@ inline Access check_access( const Data &data, TargetLayout layout,
     if ( !power_of_two( spec.alignment ) )
         return util::unexpected{ Unsupported( "access alignment must be a power of two" ) };
 
-    const auto address = concrete( pointer );
+    auto address = pointer.numeral_u64();
+    opt< PageWindow > window;
+    if ( !address )
+    {
+        const auto start = pointer.simplify();
+        address = start.numeral_u64();
+
+        const bool should_probe_window = !address && ( data.storage.is_pages()
+            || ( data.allocator.is_concrete() && spec.alignment == 1 ) );
+        if ( should_probe_window )
+            window = PageWindow::find( start, spec.byte_extent );
+    }
+
     if ( address && *address % spec.alignment )
         return util::unexpected{ Misaligned( "misaligned memory access" ) };
 
@@ -148,6 +162,11 @@ inline Access check_access( const Data &data, TargetLayout layout,
 
         return ScalarAccess{ address, { ctx.TRUE, {} } };
     }
+
+    const bool window_permitted = window && alloc.is_concrete() && spec.alignment == 1
+        && !alloc.check_access( window->first(), window->span(), kind );
+    if ( window_permitted )
+        return ScalarAccess{ {}, { ctx.TRUE, {} }, std::move( window ) };
 
     auto allocation = [ & ]()
     {
@@ -175,7 +194,7 @@ inline Access check_access( const Data &data, TargetLayout layout,
             Misaligned( "misaligned memory access" ) } );
     }
 
-    return ScalarAccess{ address, std::move( allocation ) };
+    return ScalarAccess{ address, std::move( allocation ), std::move( window ) };
 }
 
 using BulkAccess = util::expected< AllocationAccess, mem::Error >;

@@ -21,6 +21,8 @@ target_sources(symsala-lib
         storage/pages.hpp
 
         ops/ops.hpp
+        ops/page_window.cpp
+        ops/page_window.hpp
         ops/allocate.hpp
         ops/deallocate.hpp
         ops/reallocate.hpp

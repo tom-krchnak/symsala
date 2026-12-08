@@ -159,7 +159,8 @@ SYMSALA_TEST( empty_path )
             *f.state, destination, 1, f.ctx.bv_val( 41, 8 ) );
 
         const auto &state = f.check_single_success( outcomes );
-        SYMSALA_CHECK( f.storage( state ).is_array() );
+
+        SYMSALA_CHECK( f.storage( state ).is_pages() );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.faults.models,
             .expected = 0u,
@@ -168,6 +169,13 @@ SYMSALA_TEST( empty_path )
             .actual = f.byte_at( state, base ),
             .expected = {
                 ite( choose_first, f.ctx.bv_val( 41, 8 ), f.ctx.bv_zero( 8 ) ),
+                f.ctx.TRUE,
+            },
+        } );
+        f.check_byte( state, {
+            .actual = f.byte_at( state, base + f.pointer( 1 ) ),
+            .expected = {
+                ite( choose_first, f.ctx.bv_zero( 8 ), f.ctx.bv_val( 41, 8 ) ),
                 f.ctx.TRUE,
             },
         } );

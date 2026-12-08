@@ -58,7 +58,9 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
             && stored.width() == spec.access.byte_extent * 8
         ? stored.numeral_u64() : opt< u64 >{};
 
-    for ( u64 i = 0; i < spec.access.byte_extent; ++i )
+    const bool patched = access.window
+        && access.window->try_store( data.storage, stored );
+    for ( u64 i = 0; !patched && i < spec.access.byte_extent; ++i )
     {
         if ( native )
         {

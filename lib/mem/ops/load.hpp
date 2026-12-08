@@ -85,12 +85,20 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
         && ( data.storage.is_array() || !address );
     auto initialized = ctx.bool_val( true );
 
+    const auto read_byte = [ & ]( u64 offset )
+    {
+        if ( address )
+            return data.storage.read( *address + offset );
+        if ( access.window && data.storage.is_pages() )
+            return access.window->read( data.storage, offset );
+
+        return memory_data( state ).storage.read(
+            pointer + ctx.bv_val( offset, layout.ptr_bits ) );
+    };
+
     for ( u64 i = spec.access.byte_extent; i > 0; --i )
     {
-        auto cell = address
-            ? data.storage.read( *address + i - 1 )
-            : memory_data( state ).storage.read(
-                pointer + ctx.bv_val( i - 1, layout.ptr_bits ) );
+        auto cell = read_byte( i - 1 );
         if ( cell.initialized.is_false() )
             initialized = cell.initialized;
         else if ( !cell.initialized.is_true() )

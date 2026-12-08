@@ -31,7 +31,7 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
     }
 
     const auto checked = check_access( memory_data( std::as_const( state ) ),
-        layout, pointer, spec.access, AccessKind::Write );
+        layout, pointer, spec.access, AccessKind::Write, path );
 
     if ( !checked.has_value() )
         return disabled_or_failure< Unit >( std::move( state ), enable, checked.error(), Unit{} );
@@ -61,8 +61,10 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
 
     const bool patched = access.window
         && access.window->try_store( data.storage, stored );
-    opt< ObjectRange > object;
-    if ( !address && !patched && !data.storage.is_array() )
+    auto object = access.object;
+    const bool try_storage_only = !address && !patched && !data.storage.is_array()
+        && ( access.window || spec.access.alignment != 1 );
+    if ( try_storage_only )
     {
         object = ObjectRange::find( data.allocator, pointer,
             spec.access.byte_extent, AccessKind::Write, path );

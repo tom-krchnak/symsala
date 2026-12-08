@@ -46,7 +46,7 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
 
     const auto &data = memory_data( std::as_const( state ) );
     const auto checked = check_access( data, layout, pointer,
-        spec.access, AccessKind::Read );
+        spec.access, AccessKind::Read, path );
 
     if ( !checked.has_value() )
         return disabled_or_failure< Expr >( std::move( state ), enable,
@@ -79,8 +79,10 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
             access.allocation, enable );
     }
 
-    opt< ObjectRange > object;
-    if ( !address && !access.window && !data.storage.is_array() )
+    auto object = access.object;
+    const bool try_storage_only = !address && !access.window
+        && !data.storage.is_array() && spec.access.alignment != 1;
+    if ( try_storage_only )
     {
         object = ObjectRange::find( data.allocator, pointer,
             spec.access.byte_extent, AccessKind::Read, path );

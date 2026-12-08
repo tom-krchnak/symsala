@@ -51,6 +51,7 @@ struct ScalarAccess
     opt< u64 > address;
     AllocationAccess allocation;
     opt< PageWindow > window = {};
+    opt< ObjectRange > object = {};
 };
 
 using Access = util::expected< ScalarAccess, mem::Error >;
@@ -93,7 +94,7 @@ inline Memory::Step< T > guard_access( Memory::Step< T > step,
 }
 
 inline Access check_access( const Data &data, TargetLayout layout,
-    const Expr &pointer, const AccessSpec &spec, AccessKind kind )
+    const Expr &pointer, const AccessSpec &spec, AccessKind kind, view< Expr > path )
 {
     if ( !pointer.is_bv() )
         return util::unexpected{ Unsupported( "pointer must be a bitvector" ) };
@@ -167,6 +168,16 @@ inline Access check_access( const Data &data, TargetLayout layout,
         && !alloc.check_access( window->first(), window->span(), kind );
     if ( window_permitted )
         return ScalarAccess{ {}, { ctx.TRUE, {} }, std::move( window ) };
+
+    const bool prove_object = !address && !window && !data.storage.is_array()
+        && alloc.is_concrete() && spec.alignment == 1;
+    if ( prove_object )
+    {
+        opt< ObjectRange > object = ObjectRange::find(
+            alloc, pointer, spec.byte_extent, kind, path );
+        if ( object )
+            return ScalarAccess{ {}, { ctx.TRUE, {} }, {}, std::move( object ) };
+    }
 
     auto allocation = [ & ]()
     {

@@ -2,6 +2,7 @@ target_sources(symsala-lib
     PRIVATE
         conversion.cpp
         exec.cpp
+        test_generation.cpp
         exec.hpp
         path_cond.hpp
         state.hpp

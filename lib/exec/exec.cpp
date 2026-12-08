@@ -1,6 +1,5 @@
 #include "exec/exec.hpp"
 #include "exec/branch/transitions.hpp"
-#include "exec/external/replay.hpp"
 
 #include "search/search.hpp"
 #include "smt/error.hpp"
@@ -623,99 +622,6 @@ void Executor::handle( State &state, eval::Call &&call )
         generate_test( state );
 
     update_search( state, {} );
-}
-
-void Executor::generate_test( const State &state )
-{
-    try
-    {
-        const auto path = state.path_cond.constraints();
-        std::vector< const InputEvent * > inputs;
-        std::vector< Expr > terms;
-        for ( const auto &event : state.inputs )
-        {
-            if ( event.is_opaque_result() )
-            {
-                if ( !opaque_result_independent( _ctx, _queries, path, event.value ) )
-                    throw EXEC_ERROR( "testcase cannot replay ", event.unsupported );
-
-                continue;
-            }
-
-            if ( !event.unsupported.empty() )
-                throw EXEC_ERROR( "testcase cannot replay ", event.unsupported );
-            if ( !event.type || !input_info( *event.type, _memory.layout().ptr_bits ).replayable )
-                throw EXEC_ERROR( "testcase contains a non-replayable input effect" );
-
-            inputs.push_back( &event );
-            terms.push_back( event.value );
-        }
-
-        std::vector< Expr > replay_path;
-
-        for ( const auto *input : inputs )
-        {
-            const auto &event = *input;
-            const auto nan = replay_nan_bits( *event.type );
-            if ( !nan )
-                continue;
-
-            if ( replay_path.empty() )
-                replay_path.assign( path.begin(), path.end() );
-
-            const auto sort = event.width == 32
-                ? _ctx.fp_sort( 8, 24 )
-                : _ctx.fp_sort( 11, 53 );
-            replay_path.push_back( !fp_is_nan( fp_from_bits( event.value, sort ) )
-                || event.value == _ctx.bv_val( *nan, event.width ) );
-        }
-        const auto values = _queries.get_values( terms,
-            replay_path.empty() ? path : view< Expr >( replay_path ) );
-
-        if ( values.is_failure() )
-            throw EXEC_ERROR( "cannot extract testcase: ", values.failure().reason );
-
-        if ( !values.has_value() && !replay_path.empty() )
-        {
-            throw EXEC_ERROR( "no TestCoCa-representable floating-point"
-                " inputs on the covered path" );
-        }
-
-        ASSERT( values.has_value(),
-            "testcase extraction returned UNSAT for a confirmed satisfiable path" );
-
-        ASSERT( values.value().size() == inputs.size(),
-            "model returned the wrong number of testcase inputs" );
-
-        ConcreteTestCase test_case;
-        for ( std::size_t i = 0; i < inputs.size(); ++i )
-        {
-            const auto &value = values.value()[ i ];
-            const auto &event = *inputs[ i ];
-            const auto info = input_info( *event.type, _memory.layout().ptr_bits );
-            ASSERT( event.width == info.width && value.is_bv()
-                && value.width() == event.width && value.is_numeral(),
-                "model returned a testcase input with the wrong sort" );
-
-            const auto low = event.width <= 64
-                ? value.numeral_u64()
-                : value.extract( 63, 0 ).simplify().numeral_u64();
-            const auto high = event.width <= 64
-                ? opt< u64 >{ 0 }
-                : value.extract( event.width - 1, 64 ).simplify().numeral_u64();
-            ASSERT( low && high, "model did not return a concrete testcase input" );
-
-            test_case.inputs.push_back( { *event.type, event.width, *low, *high } );
-        }
-
-        auto &gen_test = _analysis.generated( std::move( test_case ) );
-        _analysis.published( _output->publish( gen_test.concrete ) );
-    }
-    catch ( const std::exception &error )
-    {
-        _analysis.generation_failed( error.what() );
-        throw;
-    }
 }
 
 } // namespace sala::sym::exec

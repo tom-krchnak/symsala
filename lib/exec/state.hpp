@@ -134,6 +134,13 @@ struct Terminal
     Error error;
 };
 
+struct MemoryInput
+{
+    Expr address;
+    Expr extent;
+    mem::State snapshot;
+};
+
 struct InputEvent
 {
     opt< InputType > type;
@@ -144,6 +151,7 @@ struct InputEvent
     bool replay_if_unobserved = false;
 
     std::string unsupported;
+    ref< const MemoryInput > memory;
 
     bool is_opaque_result() const
     {

@@ -308,7 +308,8 @@ void Executor::external_call( State &state, eval::Call &call )
                 .width = 0,
                 .value = {},
                 .location = outcome.state->frame().loc,
-                .unsupported = name,
+                .memory = make_ref< MemoryInput >( call.args[ 0 ], call.args[ 1 ],
+                    _analysis.generation().requested ? outcome.state->mem : mem::State{} ),
             } );
 
             handle( *outcome.state, eval::Advance{} );

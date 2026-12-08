@@ -1,5 +1,4 @@
-// RUN: %symsala_case --source "%s" --work-dir "%t" --expect covered \
-// RUN:   --expect-generation-failure "testcase cannot replay __VERIFIER_nondet_memory"
+// RUN: %symsala_case --source "%s" --work-dir "%t" --expect covered
 
 #include <stddef.h>
 

@@ -24,9 +24,11 @@ struct NondetMemoryFixture : NondetFixture
             .actual = event.width,
             .expected = 0u,
         } );
+        SYMSALA_CHECK( event.unsupported.empty() );
+        SYMSALA_CHECK( event.memory );
         SYMSALA_CHECK_EQUAL( {
-            .actual = event.unsupported,
-            .expected = "__VERIFIER_nondet_memory",
+            .actual = event.memory->snapshot.has_storage(),
+            .expected = config.output.generate_tests,
         } );
     }
 };

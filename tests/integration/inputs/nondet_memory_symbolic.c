@@ -1,7 +1,5 @@
-// RUN: %symsala_case --source "%s" --work-dir "%t/dfs" --expect covered \
-// RUN:   --expect-generation-failure "testcase cannot replay __VERIFIER_nondet_memory"
-// RUN: %symsala_case --search astar --source "%s" --work-dir "%t/astar" --expect covered \
-// RUN:   --expect-generation-failure "testcase cannot replay __VERIFIER_nondet_memory"
+// RUN: %symsala_case --source "%s" --work-dir "%t/dfs" --expect covered
+// RUN: %symsala_case --search astar --source "%s" --work-dir "%t/astar" --expect covered
 
 #include <stddef.h>
 

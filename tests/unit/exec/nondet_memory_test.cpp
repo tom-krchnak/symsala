@@ -319,7 +319,7 @@ SYMSALA_TEST( symbolic_length )
     {
         NondetMemoryFixture f( bits );
 
-        f.cover_error_call();
+        f.generation();
         const auto ptr = f.pointer_bytes();
         const auto main = f.function( "main", { ptr, ptr, ptr, ptr, 1, 1 } );
         const auto memory = f.memory_function();
@@ -359,6 +359,60 @@ SYMSALA_TEST( symbolic_length )
             .expected = 2u,
         } );
         f.check_effect( state.inputs[ 1 ] );
+        const auto &inputs = f.check_test().concrete.inputs;
+        SYMSALA_CHECK_EQUAL( {
+            .actual = inputs.size(),
+            .expected = 3u,
+        } );
+        const std::array expected{ 2u, 7u, 9u };
+        for ( size_t i = 0; i < inputs.size(); ++i )
+        {
+            SYMSALA_CHECK_EQUAL( {
+                .actual = inputs[ i ].type,
+                .expected = i == 0 ? InputType::SizeT : InputType::UChar,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = inputs[ i ].low,
+                .expected = expected[ i ],
+            } );
+        }
+    } );
+}
+
+SYMSALA_TEST( bulk_budget )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        NondetMemoryFixture f( bits );
+
+        f.generation();
+        const auto ptr = f.pointer_bytes();
+        const auto main = f.function( "main", { ptr, ptr, ptr } );
+        const auto memory = f.memory_function();
+        const auto length = f.external( "__VERIFIER_nondet_size_t", { ptr } );
+        const auto target = f.external( "reach_error" );
+        const auto buffer = f.global( 1U << 20 );
+        const auto extent = f.constant( 1U << 20, ptr );
+        f.emit( main, 0, Opcode::ADDRESS, "ll", { 1, 0 } );
+        f.emit( main, 0, Opcode::CALL, "fl", { length, 1 } );
+        const auto good = f.equal_branch( main, 0, 0, extent );
+        f.emit( main, good, Opcode::ADDRESS, "ls", { 2, buffer } );
+        f.emit( main, good, Opcode::CALL, "fll", { memory, 2, 0 } );
+        f.emit( main, good, Opcode::CALL, "fll", { memory, 2, 0 } );
+        f.emit( main, good, Opcode::CALL, "f", { target } );
+
+        SYMSALA_CHECK_THROWS_AS( exc::ExecError,
+            f.run() );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.executor->analysis().result(),
+            .expected = exec::RunResult::Covered,
+        } );
+        const auto &generated = f.executor->analysis().generation();
+        SYMSALA_CHECK( generated.tests.empty() );
+        SYMSALA_CHECK( generated.failure && util::contains( *generated.failure, "byte limit" ) );
+        SYMSALA_CHECK( !std::filesystem::exists(
+            f.executor->output()->directory() / "tests/test0001.xml" ) );
     } );
 }
 
@@ -389,7 +443,7 @@ SYMSALA_TEST( uninitialized_arguments )
     } );
 }
 
-SYMSALA_TEST( replay_refusal )
+SYMSALA_TEST( mixed_replay )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
@@ -411,12 +465,10 @@ SYMSALA_TEST( replay_refusal )
         f.emit( main, 0, Opcode::CALL, "fl", { integer, 1 } );
         f.emit( main, 0, Opcode::CALL, "f", { target } );
 
-        SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.run() );
+        const auto result = f.run();
 
-        f.check_statistics();
         SYMSALA_CHECK_EQUAL( {
-            .actual = f.executor->analysis().result(),
+            .actual = result,
             .expected = exec::RunResult::Covered,
         } );
         const auto &events = f.covered_state().inputs;
@@ -427,16 +479,20 @@ SYMSALA_TEST( replay_refusal )
         SYMSALA_CHECK( events[ 0 ].unsupported.empty() );
         f.check_effect( events[ 1 ] );
         SYMSALA_CHECK( events[ 2 ].unsupported.empty() );
-        const auto &generated = f.executor->analysis().generation();
-        SYMSALA_CHECK( generated.failure );
-        SYMSALA_CHECK( util::contains( *generated.failure, "__VERIFIER_nondet_memory" ) );
-        SYMSALA_CHECK( generated.tests.empty() );
-        SYMSALA_CHECK( !std::filesystem::exists(
-            f.executor->output()->directory() / "tests/test0001.xml" ) );
+        const auto &inputs = f.check_test().concrete.inputs;
+        const std::array expected{ InputType::Int, InputType::UChar,
+            InputType::UChar, InputType::Int };
         SYMSALA_CHECK_EQUAL( {
-            .actual = f.executor->statistics().solver.queries,
-            .expected = statistics_count( 1 ),
+            .actual = inputs.size(),
+            .expected = expected.size(),
         } );
+        for ( size_t i = 0; i < inputs.size(); ++i )
+        {
+            SYMSALA_CHECK_EQUAL( {
+                .actual = inputs[ i ].type,
+                .expected = expected[ i ],
+            } );
+        }
     } );
 }
 

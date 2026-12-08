@@ -143,7 +143,7 @@ inline Access check_access( const Data &data, TargetLayout layout,
         const auto start = pointer.simplify();
         address = start.numeral_u64();
 
-        const bool should_probe_window = !address && ( data.storage.is_pages()
+        const bool should_probe_window = !address && ( !data.storage.is_array()
             || ( data.allocator.is_concrete() && spec.alignment == 1 ) );
         if ( should_probe_window )
             window = PageWindow::find( start, spec.byte_extent );

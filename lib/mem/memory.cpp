@@ -95,9 +95,10 @@ Memory::Step< Pointer > Memory::reallocate( State &&state,
 }
 
 Memory::Step< Value > Memory::load( State &&state,
-    const Pointer &pointer, const LoadSpec &spec ) const
+    const Pointer &pointer, const LoadSpec &spec, view< Expr > path ) const
 {
-    return mem::ops::load( _context, _layout, std::move( state ), pointer, spec );
+    return mem::ops::load( _context, _layout, std::move( state ),
+        pointer, spec, path );
 }
 
 opt< Value > Memory::try_load_native( const State &state,
@@ -121,7 +122,7 @@ opt< Value > Memory::try_load_native( const State &state,
 
     const auto &data = memory_data( state );
     const bool unsupported_storage = !data.allocator.is_concrete()
-        || !data.storage.is_pages() || data.allocator.check_access( *address,
+        || data.storage.is_array() || data.allocator.check_access( *address,
             access.byte_extent, AccessKind::Read );
 
     if ( unsupported_storage )
@@ -135,9 +136,10 @@ opt< Value > Memory::try_load_native( const State &state,
 }
 
 Memory::Step< Unit > Memory::store( State &&state, const Pointer &pointer,
-    const Value &value, const StoreSpec &spec ) const
+    const Value &value, const StoreSpec &spec, view< Expr > path ) const
 {
-    return mem::ops::store( _context, _layout, std::move( state ), pointer, value, spec );
+    return mem::ops::store( _context, _layout, std::move( state ),
+        pointer, value, spec, path );
 }
 
 Memory::Step< Unit > Memory::copy( State &&state, const Pointer &dst,

@@ -1,9 +1,11 @@
 #pragma once
 
 #include "core/layout.hpp"
+#include "mem/object_range.hpp"
 #include "mem/storage/array.hpp"
 #include "mem/storage/pages.hpp"
 
+#include <map>
 #include <variant>
 
 
@@ -13,6 +15,7 @@ namespace sala::sym::mem
 enum class ByteStorageKind
 {
     Pages,
+    Objects,
     Array,
 };
 
@@ -27,6 +30,8 @@ struct ByteStorage
 
     [[nodiscard]] ByteStorageKind kind() const
     {
+        if ( _objects )
+            return ByteStorageKind::Objects;
         if ( is_pages() )
             return ByteStorageKind::Pages;
         if ( is_array() )
@@ -37,7 +42,7 @@ struct ByteStorage
 
     [[nodiscard]] bool is_pages() const
     {
-        return std::holds_alternative< SparsePageStorage >( _storage );
+        return !_objects && std::holds_alternative< SparsePageStorage >( _storage );
     }
 
     [[nodiscard]] bool is_array() const
@@ -69,20 +74,12 @@ struct ByteStorage
         return std::get< ArrayStorage >( _storage );
     }
 
-    void promote()
-    {
-        if ( !is_pages() )
-            return;
+    void localize( const ObjectRange &region );
+    StorageByte read_local( const ObjectRange &region, u64 lane ) const;
+    void write_local( const ObjectRange &region, u64 lane, const StorageByte &byte );
+    void promote();
 
-        ArrayStorage candidate( *_ctx, _layout.ptr_bits );
-        pages().for_each_populated(
-            [ & ]( u64 address, const Byte &byte )
-            {
-                candidate.write( index( address ), describe( byte ) );
-            } );
-
-        _storage = std::move( candidate );
-    }
+    bool initialized_on_pages( u64 base, u64 size ) const;
 
     opt< u64 > read_native( u64 address, u32 bytes ) const
     {
@@ -90,13 +87,16 @@ struct ByteStorage
         ASSERT( bytes > 0 && bytes <= 8 );
         ASSERT( bytes - 1 <= _layout.max() - address );
 
-        if ( !is_pages() || _layout.byte_order != ByteOrder::Little )
+        const bool cannot_read_native = is_array()
+            || _layout.byte_order != ByteOrder::Little
+            || ( _objects && overlaps_object( address, bytes ) );
+        if ( cannot_read_native )
             return {};
 
         u64 value = 0;
         for ( u32 i = 0; i < bytes; ++i )
         {
-            const auto &byte = pages().read( address + i );
+            const auto &byte = sparse().read( address + i );
             if ( !byte.is_concrete() )
                 return {};
 
@@ -111,8 +111,12 @@ struct ByteStorage
         check_address( address );
         switch ( kind() )
         {
+            case ByteStorageKind::Objects:
+                if ( const auto *object = object_at( address ) )
+                    return object->cells.read( index( address - object->base ) );
+                [[fallthrough]];
             case ByteStorageKind::Pages:
-                return describe( pages().read( address ) );
+                return describe( sparse().read( address ) );
             case ByteStorageKind::Array:
                 return array().read( index( address ) );
         }
@@ -139,8 +143,17 @@ struct ByteStorage
 
         switch ( kind() )
         {
+            case ByteStorageKind::Objects:
+                if ( const auto *object = object_at( address ) )
+                {
+                    const auto base = object->base;
+                    writable_objects().at( base ).cells.write(
+                        index( address - base ), describe( byte ) );
+                    return;
+                }
+                [[fallthrough]];
             case ByteStorageKind::Pages:
-                pages().write( address, std::move( byte ) );
+                sparse().write( address, std::move( byte ) );
                 return;
             case ByteStorageKind::Array:
                 array().write( index( address ), describe( byte ) );
@@ -170,6 +183,17 @@ struct ByteStorage
             return;
         }
 
+        if ( const auto address = simplified.numeral_u64(); address && _objects )
+        {
+            if ( const auto *object = object_at( *address ) )
+            {
+                const auto base = object->base;
+                writable_objects().at( base ).cells.write(
+                    index( *address - base ), byte );
+                return;
+            }
+        }
+
         promote();
         array().write( simplified, byte );
     }
@@ -189,8 +213,17 @@ struct ByteStorage
 
         switch ( kind() )
         {
+            case ByteStorageKind::Objects:
+                if ( overlaps_object( destination, length )
+                        || overlaps_object( source, length ) )
+                {
+                    promote();
+                    array().copy( destination, source, length );
+                    return;
+                }
+                [[fallthrough]];
             case ByteStorageKind::Pages:
-                pages().copy( destination, source, length );
+                sparse().copy( destination, source, length );
                 return;
             case ByteStorageKind::Array:
                 array().copy( destination, source, length );
@@ -202,10 +235,34 @@ struct ByteStorage
 
 private:
 
+    struct Object
+    {
+        u64 base, size;
+        ArrayStorage cells;
+    };
+
+    using ObjectMap = std::map< u64, Object >;
+
+    ObjectMap &writable_objects();
+    const Object *object_at( u64 address ) const;
+    bool overlaps_object( u64 base, u64 length ) const;
+
+    SparsePageStorage &sparse()
+    {
+        return std::get< SparsePageStorage >( _storage );
+    }
+
+    const SparsePageStorage &sparse() const
+    {
+        return std::get< SparsePageStorage >( _storage );
+    }
+
     Expr::Context *_ctx;
 
     TargetLayout _layout;
     std::variant< SparsePageStorage, ArrayStorage > _storage;
+
+    ref< ObjectMap > _objects;
 
 
     void check_address( u64 address ) const

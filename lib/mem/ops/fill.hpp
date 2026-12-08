@@ -49,7 +49,7 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
         return update_bulk( std::move( state ), checked.value(), extent,
             [ & ]( ByteStorage &storage )
             {
-                const bool use_concrete = storage.is_pages()
+                const bool use_concrete = !storage.is_array()
                     && address && length && *length && *length <= 65536
                     && *length - 1 <= layout.max() - *address;
 

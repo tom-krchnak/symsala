@@ -9,6 +9,8 @@ target_sources(symsala-lib
         error.hpp
         memory.cpp
         memory.hpp
+        object_range.cpp
+        object_range.hpp
         outcome.hpp
         state.hpp
         step.hpp
@@ -17,10 +19,12 @@ target_sources(symsala-lib
 
         storage/array.hpp
         storage/byte.hpp
+        storage/bytes.cpp
         storage/bytes.hpp
         storage/pages.hpp
 
         ops/ops.hpp
+        ops/address_bounds.hpp
         ops/page_window.cpp
         ops/page_window.hpp
         ops/allocate.hpp

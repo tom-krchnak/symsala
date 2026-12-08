@@ -85,9 +85,10 @@ struct Memory
     Step< Unit > deallocate( State &&, const Pointer & ) const;
     Step< Pointer > reallocate( State &&, const Pointer &, const Extent & ) const;
 
-    Step< Value > load( State &&, const Pointer &, const LoadSpec & ) const;
+    Step< Value > load( State &&, const Pointer &, const LoadSpec &, view< Expr > path = {} ) const;
     opt< Value > try_load_native( const State &, const Pointer &, const LoadSpec & ) const;
-    Step< Unit > store( State &&, const Pointer &, const Value &, const StoreSpec & ) const;
+    Step< Unit > store( State &&, const Pointer &, const Value &, const StoreSpec &,
+        view< Expr > path = {} ) const;
 
     Step< Unit > copy( State &&, const Pointer &dst,
         const Pointer &src, const Extent &, OverlapPolicy ) const;

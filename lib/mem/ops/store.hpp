@@ -7,7 +7,8 @@ namespace sala::sym::mem::ops
 {
 
 inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
-    State &&state, const Expr &pointer, const Expr &value, const StoreSpec &spec )
+    State &&state, const Expr &pointer, const Expr &value,
+    const StoreSpec &spec, view< Expr > path )
 {
     using Step = Memory::Step< Unit >;
 
@@ -60,6 +61,16 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
 
     const bool patched = access.window
         && access.window->try_store( data.storage, stored );
+    opt< ObjectRange > object;
+    if ( !address && !patched && !data.storage.is_array() )
+    {
+        object = ObjectRange::find( data.allocator, pointer,
+            spec.access.byte_extent, AccessKind::Write, path );
+    }
+
+    if ( object )
+        data.storage.localize( *object );
+
     for ( u64 i = 0; !patched && i < spec.access.byte_extent; ++i )
     {
         if ( native )
@@ -82,8 +93,11 @@ inline Memory::Step< Unit > store( Expr::Context &ctx, TargetLayout layout,
         }
         else
         {
-            data.storage.write( pointer + ctx.bv_val( i, layout.ptr_bits ),
-                { std::move( byte ), ctx.TRUE } );
+            const StorageByte cell{ std::move( byte ), ctx.TRUE };
+            if ( object )
+                data.storage.write_local( *object, i, cell );
+            else
+                data.storage.write( pointer + ctx.bv_val( i, layout.ptr_bits ), cell );
         }
     }
 

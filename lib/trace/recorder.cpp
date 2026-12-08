@@ -404,8 +404,10 @@ struct Recorder::Impl
 
         const auto &data = mem::memory_data( state.mem );
         const bool is_concrete = data.allocator.is_concrete();
+        const auto backing = data.storage.is_array() ? "array"
+            : ( data.storage.is_pages() ? "pages" : "objects" );
         object result{
-            { "storage", data.storage.is_pages() ? "pages" : "array" },
+            { "storage", backing },
             { "allocator", is_concrete ? "concrete" : "symbolic" },
             { "allocations", number( data.allocator.size() ) }
         };
@@ -415,7 +417,9 @@ struct Recorder::Impl
 
         if ( !data.storage.is_pages() )
         {
-            result[ "capture" ] = "array bytes unavailable without evaluation";
+            result[ "capture" ] = data.storage.is_array()
+                ? "array bytes unavailable without evaluation"
+                : "object-local bytes unavailable without evaluation";
             return result;
         }
 

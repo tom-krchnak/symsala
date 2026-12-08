@@ -168,6 +168,22 @@ struct ArrayStorage
         publish( std::move( bytes ), std::move( initialized ) );
     }
 
+    void import_object( const ArrayStorage &source, u64 base, u64 size )
+    {
+        const auto start = index( base );
+        const auto zero = index( 0 );
+        const auto length = _bytes.ctx().bv_val( size, 64 );
+        source.check_index( zero );
+
+        auto &ctx = _bytes.ctx();
+        auto bytes = ctx.range_copy( _bytes, source._bytes, length, start, zero );
+        auto initialized = ctx.range_copy( _initialized, source._initialized,
+            length, start, zero );
+
+        invalidate();
+        publish( std::move( bytes ), std::move( initialized ) );
+    }
+
     void copy( u64 destination, u64 source, u64 length )
     {
         auto &ctx = _bytes.ctx();

@@ -91,7 +91,8 @@ MemoryOutcomes< Expr > MemoryAccess::load( State &state,
         }
     }
 
-    auto step = _memory->load( fork( state.mem ), address, spec );
+    auto step = _memory->load( fork( state.mem ), address, spec,
+        state.path_cond.constraints() );
     return select( state, std::move( step ) );
 }
 
@@ -104,7 +105,8 @@ MemoryOutcomes< Unit > MemoryAccess::store( State &state,
 opt< Expr > MemoryAccess::probe_load( const State &state,
     const Expr &address, u64 bytes )
 {
-    auto step = _memory->load( fork( state.mem ), address, load_spec( bytes ) );
+    auto step = _memory->load( fork( state.mem ), address,
+        load_spec( bytes ), state.path_cond.constraints() );
     const bool unconditional = step.size() == 1
         && step[ 0 ].is_success() && step[ 0 ].guard.is_true();
 
@@ -118,7 +120,7 @@ opt< mem::State > MemoryAccess::probe_store( const State &state,
     const Expr &address, u64 bytes, const Expr &value )
 {
     auto step = _memory->store( fork( state.mem ), address,
-        value, store_spec( bytes ) );
+        value, store_spec( bytes ), state.path_cond.constraints() );
     const bool unconditional = step.size() == 1
         && step[ 0 ].is_success() && step[ 0 ].guard.is_true();
 
@@ -178,7 +180,8 @@ MemoryOutcomes< Unit > MemoryAccess::store( State &state,
     const Expr &address, const Expr &value, const mem::StoreSpec &spec )
 {
     const auto destination = store_address( state, address, value, spec );
-    auto step = _memory->store( fork( state.mem ), destination, value, spec );
+    auto step = _memory->store( fork( state.mem ), destination, value, spec,
+        state.path_cond.constraints() );
     return select( state, std::move( step ) );
 }
 

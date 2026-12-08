@@ -67,7 +67,7 @@ inline Memory::Step< Unit > copy( Expr::Context &ctx, TargetLayout layout,
         return update_bulk( std::move( state ), access, extent,
             [ & ]( ByteStorage &storage )
             {
-                const bool use_concrete = storage.is_pages() && dest && source
+                const bool use_concrete = !storage.is_array() && dest && source
                     && bytes && *bytes && *bytes <= 65536
                     && *bytes - 1 <= layout.max() - *dest
                     && *bytes - 1 <= layout.max() - *source;

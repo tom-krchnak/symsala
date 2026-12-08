@@ -96,6 +96,31 @@ struct SparsePageStorage
             } );
     }
 
+    template< typename Function >
+    void for_each_populated_in( u64 base, u64 length, Function &&function ) const
+    {
+        if ( !length )
+            return;
+
+        ASSERT( length - 1 <= std::numeric_limits< u64 >::max() - base );
+        const auto last = base + ( length - 1 );
+        for_each_page( _root, base / page_size, last / page_size,
+            [ & ]( u64 number, const auto &page )
+            {
+                const auto begin = number == base / page_size
+                    ? base % page_size : 0;
+                const auto end = number == last / page_size
+                    ? last % page_size + 1 : page_size;
+
+                for ( u64 i = begin; i < end; ++i )
+                {
+                    const auto byte = page->read( i );
+                    if ( !byte.is_empty() )
+                        function( number * page_size + i, byte );
+                }
+            } );
+    }
+
 private:
 
     struct Page

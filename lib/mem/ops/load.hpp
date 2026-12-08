@@ -20,7 +20,7 @@ inline Expr scalar_byte_origin( const Expr &byte, u64 offset, u64 width )
 }
 
 inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
-    State &&state, const Expr &pointer, const LoadSpec &spec )
+    State &&state, const Expr &pointer, const LoadSpec &spec, view< Expr > path )
 {
     using Step = Memory::Step< Expr >;
 
@@ -79,18 +79,31 @@ inline Memory::Step< Expr > load( Expr::Context &ctx, TargetLayout layout,
             access.allocation, enable );
     }
 
+    opt< ObjectRange > object;
+    if ( !address && !access.window && !data.storage.is_array() )
+    {
+        object = ObjectRange::find( data.allocator, pointer,
+            spec.access.byte_extent, AccessKind::Read, path );
+    }
+
+    if ( object )
+        memory_data( state ).storage.localize( *object );
+
+    const auto &storage = memory_data( std::as_const( state ) ).storage;
     Expr value;
     Expr whole;
     const bool retain_scalar = spec.access.byte_extent > 1
-        && ( data.storage.is_array() || !address );
+        && ( storage.is_array() || !address );
     auto initialized = ctx.bool_val( true );
 
     const auto read_byte = [ & ]( u64 offset )
     {
         if ( address )
-            return data.storage.read( *address + offset );
-        if ( access.window && data.storage.is_pages() )
-            return access.window->read( data.storage, offset );
+            return storage.read( *address + offset );
+        if ( access.window && !storage.is_array() )
+            return access.window->read( storage, offset );
+        if ( object )
+            return storage.read_local( *object, offset );
 
         return memory_data( state ).storage.read(
             pointer + ctx.bv_val( offset, layout.ptr_bits ) );

@@ -112,7 +112,10 @@ SYMSALA_TEST( window_limit_counts_bytes_not_pointer_width_or_models )
 
         auto wide = f.memory.store( f.memory.fork( f.state ), pointer,
             f.ctx.bv_zero( 16 ), f.store_spec( 2 ) );
-        SYMSALA_CHECK( f.storage( f.success( wide ).state() ).is_array() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.storage( f.success( wide ).state() ).kind(),
+            .expected = mem::ByteStorageKind::Objects
+        } );
 
         auto load = f.memory.load( f.memory.fork( f.state ),
             far, f.load_spec( 1 ) );
@@ -127,9 +130,15 @@ SYMSALA_TEST( window_limit_counts_bytes_not_pointer_width_or_models )
             .expected = f.ctx.TRUE
         } );
         f.install( std::move( load ) );
-        SYMSALA_CHECK( f.storage().is_array() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.storage().kind(),
+            .expected = mem::ByteStorageKind::Objects
+        } );
         f.install( std::move( store ) );
-        SYMSALA_CHECK( f.storage().is_array() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.storage().kind(),
+            .expected = mem::ByteStorageKind::Objects
+        } );
 
         using mem::ops::PageWindow;
         const auto max = f.memory.layout().max();
@@ -153,7 +162,10 @@ SYMSALA_TEST( window_store_with_an_empty_lane_falls_back )
         f.storage().write( *last.numeral_u64(), mem::Byte{} );
         const auto index = f.address() & f.pointer( 3 );
         f.store( base + index, f.ctx.bv_val( 77, 8 ) );
-        SYMSALA_CHECK( f.storage().is_array() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.storage().kind(),
+            .expected = mem::ByteStorageKind::Objects
+        } );
 
         auto read = f.memory.load( f.memory.fork( f.state ),
             last, f.load_spec( 1 ) );

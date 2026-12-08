@@ -83,6 +83,7 @@ add_custom_target(symsala-unit-tests
         mem-fast-paths-test
         mem-snapshot-test
         mem-fixture-helpers-test
+        mem-object-storage-test
         mem-symbolic-pointer-test
         mem-symbolic-bulk-test
         mem-fill-test

@@ -1,4 +1,5 @@
 #include "mem/ops/page_window.hpp"
+#include "mem/ops/address_bounds.hpp"
 #include "mem/storage/bytes.hpp"
 
 #include <algorithm>
@@ -10,19 +11,14 @@ namespace sala::sym::mem::ops
 namespace
 {
 
-struct Bounds
-{
-    u64 low, high;
-};
-
 u64 unsigned_max( u32 bits )
 {
     return std::numeric_limits< u64 >::max() >> ( 64 - bits );
 }
 
-Bounds bounds( const Expr &term, u32 &budget )
+AddressBounds bounds( const Expr &term, u32 &budget )
 {
-    const Bounds full{ 0, unsigned_max( term.width() ) };
+    const AddressBounds full{ 0, unsigned_max( term.width() ) };
     if ( !budget )
         return full;
     --budget;
@@ -49,7 +45,7 @@ Bounds bounds( const Expr &term, u32 &budget )
         }
         case Expr::Op::Add:
         {
-            Bounds sum{ 0, 0 };
+            AddressBounds sum{ 0, 0 };
             for ( u32 i = 0; i < count; ++i )
             {
                 const auto part = bounds( term.child( i ), budget );
@@ -121,13 +117,19 @@ opt< Expr > consecutive_read( view< StorageByte > cells, const Expr &start, u64 
 
 } // namespace
 
+AddressBounds address_bounds( const Expr &start )
+{
+    ASSERT( start.is_bv() && start.width() <= 64 );
+    u32 budget = 64;
+    return bounds( start, budget );
+}
+
 opt< PageWindow > PageWindow::find( const Expr &start, u64 bytes )
 {
     if ( !bytes || !start.is_bv() || start.width() > 64 )
         return {};
 
-    u32 budget = 64;
-    const auto [low, high] = bounds( start, budget );
+    const auto [low, high] = address_bounds( start );
     const auto spread = high - low;
     const bool exceeds_window_limits = spread >= limit
         || bytes - 1 > unsigned_max( start.width() ) - high
@@ -140,7 +142,7 @@ opt< PageWindow > PageWindow::find( const Expr &start, u64 bytes )
 
 StorageByte PageWindow::read( const ByteStorage &storage, u64 byte_offset ) const
 {
-    ASSERT( storage.is_pages() && byte_offset < _bytes );
+    ASSERT( !storage.is_array() && byte_offset < _bytes );
     auto &ctx = _start.ctx();
     const auto bits = _start.width();
     std::array< StorageByte, limit > cells;
@@ -173,14 +175,8 @@ StorageByte PageWindow::read( const ByteStorage &storage, u64 byte_offset ) cons
 
 bool PageWindow::try_store( ByteStorage &storage, const Expr &value ) const
 {
-    if ( !storage.is_pages() || span() > limit )
+    if ( span() > limit || !storage.initialized_on_pages( _first, span() ) )
         return false;
-
-    for ( u64 i = 0; i < span(); ++i )
-    {
-        if ( storage.pages().read( _first + i ).is_empty() )
-            return false;
-    }
 
     auto &ctx = _start.ctx();
     std::array< Expr, limit > starts, bytes;

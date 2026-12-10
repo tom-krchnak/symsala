@@ -3,6 +3,7 @@
 #include "search/search.hpp"
 
 #include <deque>
+#include <utility>
 
 
 namespace sala::sym::search
@@ -12,7 +13,7 @@ struct BFS final : Searcher
 {
     void start( exec::State &initial ) override
     {
-        _pending.clear();
+        reset();
         _pending.push_back( &initial );
     }
 
@@ -26,12 +27,21 @@ struct BFS final : Searcher
 
     void update( const exec::State &, view< exec::State * > successors ) override
     {
-        for ( auto *state : successors )
+        adopt_pending( successors );
+    }
+
+    template< typename States >
+    void adopt_pending( const States &states )
+    {
+        for ( auto *state : states )
         {
             ASSERT( state != nullptr, "cannot enqueue a null state" );
             _pending.push_back( state );
         }
     }
+
+    void reset() { _pending.clear(); }
+    auto drain_pending() { return std::exchange( _pending, {} ); }
 
     bool empty() const override { return _pending.empty(); }
     u64 size() const override { return _pending.size(); }

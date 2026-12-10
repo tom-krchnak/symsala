@@ -38,7 +38,13 @@ struct AStar : Searcher
 
     void update( const exec::State &, view< exec::State * > successors ) override
     {
-        for ( auto *state : successors )
+        adopt_pending( successors );
+    }
+
+    template< typename States >
+    void adopt_pending( const States &states )
+    {
+        for ( auto *state : states )
             publish( state );
     }
 

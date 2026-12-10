@@ -10,6 +10,7 @@ target_sources(symsala-lib
         dfs.hpp
         bfs.hpp
         progress_astar.hpp
+        scouted.hpp
         astar.hpp
         astar.cpp
         astar2.hpp

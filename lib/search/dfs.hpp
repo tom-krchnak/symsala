@@ -3,6 +3,9 @@
 #include "search/search.hpp"
 #include "utils/iter.hpp"
 
+#include <utility>
+#include <vector>
+
 
 namespace sala::sym::search
 {
@@ -12,7 +15,8 @@ struct DFS : Searcher
 {
     void start( exec::State &initial ) override
     {
-        publish( &initial );
+        reset();
+        _states.push_back( &initial );
     }
 
     u64 size() const override { return _states.size(); }
@@ -30,16 +34,23 @@ struct DFS : Searcher
 
     void update( const exec::State &, view< exec::State * > ordered ) override
     {
-        for ( auto *succ : util::reversed( ordered ) )
-            publish( succ );
+        adopt_pending( util::reversed( ordered ) );
     }
+
+    template< typename States >
+    void adopt_pending( const States &states )
+    {
+        for ( auto *state : states )
+        {
+            ASSERT( state != nullptr, "cannot enqueue a null state" );
+            _states.push_back( state );
+        }
+    }
+
+    void reset() { _states.clear(); }
+    auto drain_pending() { return std::exchange( _states, {} ); }
 
 private:
-
-    void publish( exec::State *state )
-    {
-        _states.push_back( state );
-    }
 
     std::vector< exec::State * > _states;
 };

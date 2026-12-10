@@ -25,6 +25,8 @@ target_sources(symsala-lib
         branch/fold.cpp
         branch/fold_analysis.hpp
         branch/fold_analysis.cpp
+        branch/fold_checks.hpp
+        branch/fold_checks.cpp
 
         query/queries.cpp
         query/queries.hpp

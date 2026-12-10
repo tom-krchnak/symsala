@@ -46,6 +46,7 @@ add_custom_target(symsala-unit-tests
         exec-queries-test
         exec-range-facts-test
         exec-branch-fold-test
+        exec-predicate-fold-test
         exec-query-failures-test
         exec-executor-test
         exec-finite-input-test

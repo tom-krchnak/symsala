@@ -560,6 +560,9 @@ void Executor::handle( State &state, eval::Branch &&branch )
         if ( fold_bool_tail( state, branch ) )
             return;
 
+        if ( fold_pure_return( state, branch ) )
+            return;
+
         if ( fold_branch( state, branch ) )
             return;
     }

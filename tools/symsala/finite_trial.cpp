@@ -21,6 +21,13 @@ namespace
 {
 #ifdef __linux__
 
+struct ConfirmationLimits
+{
+    static constexpr rlim_t address_space_bytes = 768ULL << 20;
+    static constexpr auto timeout = std::chrono::seconds( 20 );
+    static constexpr useconds_t poll_interval_us = 10'000;
+};
+
 bool confirm( Program &program, const ExecConfig &config, const ConcreteTestCase &test )
 {
     constexpr int confirmed = 73;
@@ -43,7 +50,8 @@ bool confirm( Program &program, const ExecConfig &config, const ConcreteTestCase
         if ( !child_setup_ok )
             _exit( 1 );
 
-        mem.rlim_cur = std::min< rlim_t >( mem.rlim_cur, 768ULL << 20 );
+        mem.rlim_cur = std::min< rlim_t >(
+            mem.rlim_cur, ConfirmationLimits::address_space_bytes );
         const struct rlimit core{ 0, 0 };
         const bool limits_set = setrlimit( RLIMIT_AS, &mem ) == 0
             && setrlimit( RLIMIT_CORE, &core ) == 0;
@@ -62,7 +70,7 @@ bool confirm( Program &program, const ExecConfig &config, const ConcreteTestCase
     }
 
     using Clock = std::chrono::steady_clock;
-    const auto deadline = Clock::now() + std::chrono::seconds( 20 );
+    const auto deadline = Clock::now() + ConfirmationLimits::timeout;
 
     while ( Clock::now() < deadline )
     {
@@ -75,7 +83,7 @@ bool confirm( Program &program, const ExecConfig &config, const ConcreteTestCase
         if ( wait_failed )
             return false;
 
-        usleep( 10000 );
+        usleep( ConfirmationLimits::poll_interval_us );
     }
 
     kill( pid, SIGKILL );

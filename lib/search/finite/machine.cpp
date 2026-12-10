@@ -91,8 +91,8 @@ Machine::Stop Machine::run()
 {
     for ( ;; )
     {
-        require( result.instructions < 50000000 );
-        if ( !( ++result.instructions % 1024 ) )
+        require( result.instructions < Limits::max_executed_instructions );
+        if ( !( ++result.instructions % Limits::clock_check_interval ) )
             require( Clock::now() < deadline );
 
         const auto &s = code[ pc++ ];
@@ -167,7 +167,7 @@ Machine::Stop Machine::run()
                     return End;
 
                 require( fn != a );
-                require( callers.size() < 12 );
+                require( callers.size() < Limits::max_callers );
                 for ( const auto &caller : callers )
                     require( caller.first != a );
 
@@ -190,7 +190,7 @@ void Machine::discover_domain()
     u32 pos = site + 1;
     const auto locals = functions[ fn ].base + p.params( fn ).size();
 
-    for ( unsigned count = 0; count < 64; ++count )
+    for ( unsigned count = 0; count < Limits::max_domain_steps; ++count )
     {
         const auto &s = code[ pos++ ];
         const auto [ a, b, c, d, e ] = s.arg;
@@ -232,7 +232,7 @@ void Machine::discover_domain()
 
         if ( std::find( alphabet.begin(), alphabet.end(), values[ c ] ) == alphabet.end() )
         {
-            require( alphabet.size() < 8 );
+            require( alphabet.size() < Limits::max_alphabet_size );
             alphabet.push_back( values[ c ] );
         }
 

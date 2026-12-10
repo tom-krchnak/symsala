@@ -26,12 +26,12 @@ static opt< InputType > input_type( const std::string &name )
 Machine::Machine( const Program &program, const std::string &target, ProbeResult &out )
     : p( program ), result( out )
 {
-    require( p.functions().size() <= 128 );
+    require( p.functions().size() <= Limits::max_functions );
     require( p.entry_index() < p.functions().size() );
     require( p.entry_index() != p.initial_index() );
 
     require( p.entry().parameters().size() <= 1 );
-    require( p.entry().local_variables().size() <= 256 );
+    require( p.entry().local_variables().size() <= Limits::max_entry_locals );
     require( p.entry().name() == "main" );
     require( !p.entry().is_external() );
 
@@ -44,12 +44,12 @@ Machine::Machine( const Program &program, const std::string &target, ProbeResult
         require( p.entry().parameters()[ 0 ].num_bytes() == p.num_cpu_bits() / 8 );
 
     require( p.constants().size() <= max_constant_entries );
-    require( p.statics().size() <= 512 );
+    require( p.statics().size() <= Limits::max_statics );
 
     for ( const auto &c : p.constants() )
     {
         require( c.num_bytes() != 0 );
-        require( c.num_bytes() <= 128 );
+        require( c.num_bytes() <= Limits::max_constant_bytes );
 
         u64 v = 0;
         if ( c.num_bytes() <= 4 )
@@ -85,10 +85,11 @@ Machine::Machine( const Program &program, const std::string &target, ProbeResult
         const u32 f = j == 0 ? p.entry_index() : j == p.entry_index() ? 0 : j;
         const auto &fun = p.function( f );
 
-        require( fun.name().size() <= 256 );
+        require( fun.name().size() <= Limits::max_function_name_bytes );
         require( fun.parameters().size() <= 4 );
-        require( fun.local_variables().size() <= 16384 );
-        require( bytes.size() + fun.parameters().size() + fun.local_variables().size() <= 98304 );
+        require( fun.local_variables().size() <= Limits::max_function_locals );
+        require( bytes.size() + fun.parameters().size()
+            + fun.local_variables().size() <= Limits::max_slots );
 
         functions[ f ].base = bytes.size();
         for ( const auto &s : fun.parameters() )
@@ -150,13 +151,14 @@ Machine::Machine( const Program &program, const std::string &target, ProbeResult
 
         const auto &blocks = p.function( f ).basic_blocks();
         require( !blocks.empty() );
-        require( blocks.size() <= 32768 );
+        require( blocks.size() <= Limits::max_blocks_per_function );
 
         for ( const auto &block : blocks )
         {
             functions[ f ].blocks.push_back( total );
             require( !block.instructions().empty() );
-            require( block.instructions().size() <= 120000 - total );
+            require( block.instructions().size()
+                <= Limits::max_decoded_instructions - total );
             total += block.instructions().size();
         }
     }
@@ -171,7 +173,7 @@ Machine::Machine( const Program &program, const std::string &target, ProbeResult
         {
             for ( const auto &i : block.instructions() )
             {
-                if ( !( code.size() % 1024 ) )
+                if ( !( code.size() % Limits::clock_check_interval ) )
                     require( Clock::now() < deadline );
 
                 decode( f, block, i, &i == &block.instructions().back() );

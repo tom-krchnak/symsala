@@ -8,6 +8,32 @@
 namespace sala::sym::finite::detail
 {
 
+struct Limits
+{
+    static constexpr auto probe_time = std::chrono::seconds( 3 );
+    static constexpr u64 max_executed_instructions = 50'000'000;
+    static constexpr u32 clock_check_interval = 1'024;
+
+    static constexpr u32 max_functions = 128;
+    static constexpr u32 max_entry_locals = 256;
+    static constexpr u32 max_statics = 512;
+    static constexpr u32 max_constant_bytes = 128;
+    static constexpr u32 max_function_name_bytes = 256;
+    static constexpr u32 max_function_locals = 16'384;
+    static constexpr u32 max_slots = 98'304;
+    static constexpr u32 max_blocks_per_function = 32'768;
+    static constexpr u32 max_decoded_instructions = 120'000;
+    static constexpr u32 max_callers = 12;
+    static constexpr u32 max_domain_steps = 64;
+    static constexpr u32 max_alphabet_size = 8;
+
+    static constexpr u32 max_states = 8'192;
+    static constexpr u32 max_transitions = 32'768;
+    static constexpr u64 frontier_memory_bytes = 16u << 20;
+
+    static constexpr u64 state_overhead_bytes = 128;
+};
+
 struct Decline
 {
 };
@@ -60,7 +86,7 @@ struct Machine
     const Program &p;
     ProbeResult &result;
 
-    const Clock::time_point deadline = Clock::now() + std::chrono::seconds( 3 );
+    const Clock::time_point deadline = Clock::now() + Limits::probe_time;
     u32 input_fn = absent;
     u32 target_fn = absent;
     u32 site = absent;

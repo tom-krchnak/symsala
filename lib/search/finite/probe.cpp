@@ -35,8 +35,10 @@ void Machine::search()
 
     std::vector< Node > nodes{ { &*remember().first, absent, 0, 0 } };
     result.states = 1;
-    const auto max_states = std::min< size_t >( 8192,
-        ( 16u << 20 ) / ( 128 + ( boundary_end - constants ) * sizeof( u64 ) ) );
+    const auto estimated_state_bytes = Limits::state_overhead_bytes
+        + ( boundary_end - constants ) * sizeof( u64 );
+    const auto max_states = std::min< size_t >( Limits::max_states,
+        Limits::frontier_memory_bytes / estimated_state_bytes );
 
     for ( u32 i = 0; i < nodes.size(); ++i )
     {
@@ -46,7 +48,7 @@ void Machine::search()
 
         for ( u32 input : alphabet )
         {
-            require( result.transitions < 32768 );
+            require( result.transitions < Limits::max_transitions );
             require( Clock::now() < deadline );
 
             ++result.transitions;

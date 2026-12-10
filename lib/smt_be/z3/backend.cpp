@@ -1,5 +1,6 @@
 #include "smt_be/provider.hpp"
 #include "smt_be/z3/array_reader.hpp"
+#include "smt_be/z3/simplify_cache.hpp"
 #include "smt_be/z3/solver.hpp"
 
 #include <algorithm>
@@ -430,7 +431,16 @@ struct Z3_Backend final : backend::Provider
     ExprHandle simplify( ExprHandle h, unsigned max_steps ) override
     {
         if ( max_steps == 0 )
-            return own( Z3_simplify( _ctx, ast( h ) ) );
+        {
+            try
+            {
+                return own( _simplify_cache.rewrite( ast( h ) ) );
+            }
+            catch ( const z3::exception &error )
+            {
+                throw BackendFailure( error.what() );
+            }
+        }
 
         Z3_params params = Z3_mk_params( _ctx );
         Z3_params_inc_ref( _ctx, params );
@@ -461,6 +471,7 @@ private:
     z3::context _context;
     Z3_context _ctx = _context;
     Z3ArrayReader _array_reader{ _context };
+    Z3SimplifyCache _simplify_cache{ _context };
 
 
     ExprHandle own( Z3_ast a ) const

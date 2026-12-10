@@ -4,6 +4,7 @@ target_sources(symsala-lib
         array_reader.hpp
         division_seed.hpp
         model.hpp
+        simplify_cache.hpp
         solver.hpp
         utils.hpp
 )

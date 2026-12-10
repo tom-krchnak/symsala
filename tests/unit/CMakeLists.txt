@@ -74,6 +74,7 @@ add_custom_target(symsala-unit-tests
 
         expr-helpers-test
         expr-floating-test
+        expr-simplify-cache-test
 
         mem-allocator-test
         mem-metadata-test

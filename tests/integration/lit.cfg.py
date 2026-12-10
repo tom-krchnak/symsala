@@ -1,5 +1,6 @@
 import os
 import shlex
+import sys
 
 import lit.formats
 import lit.Test
@@ -22,6 +23,8 @@ config.test_source_root = config.symsala_source_root
 config.test_exec_root = config.symsala_exec_root
 config.excludes = ["README.md", "CMakeLists.txt", "lit.cfg.py", "lit.site.cfg.py.in", "run_case.py"]
 config.available_features.update(["posix", "lp64", "clang-o0", "sala-opt"])
+if sys.platform == "linux":
+    config.available_features.add("linux")
 if lit_config.maxIndividualTestTime == 0:
     lit_config.maxIndividualTestTime = 250
 

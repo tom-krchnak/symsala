@@ -77,6 +77,16 @@ struct FiniteInputFixture : NondetFixture
         block.instruction_ref( index ).assign( replacement );
     }
 
+    void reach_on_input( u32 depth )
+    {
+        replace( step, 0, 0, Opcode::EQUAL, "lpc",
+            { 0, 1, constant( depth - 1, 2 ) }, "u" );
+        replace( step, update, 0, Opcode::ADD, "lpc",
+            { 1, 1, constant( 1, 2 ) }, "u" );
+        replace( step, update, 1, Opcode::STORE, "pl", { 0, 1 } );
+        emit( step, update, Opcode::RET );
+    }
+
     finite::ProbeResult probe() const
     {
         return finite::probe( Program( program ), "observe" );

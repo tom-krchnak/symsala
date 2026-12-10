@@ -73,9 +73,7 @@ bool run( const Options &opts )
         };
     }
 
-    const bool covered_by_finite_input = opts.finite_input
-        && try_finite_input( program, config, opts.verbose );
-    if ( covered_by_finite_input )
+    if ( try_finite_input( program, config, opts.verbose ) )
         return true;
 
     exec::Executor executor( std::move( program ), config );

@@ -41,7 +41,7 @@ void Machine::search()
     for ( u32 i = 0; i < nodes.size(); ++i )
     {
         const auto node = nodes[ i ];
-        if ( node.depth >= 8 )
+        if ( node.depth >= max_input_depth )
             break;
 
         for ( u32 input : alphabet )

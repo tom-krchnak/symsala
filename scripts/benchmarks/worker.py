@@ -113,11 +113,11 @@ class Pipeline:
     def analyze(self):
         tools = Path(self.config["salac_bin"])
         source = Path(self.task["source"])
-        model = self.task["data_model"]
-        search = ["--search", self.config.get("search", "astar")]
+        model = self.task[ "data_model" ]
+        search = [ "--search", self.config.get("search", "astar") ]
 
         clang_commands = [
-            self.config["clang"],
+            self.config[ "clang" ],
             "-O0", "-fno-inline", "-gline-tables-only",
             "-Xclang", "-disable-lifetime-markers",
             "-Wno-everything", "-fbracket-depth=1024",

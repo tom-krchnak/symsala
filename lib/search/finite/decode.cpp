@@ -43,7 +43,7 @@ Machine::Machine( const Program &program, const std::string &target, ProbeResult
     if ( !p.entry().parameters().empty() )
         require( p.entry().parameters()[ 0 ].num_bytes() == p.num_cpu_bits() / 8 );
 
-    require( p.constants().size() <= 512 );
+    require( p.constants().size() <= max_constant_entries );
     require( p.statics().size() <= 512 );
 
     for ( const auto &c : p.constants() )

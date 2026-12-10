@@ -1,4 +1,6 @@
-// RUN: %symsala_case --finite-input --search astar --source "%s" --work-dir "%t" --expect covered
+// RUN: %symsala_case --search astar --source "%s" --work-dir "%t" --expect covered
+// RUN: %if linux %{ %symsala --verbose --property "%S/../coverage-error-call.prp" \
+// RUN:   --output-dir "%t/probe" "%t/input.json" | grep -Fx 'Finite input: confirmed (2 typed inputs)' %}
 
 extern int __VERIFIER_nondet_int(void);
 volatile int observed;

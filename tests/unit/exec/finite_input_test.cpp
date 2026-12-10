@@ -52,6 +52,52 @@ SYMSALA_TEST( relocated_globals_and_signed_arithmetic )
     SYMSALA_CHECK( exec::Executor::confirms( Program( f.program ), f.config, *result.candidate ) );
 }
 
+SYMSALA_TEST( constant_table_limit_counts_entries_and_is_inclusive )
+{
+    FiniteInputFixture f;
+    while ( f.program.constants().size() < finite::max_constant_entries )
+        f.constant( 0, 1 );
+
+    SYMSALA_CHECK( f.probe().candidate.has_value() );
+
+    f.constant( 0, 1 );
+    const auto result = f.probe();
+
+    SYMSALA_CHECK( !result.recognized );
+    SYMSALA_CHECK( !result.candidate );
+    SYMSALA_CHECK( !result.transitions );
+}
+
+SYMSALA_TEST( depth_limit_counts_inputs_and_is_inclusive )
+{
+    for ( const auto depth : { finite::max_input_depth,
+        finite::max_input_depth + 1 } )
+    {
+        FiniteInputFixture f;
+        f.reach_on_input( depth );
+
+        const auto result = f.probe();
+        SYMSALA_CHECK( result.recognized );
+
+        if ( depth == finite::max_input_depth )
+        {
+            SYMSALA_CHECK( result.candidate );
+            SYMSALA_CHECK( result.candidate->inputs.size() == depth );
+            SYMSALA_CHECK( exec::Executor::confirms(
+                Program( f.program ), f.config, *result.candidate ) );
+        }
+        else
+        {
+            SYMSALA_CHECK( !result.candidate );
+            // The target one input past the cutoff really is reachable.
+            ConcreteTestCase test;
+            test.inputs.resize( depth, { InputType::UShort, 16, f.second } );
+            SYMSALA_CHECK( exec::Executor::confirms(
+                Program( f.program ), f.config, test ) );
+        }
+    }
+}
+
 SYMSALA_TEST( exhaust_only_the_probe_queue )
 {
     FiniteInputFixture f;

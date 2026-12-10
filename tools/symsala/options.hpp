@@ -21,7 +21,7 @@ inline const char *usage()
         "  --search strategy    dfs (default), bfs, astar, progress-astar, or astar2\n"
         "                       A* modes require an error-call property\n"
         "                       astar can try bounded DFS at a fork in nonreturning input loops\n"
-        "  --finite-input       Try bounded scalar input loops before the selected search (Linux)\n"
+        "                       On Linux, eligible error-call runs try bounded scalar input loops first\n"
         "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
         "  --trace file         Write an exclusive-create bounded diagnostic JSONL trace\n"
         "  --trace-events N     Payload event limit, 1..1000000 (default: 10000)\n"
@@ -47,7 +47,6 @@ struct Options
     unsigned data_bits = 0;
 
     bool generate_tests = false;
-    bool finite_input = false;
     bool verbose = false;
     bool help = false;
 };
@@ -150,8 +149,6 @@ inline Options parse_options( int argc, char **argv )
             trace_memory_seen = true;
             opts.trace_memory_bytes = count( 0, 256 );
         }
-        else if ( arg == "--finite-input" )
-            opts.finite_input = true;
         else if ( arg == "--generate-tests" )
             opts.generate_tests = true;
         else if ( arg == "--verbose" )

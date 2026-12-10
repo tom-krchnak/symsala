@@ -1,6 +1,6 @@
 // RUN: %symsala_case --source "%s" --work-dir "%t" --expect covered
 
-extern u32 char __VERIFIER_nondet_uchar(void);
+extern unsigned char __VERIFIER_nondet_uchar(void);
 extern void abort(void);
 
 void reach_error(void) { abort(); }

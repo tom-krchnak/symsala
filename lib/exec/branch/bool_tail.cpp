@@ -312,9 +312,11 @@ opt< u32 > BoolTailAnalysis::local_byte( u32 function, const Instr &load ) const
     if ( invalid_load )
         return {};
 
-    const auto num_bytes = [ & ]( u32 o )
-        { return locals[ load.operands()[ 0 ] ].num_bytes(); };
-    if ( num_bytes( 0 ) != 0 || num_bytes( 1 ) != _program.num_cpu_bits() / 8 )
+    const auto num_bytes = [ & ]( u32 operand )
+        { return locals[ load.operands()[ operand ] ].num_bytes(); };
+    const bool invalid_widths = num_bytes( 0 ) != 1
+        || num_bytes( 1 ) != _program.num_cpu_bits() / 8;
+    if ( invalid_widths )
         return {};
 
     return checks.addressed_local( load.operands()[ 1 ], 1 );

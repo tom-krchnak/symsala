@@ -1,6 +1,7 @@
 #pragma once
 
 #include "search/search.hpp"
+#include "utils/iter.hpp"
 
 
 namespace sala::sym::search
@@ -29,8 +30,8 @@ struct DFS : Searcher
 
     void update( const exec::State &, view< exec::State * > ordered ) override
     {
-        for ( auto succ = ordered.rbegin(); succ != ordered.rend(); ++succ )
-            publish( *succ );
+        for ( auto *succ : util::reversed( ordered ) )
+            publish( succ );
     }
 
 private:

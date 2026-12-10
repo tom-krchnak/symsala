@@ -1,5 +1,6 @@
 #include "trace/recorder.hpp"
 #include "mem/data.hpp"
+#include "utils/iter.hpp"
 
 #include <boost/json.hpp>
 
@@ -457,10 +458,11 @@ struct Recorder::Impl
     array frame_snapshots( const exec::State &state ) const
     {
         array frames;
-        for ( auto frame = state.frames.rbegin();
-                frame != state.frames.rend() && frames.size() < 8; ++frame )
+        for ( const auto &frame : util::reversed( state.frames ) )
         {
-            frames.push_back( frame_snapshot( *frame ) );
+            frames.push_back( frame_snapshot( frame ) );
+            if ( frames.size() == 8 )
+                break;
         }
 
         return frames;

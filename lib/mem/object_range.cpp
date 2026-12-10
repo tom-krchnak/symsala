@@ -2,6 +2,7 @@
 #include "expr/context.hpp"
 #include "mem/alloc/allocator.hpp"
 #include "mem/ops/address_bounds.hpp"
+#include "utils/iter.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -89,10 +90,13 @@ struct UpperBound
         constexpr auto u64_max = std::numeric_limits< u64 >::max();
         UpperBound scan{ index, u64_max >> ( 64 - index.width() ) };
 
-        for ( auto it = path.rbegin(); scan.remaining && it != path.rend(); ++it )
+        for ( const auto &fact : util::reversed( path ) )
         {
-            ASSERT( it->valid() && it->is_bool() && &it->ctx() == &index.ctx() );
-            scan.inspect( *it );
+            if ( !scan.remaining )
+                break;
+
+            ASSERT( fact.valid() && fact.is_bool() && &fact.ctx() == &index.ctx() );
+            scan.inspect( fact );
         }
 
         const bool use_signed = scan.nonnegative && scan.signed_bound

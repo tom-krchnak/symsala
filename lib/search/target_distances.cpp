@@ -1,5 +1,6 @@
 #include "search/target_distances.hpp"
 #include "exec/state.hpp"
+#include "utils/iter.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -53,10 +54,10 @@ TargetDistances::Distance TargetDistances::stack_distance(
 
     auto best = infinity;
     Distance ret = 0;
-    for ( auto frame = frames.rbegin(); frame != frames.rend(); ++frame )
+    for ( const auto &frame : util::reversed( frames ) )
     {
-        auto loc = frame->loc;
-        if ( frame != frames.rbegin() )
+        auto loc = frame.loc;
+        if ( &frame != &frames.back() )
         {
             if ( loc.instr == std::numeric_limits< u32 >::max() )
                 return best;

@@ -6,6 +6,7 @@
 #include "core/types.hpp"
 #include "exec/eval/eval.hpp"
 #include "exec/branch/fold_analysis.hpp"
+#include "exec/branch/enum_fold.hpp"
 #include "exec/mem/memory.hpp"
 #include "exec/query/queries.hpp"
 #include "exec/state.hpp"
@@ -139,6 +140,9 @@ private:
     };
 
     BranchFoldAnalysis _branch_folds{ _program };
+    EnumFoldAnalysis _enum_folds{ _program };
+
+    bool fold_enumeration( State &, const eval::Branch & );
     opt< Expr > fold_value( const State &, const Instr &,
         view< Temporary > temporaries, std::vector< FoldInput > &inputs );
     bool fold_branch( State &, const eval::Branch & );

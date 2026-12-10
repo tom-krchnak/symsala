@@ -552,8 +552,14 @@ void Executor::handle( State &state, eval::Jump &&target )
 
 void Executor::handle( State &state, eval::Branch &&branch )
 {
-    if ( _config.fold_branches && fold_branch( state, branch ) )
-        return;
+    if ( _config.fold_branches )
+    {
+        if ( fold_enumeration( state, branch ) )
+            return;
+
+        if ( fold_branch( state, branch ) )
+            return;
+    }
 
     BranchTransitions transitions( _states, _queries );
     const auto arms = transitions.apply( state, branch );

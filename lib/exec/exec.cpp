@@ -557,6 +557,9 @@ void Executor::handle( State &state, eval::Branch &&branch )
         if ( fold_enumeration( state, branch ) )
             return;
 
+        if ( fold_bool_tail( state, branch ) )
+            return;
+
         if ( fold_branch( state, branch ) )
             return;
     }

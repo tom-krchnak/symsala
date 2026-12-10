@@ -29,6 +29,8 @@ target_sources(symsala-lib
         branch/fold_checks.cpp
         branch/enum_fold.hpp
         branch/enum_fold.cpp
+        branch/bool_tail.hpp
+        branch/bool_tail.cpp
 
         query/queries.cpp
         query/queries.hpp

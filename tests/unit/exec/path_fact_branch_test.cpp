@@ -29,6 +29,85 @@ SYMSALA_TEST( certified_identity_and_negation_elide_whole_branch )
     } );
 }
 
+SYMSALA_TEST( entailed_guard )
+{
+    const std::array inverted = { false, true };
+    for_subtests( combinations( inverted ),
+        [ & ]( bool invert )
+    {
+        PathFactBranchFixture f;
+
+        const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
+        const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );
+        const auto guard = ( a || b ).simplify();
+        const auto condition = invert ? !guard : guard;
+        const auto split = f.branch( *f.state, a );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = split.size(),
+            .expected = 2u
+        } );
+        auto &positive = *split[ 1 ].state;
+        auto &negative = *split[ 0 ].state;
+
+        f.check_single( f.branch( positive, condition ),
+            positive, invert ? 1u : 2u );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = positive.path_cond.constraints().size(),
+            .expected = 1u
+        } );
+        const auto proof = f.queries.must_be_true( guard,
+            positive.path_cond.constraints() );
+        SYMSALA_CHECK( proof.has_value() && proof.value() );
+
+        const auto before = f.faults.checks;
+        f.check_single( f.branch( positive, !condition ),
+            positive, invert ? 2u : 1u );
+        f.check_delta( before );
+
+        // Under !a the same guard depends on b: the sibling must still fork.
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.branch( negative, guard ).size(),
+            .expected = 2u
+        } );
+    } );
+}
+
+SYMSALA_TEST( entailed_fact_bound )
+{
+    PathFactBranchFixture f;
+
+    const auto a = f.ctx.fresh( "a", f.ctx.bool_sort() );
+    auto &path = f.state->path_cond;
+    path.add( a );
+    f.certify( path );
+
+    std::vector< Expr > facts;
+    for ( u32 i = 0; i < 9; ++i )
+    {
+        const auto b = f.ctx.fresh( "b", f.ctx.bool_sort() );
+        facts.push_back( ( a || b ).simplify() );
+        f.check_single( f.branch( *f.state, facts.back() ), *f.state, 2 );
+    }
+
+    SYMSALA_CHECK( !path.known_truth( facts.front() ).has_value() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = path.known_truth( facts[ 1 ] ),
+        .expected = opt< bool >{ true }
+    } );
+
+    const auto before = f.faults.checks;
+    f.check_single( f.branch( *f.state, facts.front() ), *f.state, 2 );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.checks - before,
+        .expected = 1u
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = path.constraints().size(),
+        .expected = 1u
+    } );
+}
+
 SYMSALA_TEST( unproved_and_contradictory_paths_use_solver )
 {
     const std::array contradictions = { false, true };

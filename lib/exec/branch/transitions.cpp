@@ -108,8 +108,14 @@ void BranchTransitions::constrain_paths( BranchOutcomes &arms )
 {
     for ( auto &arm : arms )
     {
-        if ( !arm.failure )
-            arm.state->path_cond.add_feasible( arm.guard );
+        if ( arm.failure )
+            continue;
+
+        auto &path = arm.state->path_cond;
+        if ( arms.size() == 1 && path.known_feasible() )
+            path.remember_entailed( arm.guard );
+        else
+            path.add_feasible( arm.guard );
     }
 }
 

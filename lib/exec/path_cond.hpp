@@ -3,7 +3,9 @@
 #include "core/error.hpp"
 #include "core/types.hpp"
 #include "expr/expr.hpp"
+#include "utils/iter.hpp"
 
+#include <algorithm>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -22,6 +24,7 @@ struct PathCond
     {
         std::swap( _context, other._context );
         _constraints.swap( other._constraints );
+        _entailed.swap( other._entailed );
         _indexed.swap( other._indexed );
         std::swap( _feasible, other._feasible );
 
@@ -108,6 +111,20 @@ private:
 
     static constexpr u32 lookup_limit = 8;
 
+    void remember_entailed( const Expr &guard )
+    {
+        ASSERT( known_feasible(), "entailed branch guard requires a feasible path" );
+        ASSERT( guard.valid() && guard.is_bool(), "branch guard must be boolean" );
+        ASSERT( !_context || _context == &guard.ctx(),
+            "branch guard belongs to a different context" );
+
+        if ( _entailed.size() == lookup_limit )
+            _entailed.erase( _entailed.begin() );
+
+        _entailed.push_back( guard );
+        _context = &guard.ctx();
+    }
+
     static opt< bool > matches( const Expr &term, const Expr &fact )
     {
         if ( term.identical( fact ) )
@@ -135,20 +152,27 @@ private:
         if ( expr.is_false() )
             return false;
 
-        u32 remaining = lookup_limit;
-        for ( auto it = _constraints.rbegin();
-            it != _constraints.rend() && remaining; ++it, --remaining )
+        for ( const auto &fact : util::reversed( _entailed ) )
         {
-            if ( const auto value = matches( expr, *it ) )
+            if ( const auto value = matches( expr, fact ) )
+                return value;
+        }
+
+        const auto limit = std::min< u64 >( _constraints.size(), lookup_limit );
+        const auto recent = constraints().last( limit );
+
+        for ( const auto &fact : util::reversed( recent ) )
+        {
+            if ( const auto value = matches( expr, fact ) )
                 return value;
 
-            if ( it->op() != Expr::Op::And )
+            if ( fact.op() != Expr::Op::And )
                 continue;
 
-            const auto count = it->child_count();
+            const auto count = fact.child_count();
             for ( u32 i = 0; i < count && i < lookup_limit; ++i )
             {
-                if ( const auto value = matches( expr, it->child( i ) ) )
+                if ( const auto value = matches( expr, fact.child( i ) ) )
                     return value;
             }
         }
@@ -173,6 +197,10 @@ private:
 
     Expr::Context *_context = nullptr;
     std::vector< Expr > _constraints;
+
+    // recent consequences of _constraints
+    // inherited on fork, never asserted to the solver.
+    std::vector< Expr > _entailed;
 
     mutable bool _feasible = true;
     std::unordered_set< Expr, ExprHash, ExprEqual > _indexed;

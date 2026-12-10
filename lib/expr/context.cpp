@@ -28,6 +28,12 @@ Expr Context::bv_val( u64 value, u32 width )
     return Expr( this, backend().numeral_u64( value, width ) );
 }
 
+Expr Context::bv_val( std::string_view decimal, unsigned width )
+{
+    ASSERT( width != 0 );
+    return Expr( this, backend().numeral( decimal, width ) );
+}
+
 Expr Context::bv_zero( u32 width )
 {
     return bv_val( 0, width );
@@ -57,6 +63,12 @@ Expr Context::make( Op op, view< Expr > args, u64 p0, u64 p1 )
     }
 
     return Expr( this, backend().make( op, handles, p0, p1 ) );
+}
+
+Expr Context::named( std::string_view name, Sort sort )
+{
+    ASSERT( &sort.ctx() == this );
+    return Expr( this, backend().symbol( name, sort, false ) );
 }
 
 Expr Context::fresh( std::string_view prefix, Sort sort )

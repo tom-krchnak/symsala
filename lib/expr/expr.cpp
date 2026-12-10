@@ -111,6 +111,11 @@ std::string Expr::numeral_string() const
     return ctx().backend().numeral_string( _handle );
 }
 
+std::string Expr::str() const
+{
+    return ctx().backend().display( _handle );
+}
+
 Expr Expr::extract( u32 high, u32 low ) const
 {
     ASSERT( is_bv(), "extraction requires a bitvector" );

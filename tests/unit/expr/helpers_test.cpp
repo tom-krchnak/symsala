@@ -6,6 +6,7 @@
 
 #include <array>
 #include <limits>
+#include <string>
 #include <type_traits>
 
 namespace sala::sym::test
@@ -156,6 +157,97 @@ SYMSALA_TEST( bitvector_width_and_owner )
 
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         f.ctx.bv_zero( 8 ) + other.terms().bv_zero( 8 ) );
+}
+
+SYMSALA_TEST( decimal_bitvector_constants )
+{
+    ExprHelpersFixture f;
+
+    f.check( {
+        .actual = f.ctx.bv_val( "0", 8 ),
+        .expected = f.ctx.bv_zero( 8 ),
+    } );
+    f.check( {
+        .actual = f.ctx.bv_val( "255", 8 ),
+        .expected = f.bv( 255 ),
+    } );
+
+    const auto wide = f.ctx.bv_val( "18446744073709551616", 128 );
+    SYMSALA_CHECK( wide.is_bv() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = wide.width(),
+        .expected = 128u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = &wide.ctx(),
+        .expected = &f.ctx,
+    } );
+    f.check( {
+        .actual = wide,
+        .expected = concat( f.bv( 1, 64 ), f.bv( 0, 64 ) ),
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = wide.numeral_string(),
+        .expected = "18446744073709551616",
+    } );
+    f.check( {
+        .actual = f.ctx.bv_val( "340282366920938463463374607431768211455", 128 ),
+        .expected = f.ctx.bv_ones( 128 ),
+    } );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        f.ctx.bv_val( "1", 0 ) );
+}
+
+SYMSALA_TEST( named_symbols )
+{
+    ExprHelpersFixture f;
+
+    const auto sort = f.ctx.bv_sort( 32 );
+    const auto value = f.ctx.named( "value", sort );
+    SYMSALA_CHECK( value.is_bv() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = value.width(),
+        .expected = 32u,
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = &value.ctx(),
+        .expected = &f.ctx,
+    } );
+    SYMSALA_CHECK( value.identical( f.ctx.named( "value", sort ) ) );
+    SYMSALA_CHECK( !value.identical( f.ctx.named( "other", sort ) ) );
+    SYMSALA_CHECK( !value.identical( f.ctx.fresh( "value", sort ) ) );
+    SYMSALA_CHECK( f.ctx.named( "condition", f.ctx.bool_sort() ).is_bool() );
+
+    smt::Context other( smt::ProviderKind::Z3 );
+    SYMSALA_CHECK( !value.identical(
+        other.terms().named( "value", other.terms().bv_sort( 32 ) ) ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        f.ctx.named( "foreign", other.terms().bv_sort( 32 ) ) );
+}
+
+SYMSALA_TEST( expression_display )
+{
+    ExprHelpersFixture f;
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.ctx.TRUE.str(),
+        .expected = "true",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.ctx.FALSE.str(),
+        .expected = "false",
+    } );
+
+    const auto value = f.ctx.named( "value", f.ctx.bv_sort( 8 ) );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = value.str(),
+        .expected = "value",
+    } );
+
+    const auto rendered = ( value + f.bv( 1 ) ).str();
+    SYMSALA_CHECK( rendered.find( "bvadd" ) != std::string::npos );
+    SYMSALA_CHECK( rendered.find( "value" ) != std::string::npos );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, Expr{}.str() );
 }
 
 SYMSALA_TEST( arithmetic_operators )

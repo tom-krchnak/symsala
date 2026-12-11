@@ -23,6 +23,9 @@ public:
 
     void bind_concrete( std::vector< u64 > bases, u64 parameters, Expr anchor );
 
+    u64 local_count() const { return _locals.size(); }
+    u64 parameter_count() const { return _params.size(); }
+
     const Expr &local_address( u64 index ) const;
     const Expr &parameter_address( u64 index ) const;
     const std::vector< Expr > &locals() const;

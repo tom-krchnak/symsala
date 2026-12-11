@@ -189,4 +189,48 @@ SYMSALA_TEST( numeric_batch_failure_preserves_state_and_output )
     } );
 }
 
+SYMSALA_TEST( binding_counts_do_not_materialize_addresses )
+{
+    const std::array counts = { std::pair{ 0u, 0u }, std::pair{ 0u, 3u },
+        std::pair{ 3u, 0u }, std::pair{ 2u, 4u } };
+
+    for_subtests( combinations( pointer_widths, counts ),
+        [ & ]( const u32 bits, const auto &count )
+    {
+        const auto [ locals, parameters ] = count;
+        LazyBindingsFixture f( bits );
+        const std::vector< u64 > bases( locals + parameters, 1 );
+        auto bindings = f.bindings( bases, parameters );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = bindings->local_count(),
+            .expected = locals
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = bindings->parameter_count(),
+            .expected = parameters
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = bindings->materialized_count(),
+            .expected = 0u
+        } );
+
+        exec::FrameBindings eager;
+        eager.reserve( parameters, locals );
+        for ( u32 i = 0; i < locals; ++i )
+            eager.add_local( f.ctx.bv_one( bits ) );
+        for ( u32 i = 0; i < parameters; ++i )
+            eager.add_parameter( f.ctx.bv_one( bits ) );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = eager.local_count(),
+            .expected = locals
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = eager.parameter_count(),
+            .expected = parameters
+        } );
+    } );
+}
+
 } // namespace sala::sym::test

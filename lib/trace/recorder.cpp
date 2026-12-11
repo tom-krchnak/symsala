@@ -365,16 +365,16 @@ struct Recorder::Impl
         return variable;
     }
 
-    template< typename Definitions >
+    template< typename Definitions, typename Address >
     void capture_variables( array &variables, const mem::SparsePageStorage &storage,
-        std::string_view role, view< Expr > addresses, const Definitions &defs,
-        MemoryBudget &budget ) const
+        std::string_view role, u64 count, const Definitions &defs,
+        Address &&address, MemoryBudget &budget ) const
     {
-        for ( u32 i = 0; i < addresses.size() && i < defs.size()
+        for ( u32 i = 0; i < count && i < defs.size()
             && budget.bytes && budget.variables; ++i, --budget.variables )
         {
             variables.push_back( memory_variable( storage, role, i,
-                addresses[ i ], defs[ i ].num_bytes(), budget ) );
+                address( i ), defs[ i ].num_bytes(), budget ) );
         }
     }
 
@@ -390,10 +390,15 @@ struct Recorder::Impl
         const auto &function = program.function( frame.loc.func );
         MemoryBudget budget{ config.memory_bytes };
 
-        capture_variables( variables, storage, "local", frame.locals(),
-            function.local_variables(), budget );
-        capture_variables( variables, storage, "parameter", frame.params(),
-            function.parameters(), budget );
+        capture_variables( variables, storage, "local",
+            frame.addresses().local_count(), function.local_variables(),
+            [ & ]( u32 index ) -> const Expr &
+                { return frame.local_address( index ); }, budget );
+
+        capture_variables( variables, storage, "parameter",
+            frame.addresses().parameter_count(), function.parameters(),
+            [ & ]( u32 index ) -> const Expr &
+                { return frame.parameter_address( index ); }, budget );
 
         return variables;
     }

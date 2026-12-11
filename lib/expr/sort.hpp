@@ -76,8 +76,8 @@ private:
 
     u32 _width;
 
-    u16 _exponent_width;
-    u16 _index_width;
+    u32 _exponent_width;
+    u32 _index_width;
 
 
     constexpr Sort( Context *ctx, Kind kind, u32 width = 0,

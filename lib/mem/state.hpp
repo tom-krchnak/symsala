@@ -1,21 +1,18 @@
 #pragma once
 
-#include "core/error.hpp"
-#include "mem/data.hpp"
-
-#include <utility>
+#include "core/types.hpp"
 
 
 namespace sala::sym::mem
 {
 
+struct Data;
+
 struct State
 {
     State() = default;
 
-    explicit State( ptr< Data > data )
-        : _data( std::move( data ) )
-    {}
+    explicit State( ptr< Data > data );
 
     ~State() = default;
 
@@ -36,21 +33,7 @@ private:
 
 };
 
-inline Data &memory_data( State &state )
-{
-    ASSERT( state._data != nullptr, "empty memory state" );
-
-    if ( !state._data.unique() )
-        state._data = make_ref< Data >( *state._data );
-
-    return *state._data;
-}
-
-inline const Data &memory_data( const State &state )
-{
-    ASSERT( state._data != nullptr, "empty memory state" );
-
-    return *state._data;
-}
+Data &memory_data( State & );
+const Data &memory_data( const State & );
 
 } // namespace sala::sym::mem

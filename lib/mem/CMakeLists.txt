@@ -13,6 +13,7 @@ target_sources(symsala-lib
         object_range.cpp
         object_range.hpp
         outcome.hpp
+        state.cpp
         state.hpp
         step.hpp
         data.hpp

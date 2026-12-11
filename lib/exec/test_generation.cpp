@@ -1,5 +1,6 @@
 #include "exec/exec.hpp"
 #include "exec/external/replay.hpp"
+#include "mem/data.hpp"
 
 namespace sala::sym::exec
 {

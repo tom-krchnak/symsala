@@ -2,6 +2,7 @@
 
 #include "core/program.hpp"
 #include "exec/mem/memory.hpp"
+#include "expr/context.hpp"
 #include <limits>
 #include <map>
 #include <set>

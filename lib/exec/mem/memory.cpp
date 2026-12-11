@@ -194,6 +194,13 @@ MemoryOutcomes< Unit > MemoryAccess::store( State &state,
     return select( state, std::move( step ) );
 }
 
+MemoryOutcomes< Unit > MemoryAccess::initialize_bytes(
+    State &state, const Expr &address, view< u8 > bytes )
+{
+    auto step = _memory->initialize_bytes( fork( state.mem ), address, bytes );
+    return select( state, std::move( step ) );
+}
+
 MemoryOutcomes< Unit > MemoryAccess::deallocate(
     State &state, const Expr &address )
 {

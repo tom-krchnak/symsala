@@ -65,6 +65,7 @@ struct MemoryAccess
     MemoryOutcomes< Unit > store( State &, const Expr &, u64 bytes, const Expr & );
     MemoryOutcomes< Unit > store( State &, const Expr &,
         const Expr &, const mem::StoreSpec & );
+    MemoryOutcomes< Unit > initialize_bytes( State &, const Expr &, view< u8 > );
 
     opt< Expr > probe_load( const State &, const Expr &, u64 bytes );
     opt< mem::State > probe_store( const State &, const Expr &, u64 bytes, const Expr & );

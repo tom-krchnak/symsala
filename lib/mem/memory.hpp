@@ -91,6 +91,8 @@ struct Memory
     Step< Unit > store( State &&, const Pointer &, const Value &, const StoreSpec &,
         view< Expr > path = {} ) const;
 
+    Step< Unit > initialize_bytes( State &&, const Pointer &, view< u8 > ) const;
+
     Step< Unit > copy( State &&, const Pointer &dst,
         const Pointer &src, const Extent &, OverlapPolicy ) const;
     Step< Unit > fill( State &&, const Pointer &,

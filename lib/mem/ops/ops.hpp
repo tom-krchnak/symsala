@@ -8,3 +8,4 @@
 #include "mem/ops/symbolize.hpp"
 #include "mem/ops/load.hpp"
 #include "mem/ops/store.hpp"
+#include "mem/ops/initialize_bytes.hpp"

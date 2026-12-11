@@ -266,12 +266,7 @@ void Executor::init_program( State &initial )
 
             bindings->constants.push_back( address );
 
-            for ( u64 i = 0; i < constant.num_bytes(); ++i )
-            {
-                const auto offset = _ctx.bv_val( i, _memory.layout().ptr_bits );
-                store( initial, address + offset, 1,
-                    _ctx.bv_val( constant.bytes()[ i ], 8 ) );
-            }
+            setup_result( _memory.initialize_bytes( initial, address, constant.bytes() ) );
         }
 
         for ( const auto &variable : _program.statics() )

@@ -37,5 +37,6 @@ target_sources(symsala-lib
         ops/symbolize.hpp
         ops/load.hpp
         ops/store.hpp
+        ops/initialize_bytes.hpp
         ops/utils.hpp
 )

@@ -50,6 +50,7 @@ add_custom_target(symsala-unit-tests
         exec-predicate-fold-test
         exec-query-failures-test
         exec-executor-test
+        exec-constant-initialization-test
         exec-finite-input-test
         exec-call-test
         exec-external-test
@@ -87,6 +88,7 @@ add_custom_target(symsala-unit-tests
         mem-retire-test
         mem-copy-test
         mem-access-test
+        mem-initialize-bytes-test
         mem-fast-paths-test
         mem-snapshot-test
         mem-fixture-helpers-test

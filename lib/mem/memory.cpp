@@ -142,6 +142,13 @@ Memory::Step< Unit > Memory::store( State &&state, const Pointer &pointer,
         pointer, value, spec, path );
 }
 
+Memory::Step< Unit > Memory::initialize_bytes(
+    State &&state, const Pointer &pointer, view< u8 > bytes ) const
+{
+    return mem::ops::initialize_bytes( _context, _layout,
+        std::move( state ), pointer, bytes );
+}
+
 Memory::Step< Unit > Memory::copy( State &&state, const Pointer &dst,
     const Pointer &src, const Extent &extent, OverlapPolicy overlap ) const
 {

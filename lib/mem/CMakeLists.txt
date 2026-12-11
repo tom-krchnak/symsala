@@ -4,6 +4,7 @@ target_sources(symsala-lib
         alloc/allocator.hpp
         alloc/concrete.cpp
         alloc/concrete.hpp
+        alloc/scope_index.hpp
         alloc/symbolic.cpp
         alloc/symbolic.hpp
         error.hpp

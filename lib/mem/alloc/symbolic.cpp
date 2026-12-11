@@ -36,7 +36,18 @@ void SymbolicAllocator::import( Allocation allocation )
         && allocation.present.is_bool() );
     ASSERT( allocation.alive.valid() && &allocation.alive.ctx() == _ctx
         && allocation.alive.is_bool() );
-    _allocations.push_back( std::move( allocation ) );
+    append( std::move( allocation ) );
+}
+
+void SymbolicAllocator::append( Allocation allocation )
+{
+    const auto scope = allocation.duration == StorageDuration::Stack
+            && !allocation.alive.is_false()
+        ? allocation.scope : opt< ScopeId >{};
+    _scopes.append( scope, _allocations.size(), [ & ]
+    {
+        _allocations.push_back( std::move( allocation ) );
+    } );
 }
 
 SymbolicAllocator::AllocResult
@@ -76,7 +87,7 @@ SymbolicAllocator::allocate( const AllocRequest &request )
     const auto base = extract( aligned, _layout.ptr_bits - 1, 0 ).simplify();
     auto next = ite( guard, aligned + reserved, _next_address ).simplify();
 
-    _allocations.push_back( Allocation
+    append( Allocation
     {
         .id = _next_object,
         .base = base,
@@ -196,17 +207,11 @@ Expr SymbolicAllocator::deallocate( const Expr &ptr )
 
 void SymbolicAllocator::retire_scope( ScopeId scope )
 {
-    for ( std::size_t i = 0; i < _allocations.size(); ++i )
+    _scopes.retire( scope, [ & ]( const std::size_t index )
     {
-        const auto &allocation = _allocations[ i ];
-        if ( allocation.duration != StorageDuration::Stack )
-            continue;
-        if ( allocation.scope != scope )
-            continue;
-
         auto dead = _ctx->bool_val( false );
-        _allocations.mutate( i ).alive = std::move( dead );
-    }
+        _allocations.mutate( index ).alive = std::move( dead );
+    } );
 }
 
 } // namespace sala::sym::mem

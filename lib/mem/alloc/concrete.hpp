@@ -3,6 +3,7 @@
 #include "core/layout.hpp"
 #include "mem/error.hpp"
 #include "mem/types.hpp"
+#include "mem/alloc/scope_index.hpp"
 #include "utils/expected.hpp"
 
 #include "utils/chunked.hpp"
@@ -57,6 +58,7 @@ private:
 
     util::Chunked< Placement > _allocs;
     util::Chunked< u64 > _retired;
+    ScopeIndex _scopes;
 
     std::size_t find_index( u64 address ) const;
     Allocation describe( std::size_t index ) const;

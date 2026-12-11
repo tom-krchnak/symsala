@@ -43,7 +43,7 @@ ConcreteAllocator::AllocResult ConcreteAllocator::allocate( TargetLayout layout,
 
     Allocation allocation
     {
-        .id = _next_object++,
+        .id = _next_object,
         .base = base,
         .size = size,
         .duration = request.duration,
@@ -51,14 +51,21 @@ ConcreteAllocator::AllocResult ConcreteAllocator::allocate( TargetLayout layout,
         .permissions = request.permissions
     };
 
-    _allocs.push_back( Placement{
-        .base = base,
-        .size = size,
-        .scope = request.scope.value_or( 0 ),
-        .duration = request.duration,
-        .permissions = request.permissions,
-        .has_scope = request.scope.has_value()
+    const auto scope = request.duration == StorageDuration::Stack
+        ? request.scope : opt< ScopeId >{};
+    _scopes.append( scope, _allocs.size(), [ & ]
+    {
+        _allocs.push_back( Placement{
+            .base = base,
+            .size = size,
+            .scope = request.scope.value_or( 0 ),
+            .duration = request.duration,
+            .permissions = request.permissions,
+            .has_scope = request.scope.has_value()
+        } );
     } );
+
+    ++_next_object;
     _next_address = reserved > layout.max() - base ? 0 : base + reserved;
 
     return allocation;
@@ -185,16 +192,11 @@ opt< Fault > ConcreteAllocator::deallocate( u64 address )
 
 void ConcreteAllocator::retire_scope( ScopeId scope )
 {
-    for ( std::size_t i = 0; i < _allocs.size(); ++i )
+    _scopes.retire( scope, [ & ]( const std::size_t index )
     {
-        const auto &allocation = _allocs[ i ];
-        if ( allocation.duration != StorageDuration::Stack )
-            continue;
-        if ( !allocation.has_scope || allocation.scope != scope || !live( i ) )
-            continue;
-
-        retire( i );
-    }
+        if ( live( index ) )
+            retire( index );
+    } );
 }
 
 } // namespace sala::sym::mem

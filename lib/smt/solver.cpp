@@ -135,14 +135,26 @@ void Solver::finish_check()
 
 SolverStatus Solver::check()
 {
+    return check_impl( {} );
+}
+
+SolverStatus Solver::check_impl( opt< ExprHandle > assumption )
+{
+    const auto check = [ & ]
+    {
+        return assumption
+            ? _impl->check_assuming( *assumption )
+            : _impl->check();
+    };
+
     if ( _prepared )
-        return _impl->check();
+        return check();
 
     prepare_check();
 
     try
     {
-        const auto status = _impl->check();
+        const auto status = check();
         finish_check();
 
         return status;
@@ -169,7 +181,7 @@ SolverStatus Solver::check_assuming( const Expr &condition )
 {
     ASSERT( _ctx == &condition.ctx() && condition.is_bool() );
     ASSERT( supports_assumptions() );
-    return _impl->check_assuming( condition._handle );
+    return check_impl( condition._handle );
 }
 
 std::string Solver::reason_unknown() const

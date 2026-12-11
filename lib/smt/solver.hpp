@@ -45,6 +45,7 @@ private:
     bool _prepared = false;
 
     Solver( expr::Context &, ptr< backend::Solver > );
+    SolverStatus check_impl( opt< ExprHandle > assumption );
 
     friend struct SolverFactory;
 };

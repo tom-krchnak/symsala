@@ -224,6 +224,50 @@ QueryResult< bool > Queries::may_be_true_on_path(
     return result;
 }
 
+BranchQueries Queries::check_branch( const Expr &condition, const PathCond &path )
+{
+    check_expr( condition );
+    ASSERT( condition.is_bool(), "branch condition must be boolean" );
+    ASSERT( !path._context || path._context == &expr_ctx(),
+        "path belongs to a different context" );
+
+    BranchQueries arms
+    {
+        BranchQuery{ ( !condition ).simplify() },
+        BranchQuery{ condition }
+    };
+
+    if ( path.known_feasible() )
+    {
+        if ( const auto known = path.known_truth( arms[ 0 ].guard ) )
+        {
+            arms[ 0 ].result = *known;
+            arms[ 1 ].result = !*known;
+            return arms;
+        }
+    }
+
+    bool reuse_prefix = false;
+    for ( auto &arm : arms )
+    {
+        if ( arm.guard.is_false() )
+            continue;
+
+        arm.result = check_branch_arm( arm.guard, path, reuse_prefix );
+        reuse_prefix = arm.result.has_value();
+
+        const bool infer_complement = &arm == &arms[ 0 ]
+            && arm.result.has_value() && !arm.result.value() && path.known_feasible();
+        if ( infer_complement )
+        {
+            arms[ 1 ].result = true;
+            break;
+        }
+    }
+
+    return arms;
+}
+
 QueryResult< bool > Queries::check_branch_arm( const Expr &condition,
     const PathCond &path, bool reuse_prefix )
 {

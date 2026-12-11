@@ -50,7 +50,6 @@ private:
     static const Case *select_original( const Cases & );
     static void constrain_paths( BranchOutcomes & );
 
-    void check_feasibility( Cases &, const PathCond & );
     BranchOutcomes fork_states( State &, Cases &, const Case &original );
 };
 

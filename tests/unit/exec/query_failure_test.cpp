@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/query_failure.hpp"
 #include "utils/string.hpp"
@@ -292,7 +293,175 @@ SYMSALA_TEST( partial_assumption_cleanup )
         exec::QueryFailureKind::Failure );
 
     const auto result = f.queries.may_be_true( !a );
-    SYMSALA_CHECK( result.has_value() && result.value() );
+    SYMSALA_CHECK( result.has_value() );
+    SYMSALA_CHECK( result.value() );
+}
+
+SYMSALA_TEST( automatic_check_lifecycle )
+{
+    const std::array assumption_modes = { false, true };
+
+    for_subtests( combinations( assumption_modes ), [ & ]( const bool assuming )
+    {
+        QueryFailureFixture f;
+        f.faults.assumptions = true;
+        auto solver = f.owner.solvers().create();
+        const auto status = assuming
+            ? solver.check_assuming( f.ctx.TRUE )
+            : solver.check();
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = status,
+            .expected = smt::SolverStatus::SAT
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.prepared,
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.finished,
+            .expected = 1u
+        } );
+    } );
+}
+
+SYMSALA_TEST( automatic_check_failure_cleanup )
+{
+    const std::array assumption_modes = { false, true };
+    const std::array stages = { QueryStage::PrepareCheck, QueryStage::Check,
+        QueryStage::FinishCheck };
+    const std::array kinds = { exec::QueryFailureKind::Unsupported,
+        exec::QueryFailureKind::Failure };
+
+    for_subtests( combinations( assumption_modes, stages, kinds ),
+        [ & ]( const bool assuming, const QueryStage stage, const auto kind )
+    {
+        QueryFailureFixture f;
+        f.faults.assumptions = true;
+        auto solver = f.owner.solvers().create();
+        const auto check = [ & ]
+        {
+            return assuming
+            ? solver.check_assuming( f.ctx.TRUE )
+            : solver.check();
+        };
+
+        f.faults.stage = stage;
+        f.faults.kind = kind;
+
+        if ( kind == exec::QueryFailureKind::Unsupported )
+            SYMSALA_CHECK_THROWS_AS( smt::Unsupported, check() );
+        else
+            SYMSALA_CHECK_THROWS_AS( smt::BackendFailure, check() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.prepared,
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.finished,
+            .expected = 1u
+        } );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = check(),
+            .expected = smt::SolverStatus::SAT
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.prepared,
+            .expected = 2u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.finished,
+            .expected = 2u
+        } );
+    } );
+}
+
+SYMSALA_TEST( explicit_check_sessions_remain_caller_owned )
+{
+    const std::array assumption_modes = { false, true };
+    const std::array failures = { false, true };
+
+    for_subtests( combinations( assumption_modes, failures ),
+        [ & ]( const bool assuming, const bool fail )
+    {
+        QueryFailureFixture f;
+        f.faults.assumptions = true;
+        auto solver = f.owner.solvers().create();
+        const auto check = [ & ]
+        {
+            return assuming
+                ? solver.check_assuming( f.ctx.TRUE )
+                : solver.check();
+        };
+        solver.prepare_check();
+        solver.prepare_check();
+        if ( fail )
+        {
+            f.faults.stage = QueryStage::Check;
+            SYMSALA_CHECK_THROWS_AS( smt::BackendFailure, check() );
+        }
+        else
+        {
+            SYMSALA_CHECK_EQUAL( {
+                .actual = check(),
+                .expected = smt::SolverStatus::SAT
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = check(),
+                .expected = smt::SolverStatus::SAT
+            } );
+        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.prepared,
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.finished,
+            .expected = 0u
+        } );
+
+        solver.finish_check();
+        solver.finish_check();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.finished,
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = check(),
+            .expected = smt::SolverStatus::SAT
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.prepared,
+            .expected = 2u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.finished,
+            .expected = 2u
+        } );
+    } );
+}
+
+SYMSALA_TEST( prepared_session_is_finished_on_destruction )
+{
+    QueryFailureFixture f;
+    f.faults.assumptions = true;
+    {
+        auto solver = f.owner.solvers().create();
+        solver.prepare_check();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = solver.check_assuming( f.ctx.TRUE ),
+            .expected = smt::SolverStatus::SAT,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.faults.finished,
+            .expected = 0u
+        } );
+    }
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.faults.finished,
+        .expected = 1u
+    } );
 }
 
 SYMSALA_TEST( empty_provider )

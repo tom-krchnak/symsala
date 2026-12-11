@@ -59,6 +59,7 @@ struct QueryFaults
     bool assumptions = false;
     opt< u32 > unknown_at;
     u32 checks = 0;
+    u32 prepared = 0;
     u32 finished = 0;
     u32 models = 0;
 
@@ -108,6 +109,7 @@ struct FaultSolver final : smt::backend::Solver
 
     void prepare_check() override
     {
+        ++faults.prepared;
         faults.hit( QueryStage::PrepareCheck );
         solver->prepare_check();
     }
@@ -308,7 +310,8 @@ struct QueryFailureFixture
         faults.unknown = false;
         const auto result = queries.may_be_true( ctx.bool_val( true ) );
 
-        SYMSALA_CHECK( result.has_value() && result.value() );
+        SYMSALA_CHECK( result.has_value() );
+        SYMSALA_CHECK( result.value() );
     }
 
     QueryFaults faults;

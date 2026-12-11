@@ -5,6 +5,7 @@
 #include "core/statistics.hpp"
 #include "smt/solver.hpp"
 
+#include <array>
 #include <vector>
 
 
@@ -12,6 +13,15 @@ namespace sala::sym::exec
 {
 
 struct PathCond;
+
+struct BranchQuery
+{
+    Expr guard;
+    QueryResult< bool > result = false;
+};
+
+// False arm first, then true arm.
+using BranchQueries = std::array< BranchQuery, 2 >;
 
 struct Queries
 {
@@ -31,7 +41,7 @@ struct Queries
     QueryResult< bool > may_be_true( const Expr &, view< Expr > assumptions = {} );
 
     QueryResult< bool > may_be_true_on_path( const Expr &, const PathCond & );
-    QueryResult< bool > check_branch_arm( const Expr &, const PathCond &, bool reuse_prefix );
+    BranchQueries check_branch( const Expr &, const PathCond & );
 
     // UNSAT(assumptions && !condition); vacuously true on an inconsistent path.
     QueryResult< bool > must_be_true( const Expr &, view< Expr > assumptions = {} );
@@ -45,6 +55,7 @@ private:
 
     void check_expr( const Expr & ) const;
     void reset( view< Expr > assumptions, bool search = false );
+    QueryResult< bool > check_branch_arm( const Expr &, const PathCond &, bool reuse_prefix );
 
     QueryFailure unknown() const;
 

@@ -58,7 +58,8 @@ SYMSALA_TEST( entailed_guard )
         } );
         const auto proof = f.queries.must_be_true( guard,
             positive.path_cond.constraints() );
-        SYMSALA_CHECK( proof.has_value() && proof.value() );
+        SYMSALA_CHECK( proof.has_value() );
+        SYMSALA_CHECK( proof.value() );
 
         const auto before = f.faults.checks;
         f.check_single( f.branch( positive, !condition ),
@@ -221,14 +222,16 @@ SYMSALA_TEST( stale_prefix_after_known_branch_then_unknown_sibling )
     old.add( !a );
     old.add( !b );
     old.add( !c );
-    const auto old_query = f.queries.check_branch_arm( !c, old, false );
-    SYMSALA_CHECK( old_query.has_value() && old_query.value() );
+    const auto old_query = f.queries.check_branch( c, old );
+    SYMSALA_CHECK( old_query[ 0 ].result.has_value() );
+    SYMSALA_CHECK( old_query[ 0 ].result.value() );
     f.state->path_cond.add( a );
     f.state->path_cond.add( b );
     // Use a separate Queries instance so certification cannot refresh the stale prefix.
     exec::Queries certifier( f.owner.solvers(), f._stats.solver );
     const auto sat = certifier.may_be_true_on_path( f.ctx.TRUE, f.state->path_cond );
-    SYMSALA_CHECK( sat.has_value() && sat.value() );
+    SYMSALA_CHECK( sat.has_value() );
+    SYMSALA_CHECK( sat.value() );
     const auto before = f.faults.checks;
     f.check_single( f.branch( *f.state, a ), *f.state, 2 );
     f.check_delta( before );
@@ -245,10 +248,15 @@ SYMSALA_TEST( stale_prefix_after_known_branch_then_unknown_sibling )
     for ( const auto &arm : arms )
     {
         SYMSALA_CHECK( !arm.failure );
-        const auto proof = f.queries.must_be_true( a && b, arm.state->path_cond.constraints() );
-        SYMSALA_CHECK( proof.has_value() && proof.value() );
-        const auto feasible = f.queries.may_be_true( f.ctx.TRUE, arm.state->path_cond.constraints() );
-        SYMSALA_CHECK( feasible.has_value() && feasible.value() );
+        const auto proof = f.queries.must_be_true( a && b,
+            arm.state->path_cond.constraints() );
+        SYMSALA_CHECK( proof.has_value() );
+        SYMSALA_CHECK( proof.value() );
+
+        const auto feasible = f.queries.may_be_true( f.ctx.TRUE,
+            arm.state->path_cond.constraints() );
+        SYMSALA_CHECK( feasible.has_value() );
+        SYMSALA_CHECK( feasible.value() );
     }
 }
 

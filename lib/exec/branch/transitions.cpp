@@ -34,44 +34,6 @@ BranchOutcomes BranchTransitions::literal_branch( State &state,
     return { BranchOutcome{ &state, block, true_value, {} } };
 }
 
-void BranchTransitions::check_feasibility( Cases &cases, const PathCond &path )
-{
-    if ( path.known_feasible() )
-    {
-        if ( const auto known = path.known_truth( cases[ 0 ].guard ) )
-        {
-            cases[ 0 ].feasible = *known;
-            cases[ 1 ].feasible = !*known;
-            return;
-        }
-    }
-
-    bool reuse_prefix = false;
-    for ( auto &arm : cases )
-    {
-        if ( arm.guard.is_false() )
-            continue;
-
-        const auto query = _queries.check_branch_arm( arm.guard, path, reuse_prefix );
-        reuse_prefix = query.has_value();
-
-        if ( query.is_failure() )
-            arm.failure = to_incomplete( query.failure() );
-        else if ( query.has_value() )
-        {
-            arm.feasible = query.value();
-            const bool infer_complement = &arm == &cases[ 0 ]
-                && !arm.feasible && path.known_feasible();
-
-            if ( infer_complement )
-            {
-                cases[ 1 ].feasible = true;
-                return;
-            }
-        }
-    }
-}
-
 const BranchTransitions::Case *
 BranchTransitions::select_original( const Cases &cases )
 {
@@ -129,14 +91,22 @@ BranchOutcomes BranchTransitions::apply(
     if ( condition.is_true() || condition.is_false() )
         return literal_branch( state, branch, condition );
 
-    const auto negation = ( !condition ).simplify();
+    const auto checked = _queries.check_branch( condition, state.path_cond );
     Cases cases
     {
-        Case{ negation, branch.false_block },
-        Case{ condition, branch.true_block }
+        Case{ checked[ 0 ].guard, branch.false_block },
+        Case{ checked[ 1 ].guard, branch.true_block }
     };
 
-    check_feasibility( cases, state.path_cond );
+    for ( u32 i = 0; i < checked.size(); ++i )
+    {
+        const auto &query = checked[ i ].result;
+        if ( query.is_failure() )
+            cases[ i ].failure = to_incomplete( query.failure() );
+        else if ( query.has_value() )
+            cases[ i ].feasible = query.value();
+    }
+
     const auto *original = select_original( cases );
     if ( !original )
     {

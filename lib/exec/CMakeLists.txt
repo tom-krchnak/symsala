@@ -5,6 +5,8 @@ target_sources(symsala-lib
         test_generation.cpp
         exec.hpp
         path_cond.hpp
+        constraint_history.hpp
+        constraint_history.cpp
         state.hpp
         frame_bindings.hpp
         frame_bindings.cpp

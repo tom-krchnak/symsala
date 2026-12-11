@@ -475,8 +475,7 @@ struct Recorder::Impl
 
     object snapshot( const exec::State &state ) const
     {
-        const auto path = state.path_cond.constraints();
-        const auto count = std::min< std::size_t >( path.size(), 8 );
+        const auto path = state.path_cond.recent_constraints();
 
         object result{
             { "state", number( state.id ) },
@@ -485,8 +484,8 @@ struct Recorder::Impl
             { "frame_count", number( state.frames.size() ) },
             { "input_events", number( state.inputs.size() ) },
             { "frames", frame_snapshots( state ) },
-            { "constraint_count", number( path.size() ) },
-            { "constraints", expressions( path.last( count ) ) },
+            { "constraint_count", number( state.path_cond.size() ) },
+            { "constraints", expressions( path ) },
             { "memory", memory( state ) }
         };
 

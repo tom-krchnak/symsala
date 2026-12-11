@@ -1,4 +1,6 @@
 add_unit_test(exec-path-cond path_cond_test.cpp)
+add_unit_test(exec-path-sharing path_sharing_test.cpp)
+target_sources(exec-path-sharing-test PRIVATE fixture/path_allocations.cpp)
 add_unit_test(exec-path-feasibility path_feasibility_test.cpp)
 add_unit_test(exec-queries queries_test.cpp)
 target_sources(exec-queries-test PRIVATE branch_queries_test.cpp)

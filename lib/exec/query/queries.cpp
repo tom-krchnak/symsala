@@ -278,7 +278,7 @@ QueryResult< bool > Queries::check_branch_arm( const Expr &condition,
     ASSERT( condition.is_bool() );
     ASSERT( !path._context || path._context == &expr_ctx() );
     auto result = measure_query< bool >( _stats, _observer, QueryKind::BranchArm,
-        view< Expr >( &condition, 1 ), path.constraints().size(),
+        view< Expr >( &condition, 1 ), path.size(),
         [ & ]() -> QueryResult< bool >
     {
         if ( !reuse_prefix )

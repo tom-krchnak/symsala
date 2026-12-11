@@ -50,6 +50,7 @@ struct QueryFaults
     }
 
     std::function< void( QueryStage ) > before_stage;
+    std::function< u64( u64 ) > remap_hash;
     QueryStage stage = QueryStage::None;
     exec::QueryFailureKind kind = exec::QueryFailureKind::Failure;
     std::string reason = "injected failure";
@@ -280,7 +281,11 @@ struct FaultProvider final : smt::backend::Provider
         return provider->identical( a, b );
     }
 
-    u64 hash( smt::ExprHandle expr ) const override { return provider->hash( expr ); }
+    u64 hash( smt::ExprHandle expr ) const override
+    {
+        const auto value = provider->hash( expr );
+        return faults.remap_hash ? faults.remap_hash( value ) : value;
+    }
 
     std::string display( smt::ExprHandle expr ) const override
     {

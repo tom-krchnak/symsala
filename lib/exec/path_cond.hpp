@@ -3,10 +3,9 @@
 #include "core/error.hpp"
 #include "core/types.hpp"
 #include "expr/expr.hpp"
+#include "exec/constraint_history.hpp"
 #include "utils/iter.hpp"
 
-#include <algorithm>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -25,7 +24,6 @@ struct PathCond
         std::swap( _context, other._context );
         _constraints.swap( other._constraints );
         _entailed.swap( other._entailed );
-        _indexed.swap( other._indexed );
         std::swap( _feasible, other._feasible );
 
         return *this;
@@ -38,31 +36,19 @@ struct PathCond
         ASSERT( !_context || _context == &constraint.ctx(),
             "path constraint belongs to a different context" );
 
-        if ( !constraint.is_true() )
-        {
-            const auto [entry, inserted] = _indexed.insert( constraint );
-            if ( inserted )
-            {
-                try
-                {
-                    _constraints.push_back( constraint );
-                    _feasible = false;
-                }
-                catch ( ... )
-                {
-                    _indexed.erase( entry );
-                    throw;
-                }
-            }
-        }
+        if ( !constraint.is_true() && _constraints.insert( constraint ) )
+            _feasible = false;
 
         _context = &constraint.ctx();
     }
 
-    auto begin() const { return _constraints.begin(); }
-    auto end() const { return _constraints.end(); }
+    auto begin() const { return _constraints.values().begin(); }
+    auto end() const { return _constraints.values().end(); }
 
-    view< Expr > constraints() const { return _constraints; }
+    std::size_t size() const { return _constraints.size(); }
+    bool empty() const { return size() == 0; }
+    view< Expr > constraints() const { return _constraints.values(); }
+    view< Expr > recent_constraints() const { return _constraints.recent(); }
 
     bool known_feasible() const { return _feasible; }
 
@@ -109,7 +95,7 @@ private:
         _feasible = true;
     }
 
-    static constexpr u32 lookup_limit = 8;
+    static constexpr u32 lookup_limit = ConstraintHistory::recent_limit;
 
     void remember_entailed( const Expr &guard )
     {
@@ -158,8 +144,7 @@ private:
                 return value;
         }
 
-        const auto limit = std::min< u64 >( _constraints.size(), lookup_limit );
-        const auto recent = constraints().last( limit );
+        const auto recent = recent_constraints();
 
         for ( const auto &fact : util::reversed( recent ) )
         {
@@ -180,30 +165,14 @@ private:
         return {};
     }
 
-    struct ExprHash
-    {
-        std::size_t operator()( const Expr &expr ) const
-        {
-            return expr.identity_hash();
-        }
-    };
-    struct ExprEqual
-    {
-        bool operator()( const Expr &lhs, const Expr &rhs ) const
-        {
-            return lhs.identical( rhs );
-        }
-    };
-
     Expr::Context *_context = nullptr;
-    std::vector< Expr > _constraints;
+    ConstraintHistory _constraints;
 
     // recent consequences of _constraints
     // inherited on fork, never asserted to the solver.
     std::vector< Expr > _entailed;
 
     mutable bool _feasible = true;
-    std::unordered_set< Expr, ExprHash, ExprEqual > _indexed;
 };
 
 } // namespace sala::sym::exec

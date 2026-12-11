@@ -72,6 +72,13 @@ mem::StoreSpec MemoryAccess::store_spec( u64 bytes ) const
     };
 }
 
+static view< Expr > access_constraints( const State &state, const Expr &address )
+{
+    return address.valid() && address.is_numeral()
+        ? view< Expr >{}
+        : state.path_cond.constraints();
+}
+
 MemoryOutcomes< Expr > MemoryAccess::load(
     State &state, const Expr &address, u64 bytes )
 {
@@ -93,7 +100,7 @@ MemoryOutcomes< Expr > MemoryAccess::load( State &state,
     }
 
     auto step = _memory->load( fork( state.mem ), address, spec,
-        state.path_cond.constraints() );
+        access_constraints( state, address ) );
     return select( state, std::move( step ) );
 }
 
@@ -107,7 +114,7 @@ opt< Expr > MemoryAccess::probe_load( const State &state,
     const Expr &address, u64 bytes )
 {
     auto step = _memory->load( fork( state.mem ), address,
-        load_spec( bytes ), state.path_cond.constraints() );
+        load_spec( bytes ), access_constraints( state, address ) );
     const bool unconditional = step.size() == 1
         && step[ 0 ].is_success() && step[ 0 ].guard.is_true();
 
@@ -121,7 +128,7 @@ opt< mem::State > MemoryAccess::probe_store( const State &state,
     const Expr &address, u64 bytes, const Expr &value )
 {
     auto step = _memory->store( fork( state.mem ), address,
-        value, store_spec( bytes ), state.path_cond.constraints() );
+        value, store_spec( bytes ), access_constraints( state, address ) );
     const bool unconditional = step.size() == 1
         && step[ 0 ].is_success() && step[ 0 ].guard.is_true();
 
@@ -135,7 +142,7 @@ Expr MemoryAccess::store_address( const State &state, const Expr &address,
     const Expr &value, const mem::StoreSpec &spec )
 {
     const bool skip_probe = state.status() != State::Status::Running
-        || state.path_cond.constraints().empty()
+        || state.path_cond.empty()
         || !address.valid() || &address.ctx() != &ctx() || !address.is_bv()
         || address.width() != layout().ptr_bits || address.is_numeral()
         || !value.valid() || &value.ctx() != &ctx() || !value.is_bv()
@@ -182,7 +189,8 @@ MemoryOutcomes< Unit > MemoryAccess::store( State &state,
 {
     const auto destination = store_address( state, address, value, spec );
     auto step = _memory->store( fork( state.mem ), destination, value, spec,
-        state.path_cond.constraints() );
+        access_constraints( state, destination ) );
+
     return select( state, std::move( step ) );
 }
 

@@ -234,21 +234,23 @@ std::vector< Evaluator::OperandPath > Evaluator::read_operands(
     State &state, const Instr &instr, u64 first, u64 end, Outcomes &out )
 {
     std::vector< OperandPath > paths{ { &state, {} } };
+    paths.front().values.reserve( end - first );
+    std::vector< OperandPath > next;
 
     for ( u64 i = first; i < end && !paths.empty(); ++i )
     {
-        std::vector< OperandPath > next;
+        next.clear();
 
-        for ( const auto &path : paths )
+        for ( auto &path : paths )
             read_operand( path, instr, i, next, out );
 
-        paths = std::move( next );
+        paths.swap( next );
     }
 
     return paths;
 }
 
-void Evaluator::read_operand( const OperandPath &path, const Instr &instr,
+void Evaluator::read_operand( OperandPath &path, const Instr &instr,
     u64 operand, std::vector< OperandPath > &next, Outcomes &out )
 {
     on_state( *path.state, _ctx, out, [ & ]
@@ -257,12 +259,24 @@ void Evaluator::read_operand( const OperandPath &path, const Instr &instr,
         const auto size = operand_size( *path.state, instr, operand );
 
         auto arms = _memory.load( *path.state, address, size );
+        auto remaining = std::count_if( arms.begin(), arms.end(),
+            []( const auto &arm ) { return arm.result.has_value(); } );
+
         for ( auto &arm : arms )
         {
             if ( auto *value = take_success( arm, out ) )
             {
-                auto &success = next.emplace_back( arm.state, path.values );
-                success.values.push_back( std::move( *value ) );
+                Values values;
+                if ( --remaining == 0 )
+                    values = std::move( path.values );
+                else
+                {
+                    values.reserve( path.values.capacity() );
+                    values.insert( values.end(), path.values.begin(), path.values.end() );
+                }
+
+                values.push_back( std::move( *value ) );
+                next.push_back( { arm.state, std::move( values ) } );
             }
         }
     } );

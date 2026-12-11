@@ -64,6 +64,7 @@ struct QueryFaults
     u32 models = 0;
 
     u32 simplifications = 0;
+    u64 retains = 0;
 };
 
 struct FaultModel final : smt::backend::Model
@@ -174,8 +175,17 @@ struct FaultProvider final : smt::backend::Provider
 
     smt::ProviderKind kind() const noexcept override { return provider->kind(); }
     const char *version() const override { return provider->version(); }
-    void retain( smt::ExprHandle expr ) noexcept override { provider->retain( expr ); }
-    void release( smt::ExprHandle expr ) noexcept override { provider->release( expr ); }
+
+    void retain( smt::ExprHandle expr ) noexcept override
+    {
+        ++faults.retains;
+        provider->retain( expr );
+    }
+
+    void release( smt::ExprHandle expr ) noexcept override
+    {
+        provider->release( expr );
+    }
 
     Expr::Sort sort( Expr::Context &ctx, smt::ExprHandle expr ) const override
     {

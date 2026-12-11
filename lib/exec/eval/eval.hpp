@@ -42,7 +42,7 @@ private:
 
     std::vector< OperandPath > read_operands( State &, const Instr &,
         u64 first, u64 end, Outcomes & );
-    void read_operand( const OperandPath &, const Instr &, u64 operand,
+    void read_operand( OperandPath &, const Instr &, u64 operand,
         std::vector< OperandPath > &next, Outcomes & );
 
     void evaluate( State &, const Instr &, Values &, Outcomes & );

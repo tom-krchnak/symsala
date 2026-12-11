@@ -529,21 +529,35 @@ SYMSALA_TEST( halt_error )
     } );
 }
 
-SYMSALA_TEST( release_terminal_payloads_keeps_diagnostics )
+SYMSALA_TEST( terminal_state_reclamation_keeps_owned_diagnostics )
 {
     ExecutorFixture f;
     const auto main = f.function( "main", { 4 } );
     f.emit( main, 0, Opcode::HALT );
     (void) f.run();
 
-    const auto &state = f.executor->state( 0 );
-    SYMSALA_CHECK( state.id == 0 );
-    SYMSALA_CHECK( state.status() == exec::State::Status::Error );
-    SYMSALA_CHECK( !state.mem.has_storage() );
-    SYMSALA_CHECK( state.frames.empty() );
-    SYMSALA_CHECK( state.terminal && state.terminal->location );
-    SYMSALA_CHECK( state.terminal->location->func == main );
-    SYMSALA_CHECK( f.failure< exec::ProgramError >().reason == "halt instruction" );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.executor->find_live_state( 0 ),
+        .expected = nullptr
+    } );
+    const auto &terminal = f.executor->summary().terminals.at( 0 );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = terminal.status,
+        .expected = exec::State::Status::Error
+    } );
+    SYMSALA_CHECK( terminal.location.has_value() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = terminal.location->func,
+        .expected = main
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = terminal.error.program_error().reason,
+        .expected = "halt instruction"
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.failure< exec::ProgramError >().reason,
+        .expected = "halt instruction"
+    } );
 }
 
 SYMSALA_TEST( fault_details )

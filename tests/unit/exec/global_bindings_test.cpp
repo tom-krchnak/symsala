@@ -19,7 +19,10 @@ SYMSALA_TEST( global_address_tables_are_shared_across_forks )
         SYMSALA_CHECK_TYPE( const exec::GlobalBindings &, parent.globals() );
         SYMSALA_CHECK_TYPE( const std::vector< Expr > &, ( parent.globals().constants ) );
         SYMSALA_CHECK_TYPE( ref< const exec::GlobalBindings >, parent.global_bindings );
-        SYMSALA_CHECK( child.global_bindings == parent.global_bindings );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = child.global_bindings,
+            .expected = parent.global_bindings
+        } );
         SYMSALA_CHECK_EQUAL( {
             .actual = child.globals().constants.data(),
             .expected = parent.globals().constants.data()
@@ -59,7 +62,10 @@ SYMSALA_TEST( shared_global_addresses_keep_independent_memory_contents )
         auto &child = f.states.fork( parent );
         f.store( child, address, 41 );
 
-        SYMSALA_CHECK( parent.global_bindings == child.global_bindings );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = parent.global_bindings,
+            .expected = child.global_bindings
+        } );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.load( parent, address ),
             .expected = 17u
@@ -108,12 +114,14 @@ SYMSALA_TEST( releasing_global_bindings_preserves_siblings_and_observer_access )
         auto &child = f.states.fork( parent );
         std::weak_ptr< const exec::GlobalBindings > lifetime = parent.global_bindings;
         const auto address = child.globals().statics.at( 0 );
+        const auto parent_id = parent.id, child_id = child.id;
 
         f.states.set_status( parent, status );
-        f.states.release_terminal_payloads();
-        SYMSALA_CHECK( parent.global_bindings == nullptr );
-        SYMSALA_CHECK( parent.globals().constants.empty() );
-        SYMSALA_CHECK( parent.globals().statics.empty() );
+        f.states.reclaim_terminal_states();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.states.find( parent_id ),
+            .expected = nullptr
+        } );
         SYMSALA_CHECK( !lifetime.expired() );
         SYMSALA_CHECK( child.global_bindings != nullptr );
         SYMSALA_CHECK_EQUAL( {
@@ -122,7 +130,11 @@ SYMSALA_TEST( releasing_global_bindings_preserves_siblings_and_observer_access )
         } );
 
         f.states.set_status( child, status );
-        f.states.release_terminal_payloads();
+        f.states.reclaim_terminal_states();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.states.find( child_id ),
+            .expected = nullptr
+        } );
         SYMSALA_CHECK( lifetime.expired() );
         SYMSALA_CHECK_EQUAL( {
             .actual = observed,
@@ -131,7 +143,7 @@ SYMSALA_TEST( releasing_global_bindings_preserves_siblings_and_observer_access )
     } );
 }
 
-SYMSALA_TEST( covered_and_copied_states_retain_global_bindings_until_reset )
+SYMSALA_TEST( covered_state_reclamation_preserves_explicit_owning_copies )
 {
     for_subtests( combinations( pointer_widths ), [ & ]( const u32 bits )
     {
@@ -140,11 +152,15 @@ SYMSALA_TEST( covered_and_copied_states_retain_global_bindings_until_reset )
         auto copy = parent;
         std::weak_ptr< const exec::GlobalBindings > lifetime = parent.global_bindings;
         const auto address = parent.globals().constants.at( 0 );
+        const auto parent_id = parent.id;
 
         f.states.set_status( parent, exec::State::Status::Covered );
-        f.states.release_terminal_payloads();
-        SYMSALA_CHECK( parent.global_bindings != nullptr );
-        SYMSALA_CHECK( parent.global_bindings == copy.global_bindings );
+        f.states.reclaim_terminal_states();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.states.find( parent_id ),
+            .expected = nullptr
+        } );
+        SYMSALA_CHECK( copy.global_bindings != nullptr );
 
         f.states.reset();
         SYMSALA_CHECK( !lifetime.expired() );
@@ -175,7 +191,10 @@ SYMSALA_TEST( initializer_forks_share_bindings_and_reset_publishes_new_tables )
         } );
         const auto previous = f.state( 0 ).global_bindings;
         SYMSALA_CHECK( previous != nullptr );
-        SYMSALA_CHECK( previous == f.state( 1 ).global_bindings );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = previous,
+            .expected = f.state( 1 ).global_bindings
+        } );
         SYMSALA_CHECK_EQUAL( {
             .actual = previous->constants.size(),
             .expected = 2u
@@ -192,15 +211,24 @@ SYMSALA_TEST( initializer_forks_share_bindings_and_reset_publishes_new_tables )
             .actual = f.global_value( f.state( 1 ) ),
             .expected = 41u
         } );
-        SYMSALA_CHECK( f.executor->state( 0 ).global_bindings == nullptr );
-        SYMSALA_CHECK( f.executor->state( 1 ).global_bindings == nullptr );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.executor->find_live_state( 0 ),
+            .expected = nullptr
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.executor->find_live_state( 1 ),
+            .expected = nullptr
+        } );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.run(),
             .expected = exec::RunResult::Exhausted
         } );
         SYMSALA_CHECK( f.state( 0 ).global_bindings != previous );
-        SYMSALA_CHECK( f.state( 0 ).global_bindings == f.state( 1 ).global_bindings );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.state( 0 ).global_bindings,
+            .expected = f.state( 1 ).global_bindings
+        } );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.global_value( f.state( 0 ) ),
             .expected = 17u
@@ -249,7 +277,10 @@ SYMSALA_TEST( absent_global_bindings_are_empty )
 {
     exec::State state( 0, {} );
 
-    SYMSALA_CHECK( state.global_bindings == nullptr );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = state.global_bindings,
+        .expected = nullptr
+    } );
     SYMSALA_CHECK( state.globals().constants.empty() );
     SYMSALA_CHECK( state.globals().statics.empty() );
 

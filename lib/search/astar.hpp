@@ -26,14 +26,15 @@ struct AStar : Searcher
         publish( &initial );
     }
 
-    exec::State &take() override
+    opt< u32 > take() override
     {
-        ASSERT( !empty(), "no state to take" );
+        if ( empty() )
+            return {};
 
-        auto *state = _pending.top().state;
+        const auto id = _pending.top().id;
         _pending.pop();
 
-        return *state;
+        return id;
     }
 
     void update( const exec::State &, view< exec::State * > successors ) override
@@ -72,7 +73,8 @@ private:
 
     struct Pending
     {
-        exec::State *state;
+        u32 id;
+        u64 depth;
 
         TargetDistances::Distance score;
         TargetDistances::Distance distance;
@@ -95,12 +97,13 @@ private:
         {
             // Pending states do not execute or change depth while enqueued.
             for ( auto &entry : c )
-                entry.score = TargetDistances::add( entry.state->depth, entry.distance );
+                entry.score = TargetDistances::add( entry.depth, entry.distance );
+
             std::make_heap( c.begin(), c.end(), comp );
         }
     };
 
-    void publish( exec::State *state )
+    void publish( const exec::State *state )
     {
         ASSERT( state != nullptr, "cannot enqueue a null state" );
         ASSERT( _ticket != TargetDistances::infinity, "search ticket IDs exhausted" );
@@ -108,7 +111,7 @@ private:
         const auto remaining = distance( *state );
         const auto score = _progress ? remaining : TargetDistances::add( state->depth, remaining );
 
-        _pending.push( { state, score, remaining, _ticket++ } );
+        _pending.push( { state->id, state->depth, score, remaining, _ticket++ } );
     }
 
     TargetDistances _distances;

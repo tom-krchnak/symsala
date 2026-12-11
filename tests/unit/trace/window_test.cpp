@@ -256,13 +256,22 @@ SYMSALA_TEST( windowed_execution_preserves_results_counts_and_reclamation )
             .expected = off.num_states(),
         } );
 
-        for ( u64 i = 0; i < on.num_states(); ++i )
+        SYMSALA_CHECK_EQUAL( {
+            .actual = on.num_live_states(),
+            .expected = 0
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = off.num_live_states(),
+            .expected = 0
+        } );
+
+        for ( const auto status : { exec::State::Status::Completed,
+            exec::State::Status::Error, exec::State::Status::Incomplete } )
         {
             SYMSALA_CHECK_EQUAL( {
-                .actual = on.state( i ).status(),
-                .expected = off.state( i ).status(),
+                .actual = on.summary().count( status ),
+                .expected = off.summary().count( status ),
             } );
-            SYMSALA_CHECK( !on.state( i ).mem.has_storage() );
         }
 
         if constexpr ( Statistics::enabled )

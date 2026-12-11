@@ -1,6 +1,8 @@
 #include "framework.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/cli.hpp"
+#include "fixture/state_reports.hpp"
+#include "fixture/combinations.hpp"
 #include "exec/fixture/executor.hpp"
 #include "report.hpp"
 #include "utils/string.hpp"
@@ -351,6 +353,62 @@ SYMSALA_TEST( execution_exit_policy )
             .expected = opcode == Opcode::RET,
         } );
     }
+}
+
+SYMSALA_TEST( reports_use_owned_diagnostics_in_id_order_after_reverse_order_reclamation )
+{
+    for_subtests( combinations( pointer_widths, std::array{ false, true } ),
+        [ & ]( u32 bits, bool coverage )
+    {
+        StateReportsFixture f( bits );
+        if ( coverage )
+            f.cover_error_call();
+        std::vector< u32 > released;
+        exec::Executor executor( Program( f.program ), f.config,
+            [ & ]( const exec::State &state ) { released.push_back( state.id ); } );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = executor.run(),
+            .expected = exec::RunResult::Incomplete
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = executor.num_states(),
+            .expected = 2
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = executor.num_live_states(),
+            .expected = 0
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = released,
+            .expected = std::vector< u32 >( { 1, 0 } )
+        } );
+
+        const auto &terminals = executor.summary().terminals;
+        SYMSALA_CHECK_EQUAL( {
+            .actual = terminals.size(),
+            .expected = 2
+        } );
+        SYMSALA_CHECK( terminals.at( 0 ).error.is_program_error() );
+        SYMSALA_CHECK( terminals.at( 1 ).error.is_incomplete() );
+
+        std::ostringstream out, errors;
+        SYMSALA_CHECK_EQUAL( {
+            .actual = report_result( out, errors, executor ),
+            .expected = coverage
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = out.str(),
+            .expected = coverage
+                ? "UNKNOWN(error-call)\n"
+                : "Execution: incomplete\n"
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = errors.str(),
+            .expected = "Error: " + terminals.at( 0 ).error.reason()
+                + "\nError: " + terminals.at( 1 ).error.reason() + "\n"
+        } );
+    } );
 }
 
 } // namespace sala::sym::test

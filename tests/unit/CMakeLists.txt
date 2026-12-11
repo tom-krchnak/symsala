@@ -73,6 +73,7 @@ add_custom_target(symsala-unit-tests
         exec-stack-test
         exec-allocation-policy-test
         exec-terminal-test
+        exec-state-lifetime-test
         exec-path-fact-branch-test
         exec-lazy-bindings-test
         exec-branch-test

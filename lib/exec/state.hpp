@@ -5,6 +5,7 @@
 #include "core/program.hpp"
 #include "expr/expr.hpp"
 #include "exec/path_cond.hpp"
+#include "exec/summary.hpp"
 #include "exec/frame_stack.hpp"
 #include "exec/external/operation.hpp"
 #include "core/statistics.hpp"
@@ -14,89 +15,12 @@
 #include <functional>
 #include <limits>
 #include <string>
+#include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace sala::sym::exec
 {
-
-struct ProgramError
-{
-    std::string reason;
-};
-
-struct Terminal
-{
-    struct Error
-    {
-        Error( ProgramError error )
-            : _data( std::move( error ) )
-        {}
-
-        Error( mem::Error error )
-            : _data( std::move( error ) )
-        {}
-
-        Error( mem::Fault fault )
-            : Error( mem::Error( std::move( fault ) ) )
-        {}
-
-        Error( mem::Incomplete incomplete )
-            : Error( mem::Error( std::move( incomplete ) ) )
-        {}
-
-        [[nodiscard]] bool is_program_error() const
-        {
-            return std::holds_alternative< ProgramError >( _data );
-        }
-
-        [[nodiscard]] bool is_fault() const
-        {
-            return !is_program_error() && memory_error().is_fault();
-        }
-
-        [[nodiscard]] bool is_incomplete() const
-        {
-            return !is_program_error() && memory_error().is_incomplete();
-        }
-
-        const ProgramError &program_error() const
-        {
-            ASSERT( is_program_error(), "terminal error is not a program error" );
-            return std::get< ProgramError >( _data );
-        }
-
-        const mem::Fault &fault() const
-        {
-            return memory_error().fault();
-        }
-
-        const mem::Incomplete &incomplete() const
-        {
-            return memory_error().incomplete();
-        }
-
-        const std::string &reason() const
-        {
-            return is_program_error() ? program_error().reason : memory_error().reason();
-        }
-
-    private:
-
-        const mem::Error &memory_error() const
-        {
-            ASSERT( !is_program_error(), "terminal error is not a memory error" );
-            return std::get< mem::Error >( _data );
-        }
-
-        std::variant< ProgramError, mem::Error > _data;
-    };
-
-    Expr guard;
-    opt< ProgramLocation > location;
-    Error error;
-};
 
 struct MemoryInput
 {
@@ -132,16 +56,7 @@ struct GlobalBindings
 
 struct State
 {
-    enum class Status
-    {
-        Running,
-        Completed,
-        Aborted,
-        Covered,
-        Infeasible,
-        Error,
-        Incomplete,
-    };
+    using Status = StateStatus;
 
     State( u32 id, mem::State mem )
         : id( id )
@@ -231,12 +146,16 @@ struct StateManager
         if ( _next_id == max_value< u32 > )
             throw EXEC_ERROR( "execution state IDs exhausted" );
 
-        _states.push_back( make_ptr< State >( _next_id++, std::move( memory ) ) );
+        auto state = make_ptr< State >( _next_id, std::move( memory ) );
+        auto &created = *state;
+        _states.emplace( _next_id, std::move( state ) );
+        ++_next_id;
+
         count_created();
         if ( _observer )
-            _observer->created( *_states.back() );
+            _observer->created( created );
 
-        return *_states.back();
+        return created;
     }
 
     State &fork( const State &parent )
@@ -248,63 +167,103 @@ struct StateManager
             throw EXEC_ERROR( "execution state IDs exhausted" );
 
         auto child = make_ptr< State >( parent );
-        child->id = _next_id++;
+        child->id = _next_id;
 
-        _states.push_back( std::move( child ) );
+        auto &created = *child;
+        _states.emplace( _next_id, std::move( child ) );
+        ++_next_id;
 
         count_created();
         if constexpr ( Statistics::enabled )
             ++_stats.forks;
 
         if ( _observer )
-            _observer->forked( parent, *_states.back() );
+            _observer->forked( parent, created );
 
-        return *_states.back();
+        return created;
     }
 
     void set_status( State &state, State::Status status )
     {
-        ASSERT( state.id < _states.size() && _states[ state.id ].get() == &state,
+        ASSERT( find( state.id ) == &state,
             "state does not belong to this manager" );
+        ASSERT( state._status == State::Status::Running
+            || status != State::Status::Running,
+                "cannot revive a terminal state" );
+
+        const auto next_index = RunSummary::index( status );
+        const auto previous = state._status;
+        const bool retire = previous == State::Status::Running
+            && status != State::Status::Running;
+
+        opt< TerminalRecord > record;
+        if ( state.terminal )
+        {
+            record.emplace( TerminalRecord{ status, state.depth,
+                state.terminal->location, state.terminal->error } );
+        }
+
+        if ( retire )
+            _retired.push_back( state.id );
+
+        try
+        {
+            if ( record )
+                _summary.terminals.insert_or_assign( state.id, std::move( *record ) );
+        }
+        catch ( ... )
+        {
+            if ( retire )
+                _retired.pop_back();
+            throw;
+        }
+
+        --_summary._counts[ RunSummary::index( previous ) ];
+        ++_summary._counts[ next_index ];
 
         if constexpr ( Statistics::enabled )
         {
-            auto &next = count( status );
-            --count( state._status );
-            ++next;
+            --count( previous );
+            ++count( status );
         }
 
-        const bool release_payload = state._status == State::Status::Running
-            && status != State::Status::Running && status != State::Status::Covered;
-
-        if ( release_payload )
-            _retired.push_back( &state );
-
-        const auto previous = state._status;
         state._status = status;
 
         if ( _observer )
             _observer->transitioned( state, previous );
     }
 
-    void release_terminal_payloads()
+    void reclaim_terminal_states()
     {
-        for ( auto *state : _retired )
+        for ( const auto id : _retired )
         {
+            auto *state = find( id );
+            if ( !state )
+                continue;
+
             ASSERT( state->status() != State::Status::Running );
             if ( _before_release )
                 _before_release( *state );
 
-            state->mem = {};
-            state->path_cond = {};
-            state->global_bindings.reset();
-            state->frames.clear();
-            state->inputs = {};
-            state->external.reset();
+            _states.erase( id );
         }
 
         _retired.clear();
     }
+
+    State *find( u32 id )
+    {
+        const auto entry = _states.find( id );
+        return entry == _states.end() ? nullptr : entry->second.get();
+    }
+
+    const State *find( u32 id ) const
+    {
+        const auto entry = _states.find( id );
+        return entry == _states.end() ? nullptr : entry->second.get();
+    }
+
+    const RunSummary &summary() const { return _summary; }
 
     const ExecStatistics &statistics() const
     {
@@ -317,22 +276,27 @@ struct StateManager
     {
         _retired.clear();
         _states.clear();
+        _summary = {};
         _next_id = 0;
         _stats = {};
     }
 
 private:
 
-    std::vector< ptr< State > > _states;
+    std::unordered_map< u32, ptr< State > > _states;
+    RunSummary _summary;
     u32 _next_id = 0;
 
     ExecStatistics &_stats;
     ReleaseObserver _before_release;
     Observer *_observer = nullptr;
-    std::vector< State * > _retired;
+    std::vector< u32 > _retired;
 
     void count_created()
     {
+        ++_summary.states;
+        ++_summary._counts[ RunSummary::index( State::Status::Running ) ];
+
         if constexpr ( Statistics::enabled )
         {
             ++_stats.states;

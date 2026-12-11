@@ -84,7 +84,10 @@ SYMSALA_TEST( complementary_check_reuses_prefix )
             .actual = arms.size(),
             .expected = constrained ? 1u : 2u
         } );
-        SYMSALA_CHECK( arms.back().block == f.true_block );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.back().block,
+            .expected = f.true_block
+        } );
         for ( const auto &arm : arms )
             SYMSALA_CHECK( !arm.failure && f.proves( *arm.state, arm.guard ) );
     }
@@ -343,12 +346,12 @@ SYMSALA_TEST( false_first_order )
     search.update( *f.state, successors );
 
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = arms[ 0 ].state,
+        .actual = search.take(),
+        .expected = arms[ 0 ].state->id,
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = arms[ 1 ].state,
+        .actual = search.take(),
+        .expected = arms[ 1 ].state->id,
     } );
     SYMSALA_CHECK( search.empty() );
 }

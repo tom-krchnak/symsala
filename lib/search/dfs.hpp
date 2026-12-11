@@ -16,18 +16,20 @@ struct DFS : Searcher
     void start( exec::State &initial ) override
     {
         reset();
-        _states.push_back( &initial );
+        _states.push_back( initial.id );
     }
 
     u64 size() const override { return _states.size(); }
 
-    exec::State &take() override
+    opt< u32 > take() override
     {
-        ASSERT( !empty(), "no state to take" );
-        exec::State *state = _states.back();
+        if ( empty() )
+            return {};
+
+        const auto id = _states.back();
 
         _states.pop_back();
-        return *state;
+        return id;
     }
 
     bool empty() const override { return _states.empty(); }
@@ -43,7 +45,7 @@ struct DFS : Searcher
         for ( auto *state : states )
         {
             ASSERT( state != nullptr, "cannot enqueue a null state" );
-            _states.push_back( state );
+            _states.push_back( state->id );
         }
     }
 
@@ -52,7 +54,7 @@ struct DFS : Searcher
 
 private:
 
-    std::vector< exec::State * > _states;
+    std::vector< u32 > _states;
 };
 
 } // namespace sala::sym

@@ -79,6 +79,13 @@ struct TraceFixture : NondetFixture
         };
     }
 
+    void fail_branches()
+    {
+        auto &main = program.function_ref( program.entry_function() );
+        main.basic_block_ref( 1 ).instruction_ref( 0 ).set_opcode( Opcode::HALT );
+        main.basic_block_ref( 2 ).instruction_ref( 0 ).set_opcode( Opcode::__INVALID__ );
+    }
+
     exec::Executor plain_executor()
     {
         return exec::Executor( Program( program ), config );

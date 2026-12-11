@@ -36,16 +36,28 @@ SYMSALA_TEST( trace_preserves_execution_and_terminal_release )
             .actual = off.num_states(),
             .expected = on.num_states(),
         } );
-        for ( u64 i = 0; i < on.num_states(); ++i )
+        SYMSALA_CHECK_EQUAL( {
+            .actual = off.num_live_states(),
+            .expected = 0
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = on.num_live_states(),
+            .expected = 0
+        } );
+
+        for ( const auto status : { exec::State::Status::Completed,
+            exec::State::Status::Error, exec::State::Status::Incomplete } )
         {
             SYMSALA_CHECK_EQUAL( {
-                .actual = off.state( i ).status(),
-                .expected = on.state( i ).status(),
+                .actual = off.summary().count( status ),
+                .expected = on.summary().count( status ),
             } );
-            SYMSALA_CHECK( !on.state( i ).mem.has_storage() );
-            SYMSALA_CHECK( on.state( i ).frames.empty() );
-            SYMSALA_CHECK( on.state( i ).inputs.empty() );
         }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = off.summary().terminals.size(),
+            .expected = on.summary().terminals.size()
+        } );
+
         if constexpr ( Statistics::enabled )
         {
             SYMSALA_CHECK_EQUAL( {
@@ -135,6 +147,68 @@ SYMSALA_TEST( trace_preserves_execution_and_terminal_release )
         SYMSALA_CHECK_EQUAL( {
             .actual = info.st_mode & 0077,
             .expected = 0u,
+        } );
+    }
+}
+
+SYMSALA_TEST( trace_terminal_snapshots_match_owned_diagnostics_after_state_reclamation )
+{
+    for ( const auto bits : { 32u, 64u } )
+    {
+        TraceFixture f( bits );
+        f.fail_branches();
+        f.enable( 10000, 64 );
+
+        auto executor = f.plain_executor();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = executor.run(),
+            .expected = exec::RunResult::Incomplete
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = executor.num_live_states(),
+            .expected = 0
+        } );
+
+        const auto &terminals = executor.summary().terminals;
+        SYMSALA_CHECK( !terminals.empty() );
+
+        u64 matched = 0;
+        for ( const auto &record : f.records() )
+        {
+            if ( !trace_type( record, "state_status" )
+                    || !record.if_contains( "reason" ) )
+                continue;
+
+            const auto id = std::stoul( std::string( record.at( "state" ).as_string() ) );
+            const auto &terminal = terminals.at( static_cast< u32 >( id ) );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = record.at( "reason" ).as_string(),
+                .expected = terminal.error.reason()
+            } );
+            SYMSALA_CHECK( terminal.location.has_value() );
+
+            const auto &pc = record.at( "terminal_pc" ).as_object();
+            SYMSALA_CHECK_EQUAL( {
+                .actual = boost::json::value_to< u32 >( pc.at( "function" ) ),
+                .expected = terminal.location->func
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = boost::json::value_to< u32 >( pc.at( "block" ) ),
+                .expected = terminal.location->block
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = boost::json::value_to< u32 >( pc.at( "instruction" ) ),
+                .expected = terminal.location->instr
+            } );
+            SYMSALA_CHECK( record.at( "memory" ).as_object().at( "storage" ).as_string()
+                != "released" );
+
+            ++matched;
+        }
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = matched,
+            .expected = terminals.size()
         } );
     }
 }

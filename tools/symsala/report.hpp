@@ -95,13 +95,9 @@ inline bool report_result( std::ostream &out, std::ostream &err,
     const auto result = analysis.result();
     bool success = result != exec::RunResult::Incomplete;
 
-    for ( u64 i = 0; i < executor.num_states(); ++i )
+    for ( const auto &[ id, terminal ] : executor.summary().terminals )
     {
-        const auto &terminal = executor.state( i ).terminal;
-        if ( !terminal )
-            continue;
-
-        err << "Error: " << terminal->error.reason() << '\n';
+        err << "Error: " << terminal.error.reason() << '\n';
 
         success = false;
     }

@@ -25,8 +25,8 @@ SYMSALA_TEST( scouting_requires_a_known_external_scalar_input )
     {
         ScoutedFixture f( ScoutedFixture::Entry::Clock, symbol.name );
         auto search = f.astar();
-        auto first = f.at_goal( 0, 10 );
-        auto second = f.at_goal( 1, 0 );
+        auto &first = f.at_goal( 0, 10 );
+        auto &second = f.at_goal( 1, 0 );
         search->start( first );
         f.check_next( *search, first );
         exec::State *split[] = { &first, &second };

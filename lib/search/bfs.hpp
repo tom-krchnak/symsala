@@ -14,15 +14,18 @@ struct BFS final : Searcher
     void start( exec::State &initial ) override
     {
         reset();
-        _pending.push_back( &initial );
+        _pending.push_back( initial.id );
     }
 
-    exec::State &take() override
+    opt< u32 > take() override
     {
-        ASSERT( !empty(), "no state to take" );
-        auto *state = _pending.front();
+        if ( empty() )
+            return {};
+
+        const auto id = _pending.front();
         _pending.pop_front();
-        return *state;
+
+        return id;
     }
 
     void update( const exec::State &, view< exec::State * > successors ) override
@@ -36,7 +39,7 @@ struct BFS final : Searcher
         for ( auto *state : states )
         {
             ASSERT( state != nullptr, "cannot enqueue a null state" );
-            _pending.push_back( state );
+            _pending.push_back( state->id );
         }
     }
 
@@ -48,7 +51,7 @@ struct BFS final : Searcher
 
 private:
 
-    std::deque< exec::State * > _pending;
+    std::deque< u32 > _pending;
 };
 
 } // namespace sala::sym::search

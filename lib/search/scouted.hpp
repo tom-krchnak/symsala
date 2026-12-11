@@ -18,8 +18,10 @@ struct Scouted final : Searcher
 {
     using Trigger = bool ( * )( const Primary &, view< exec::State * > );
 
-    Scouted( Primary primary, Scout scout, Trigger trigger )
-        : _primary( std::move( primary ) )
+    Scouted( const exec::StateManager &states, Primary primary,
+            Scout scout, Trigger trigger )
+        : _states( states )
+        , _primary( std::move( primary ) )
         , _scout( std::move( scout ) )
         , _trigger( trigger )
     {
@@ -50,7 +52,7 @@ struct Scouted final : Searcher
             _primary.update( parent, successors );
     }
 
-    exec::State &take() override
+    opt< u32 > take() override
     {
         if ( _phase == Phase::Scouting )
         {
@@ -62,7 +64,16 @@ struct Scouted final : Searcher
                 return _scout.take();
             }
 
-            _primary.adopt_pending( _scout.drain_pending() );
+            for ( const auto id : _scout.drain_pending() )
+            {
+                const auto *state = _states.find( id );
+                if ( !state || state->status() != exec::State::Status::Running )
+                    continue;
+
+                const exec::State *pending[] = { state };
+                _primary.adopt_pending( pending );
+            }
+
             _phase = Phase::Finished;
         }
 
@@ -76,6 +87,7 @@ private:
 
     enum class Phase { Waiting, Scouting, Finished };
 
+    const exec::StateManager &_states;
     Primary _primary;
     Scout _scout;
     Trigger _trigger;

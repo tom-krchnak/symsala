@@ -34,28 +34,34 @@ bool Executor::confirms( Program program, ExecConfig config, const ConcreteTestC
     config.fold_branches = false;
     ASSERT( config.analysis.cover_error_call() );
 
-    Executor replay( std::move( program ), config );
-    replay._forced = &test;
-    const bool single_covered_state = replay.run() == RunResult::Covered
-        && replay.num_states() == 1;
-    if ( !single_covered_state )
-        return false;
-
-    const auto &events = replay.state( 0 ).inputs;
-    if ( events.size() != test.inputs.size() )
-        return false;
-
-    for ( size_t i = 0; i < events.size(); ++i )
+    bool matching_inputs = false;
+    Executor replay( std::move( program ), config, [ & ]( const State &state )
     {
-        const auto &event = events[ i ];
-        const auto &input = test.inputs[ i ];
-        const bool event_matches = event.unsupported.empty() && event.type == input.type
-            && event.width == input.width && event.value.numeral_u64() == input.low;
-        if ( !event_matches )
-            return false;
-    }
+        if ( state.status() != State::Status::Covered )
+            return;
 
-    return true;
+        const auto &events = state.inputs;
+        if ( events.size() != test.inputs.size() )
+            return;
+
+        for ( size_t i = 0; i < events.size(); ++i )
+        {
+            const auto &event = events[ i ];
+            const auto &input = test.inputs[ i ];
+
+            const bool event_matches = event.unsupported.empty()
+                && event.type == input.type && event.width == input.width
+                && event.value.numeral_u64() == input.low;
+            if ( !event_matches )
+                return;
+        }
+
+        matching_inputs = true;
+    } );
+
+    replay._forced = &test;
+    return replay.run() == RunResult::Covered
+        && replay.num_states() == 1 && matching_inputs;
 }
 
 RunResult Executor::run()
@@ -129,30 +135,13 @@ RunResult Executor::run()
 
 RunResult result( const StateManager &states )
 {
-    if constexpr ( Statistics::enabled )
-    {
-        const auto &stats = states.statistics();
-        if ( stats.covered )
-            return RunResult::Covered;
+    const auto &summary = states.summary();
+    if ( summary.count( State::Status::Covered ) )
+        return RunResult::Covered;
 
-        if ( stats.running || stats.incomplete )
-            return RunResult::Incomplete;
-    }
-    else
-    {
-        bool incomplete = false;
-        for ( const auto &state : states.states() )
-        {
-            if ( state->status() == State::Status::Covered )
-                return RunResult::Covered;
-
-            incomplete |= state->status() == State::Status::Running
-                || state->status() == State::Status::Incomplete;
-        }
-
-        if ( incomplete )
-            return RunResult::Incomplete;
-    }
+    if ( summary.count( State::Status::Running )
+            || summary.count( State::Status::Incomplete ) )
+        return RunResult::Incomplete;
 
     return RunResult::Exhausted;
 }
@@ -181,7 +170,7 @@ void Executor::init()
     const auto target = _analysis.request().cover_error_call()
         ? _analysis.request().coverage().target : "";
 
-    _search = make_searcher( _config.search, _program, target );
+    _search = make_searcher( _config.search, _program, target, _states );
 
     init_program();
 }
@@ -432,9 +421,17 @@ void Executor::execute()
 {
     while ( !_analysis.coverage_hit() && !_search->empty() )
     {
-        _states.release_terminal_payloads();
+        _states.reclaim_terminal_states();
 
-        State &state = _search->take();
+        const auto selected = _search->take();
+        if ( !selected )
+            continue;
+
+        auto *live = _states.find( *selected );
+        if ( !live )
+            continue;
+
+        State &state = *live;
         if ( _trace )
             _trace->selected( state, _search->size() );
 
@@ -457,7 +454,7 @@ void Executor::execute()
         }
     }
 
-    _states.release_terminal_payloads();
+    _states.reclaim_terminal_states();
 }
 
 template< typename Result >

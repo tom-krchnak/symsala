@@ -20,7 +20,7 @@ struct ProgressAStar : AStar
         AStar::start( initial );
     }
 
-    exec::State &take() override
+    opt< u32 > take() override
     {
         const bool window_expired = _progress && Clock::now() >= _deadline;
         if ( window_expired )

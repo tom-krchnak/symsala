@@ -22,8 +22,8 @@ SYMSALA_TEST( entry_shape )
     {
         ScoutedFixture f( shape );
         auto search = f.astar();
-        auto first = f.at_goal( 0, 10 );
-        auto second = f.at_goal( 1, 0 );
+        auto &first = f.at_goal( 0, 10 );
+        auto &second = f.at_goal( 1, 0 );
         search->start( first );
         f.check_next( *search, first );
 
@@ -39,11 +39,11 @@ SYMSALA_TEST( competing_fork )
 {
     ScoutedFixture f;
     auto search = f.astar();
-    auto held = f.at_goal( 0, 0 );
-    auto deep = f.at_goal( 1, 20 );
-    auto shallow = f.at_goal( 2, 1 );
-    auto first = f.at_goal( 3, 40 );
-    auto dead = f.pending( 4, { f.unreachable } );
+    auto &held = f.at_goal( 0, 0 );
+    auto &deep = f.at_goal( 1, 20 );
+    auto &shallow = f.at_goal( 2, 1 );
+    auto &first = f.at_goal( 3, 40 );
+    auto &dead = f.pending( 4, { f.unreachable } );
     exec::State *single[] = { &deep };
     exec::State *mixed[] = { &dead, &shallow };
     exec::State *split[] = { &first, &shallow };
@@ -74,15 +74,15 @@ SYMSALA_TEST( frontier_handoff )
         [ & ]( bool expire_by_time )
     {
         ScoutedFixture f;
-        Policy search( search::AStar( Program( f.program ), "reach_error" ), {},
+        Policy search( f.states, search::AStar( Program( f.program ), "reach_error" ), {},
             []( const auto &, view< exec::State * > children )
                 { return children.size() == 2; } );
 
-        auto root = f.at_goal( 0, 0 );
-        auto held = f.at_goal( 1, 4 );
-        auto first = f.at_goal( 2, 90 );
-        auto sibling = f.at_goal( 3, 4 );
-        auto next = f.at_goal( 4, 4 );
+        auto &root = f.at_goal( 0, 0 );
+        auto &held = f.at_goal( 1, 4 );
+        auto &first = f.at_goal( 2, 90 );
+        auto &sibling = f.at_goal( 3, 4 );
+        auto &next = f.at_goal( 4, 4 );
 
         exec::State *old[] = { &held };
         exec::State *split[] = { &first, &sibling };
@@ -132,12 +132,17 @@ SYMSALA_TEST( frontier_handoff )
 SYMSALA_TEST( bfs_scout_with_dfs_primary )
 {
     using Policy = search::Scouted< search::DFS, search::BFS, 10, 2, DispatchClock >;
-    Policy search( {}, {},
+    ScoutedFixture f;
+    Policy search( f.states, {}, {},
         []( const auto &, view< exec::State * > children )
             { return children.size() == 3; } );
 
-    exec::State root( 0, {} ), held( 1, {} ), first( 2, {} ), second( 3, {} );
-    exec::State third( 4, {} ), child( 5, {} );
+    auto &root = f.at_goal( 0, 0 );
+    auto &held = f.at_goal( 1, 0 );
+    auto &first = f.at_goal( 2, 0 );
+    auto &second = f.at_goal( 3, 0 );
+    auto &third = f.at_goal( 4, 0 );
+    auto &child = f.at_goal( 5, 0 );
     exec::State *old[] = { &held };
     exec::State *split[] = { &first, &second, &third };
     exec::State *step[] = { &child };
@@ -158,10 +163,13 @@ SYMSALA_TEST( bfs_scout_with_dfs_primary )
 
 SYMSALA_TEST( handoff_to_empty_primary )
 {
-    search::Scouted< search::BFS, search::DFS, 0 > search( {}, {},
+    ScoutedFixture f;
+    search::Scouted< search::BFS, search::DFS, 0 > search( f.states, {}, {},
         []( const auto &, view< exec::State * > children )
             { return children.size() == 2; } );
-    exec::State root( 0, {} ), first( 1, {} ), second( 2, {} );
+    auto &root = f.at_goal( 0, 0 );
+    auto &first = f.at_goal( 1, 0 );
+    auto &second = f.at_goal( 2, 0 );
     exec::State *split[] = { &first, &second };
     search.start( root );
     ScoutedFixture::check_next( search, root );

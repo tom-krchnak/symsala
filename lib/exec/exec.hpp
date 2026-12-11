@@ -60,8 +60,10 @@ struct Executor
         return _stats;
     }
 
-    u64 num_states() const { return _states.states().size(); }
-    const State &state( u64 index ) const { return *_states.states().at( index ); }
+    const RunSummary &summary() const { return _states.summary(); }
+    u64 num_states() const { return summary().states; }
+    u64 num_live_states() const { return _states.states().size(); }
+    const State *find_live_state( u32 id ) const { return _states.find( id ); }
 
 private:
 

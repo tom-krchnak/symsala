@@ -38,7 +38,9 @@ struct ExecutorFixture : MemoryInspection
         {
             if ( index < snapshots.size() && snapshots[ index ] )
                 return *snapshots[ index ];
-            return state( index );
+            const auto *live = find_live_state( static_cast< u32 >( index ) );
+            SYMSALA_CHECK( live != nullptr );
+            return *live;
         }
 
         std::vector< opt< exec::State > > snapshots;
@@ -214,7 +216,7 @@ struct ExecutorFixture : MemoryInspection
         for ( u64 i = 0; i < executor->num_states(); ++i )
         {
             ++expected.states;
-            switch ( executor->state( i ).status() )
+            switch ( executor->inspected_state( i ).status() )
             {
                 case exec::State::Status::Running:    ++expected.running;    break;
                 case exec::State::Status::Completed:  ++expected.completed;  break;

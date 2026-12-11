@@ -74,7 +74,8 @@ bool competing_fork( const search::AStar &primary, view< exec::State * > success
 } // namespace
 
 ptr< Searcher > make_searcher( const SearchConfig &config,
-    const Program &program, std::string_view target )
+    const Program &program, std::string_view target,
+    const exec::StateManager &states )
 {
     switch ( config.strategy )
     {
@@ -102,8 +103,8 @@ ptr< Searcher > make_searcher( const SearchConfig &config,
             if ( clock_shaped( program ) )
             {
                 using ScoutedAStar = search::Scouted< search::AStar, search::DFS >;
-                return make_ptr< ScoutedAStar >( search::AStar( program, target ),
-                    search::DFS{}, competing_fork );
+                return make_ptr< ScoutedAStar >( states, search::AStar(
+                    program, target ), search::DFS{}, competing_fork );
             }
 
             return make_ptr< search::AStar >( program, target );

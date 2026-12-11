@@ -55,7 +55,10 @@ struct AStar2Fixture : SearchFixture
     {
         state.frame().loc = location;
         publish( search, state );
-        SYMSALA_CHECK( &search.take() == &state );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = search.take(),
+            .expected = state.id
+        } );
     }
 };
 

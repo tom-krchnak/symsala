@@ -17,7 +17,7 @@ struct Searcher
 
     virtual void start( exec::State &initial ) = 0;
 
-    virtual exec::State &take() = 0;
+    virtual opt< u32 > take() = 0;
     virtual void update( const exec::State &parent, view< exec::State * > successors ) = 0;
 
     virtual bool empty() const = 0;
@@ -26,7 +26,7 @@ struct Searcher
 
 
 ptr< Searcher > make_searcher( const SearchConfig &config,
-    const Program &program, std::string_view target );
+    const Program &program, std::string_view target,
+    const exec::StateManager &states );
 
 } // namespace sala::sym
-

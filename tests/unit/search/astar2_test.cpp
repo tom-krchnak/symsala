@@ -18,7 +18,10 @@ SYMSALA_TEST( astar2_paper_score )
     {
         path.frame().loc = f.root;
         search.start( path );
-        SYMSALA_CHECK( &search.take() == &path );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = search.take(),
+            .expected = path.id
+        } );
         f.step( search, path, f.left ); // first rank g=2
         f.step( search, path, f.continuation ); // new observation does NOT raise left's rank
         for ( unsigned i = 2; i < visits; ++i )
@@ -28,13 +31,25 @@ SYMSALA_TEST( astar2_paper_score )
         rival.frame().loc = competitor;
         exec::State *children[] = { &path, &rival };
         search.update( path, children );
-        return &search.take();
+        return search.take();
     };
 
-    SYMSALA_CHECK( first( 3, f.right ) == &path );  // 1 + 0, FIFO tie with h=1
-    SYMSALA_CHECK( first( 4, f.right ) == &rival ); // 1 + 2 log10(2) > 1
-    SYMSALA_CHECK( first( 5, f.far ) == &path );    // 1 + 2 log10(3) < 2
-    SYMSALA_CHECK( first( 6, f.far ) == &rival );   // 1 + 2 log10(4) > 2
+    SYMSALA_CHECK_EQUAL( {
+        .actual = first( 3, f.right ),
+        .expected = path.id
+    } );  // 1 + 0, FIFO tie with h=1
+    SYMSALA_CHECK_EQUAL( {
+        .actual = first( 4, f.right ),
+        .expected = rival.id
+    } ); // 1 + 2 log10(2) > 1
+    SYMSALA_CHECK_EQUAL( {
+        .actual = first( 5, f.far ),
+        .expected = path.id
+    } );    // 1 + 2 log10(3) < 2
+    SYMSALA_CHECK_EQUAL( {
+        .actual = first( 6, f.far ),
+        .expected = rival.id
+    } );   // 1 + 2 log10(4) > 2
 }
 
 SYMSALA_TEST( astar2_forked_histories )
@@ -44,7 +59,10 @@ SYMSALA_TEST( astar2_forked_histories )
     auto path = f.pending( 0, { f.root } );
     auto sibling = f.pending( 1, { f.right } );
     search.start( path );
-    SYMSALA_CHECK( &search.take() == &path );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = path.id
+    } );
     f.step( search, path, f.left );
     f.step( search, path, f.left );
 
@@ -53,13 +71,25 @@ SYMSALA_TEST( astar2_forked_histories )
     f.publish( search, path );                 // third visit to left, older ticket
     search.update( sibling, {} );
     f.publish( search, sibling );              // first visit to right
-    SYMSALA_CHECK( &search.take() == &path );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = path.id
+    } );
     f.publish( search, path );                 // fourth visit to left: penalized
-    SYMSALA_CHECK( &search.take() == &sibling );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = sibling.id
+    } );
     sibling.frame().loc = f.left;
     f.publish( search, sibling );              // only the third on this path
-    SYMSALA_CHECK( &search.take() == &sibling );
-    SYMSALA_CHECK( &search.take() == &path );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = sibling.id
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = path.id
+    } );
     SYMSALA_CHECK( search.empty() );
 }
 
@@ -70,7 +100,10 @@ SYMSALA_TEST( astar2_keeps_last_observation )
     auto path = f.pending( 0, { f.root } );
     auto fresh = f.pending( 1, { f.right } );
     search.start( path );
-    SYMSALA_CHECK( &search.take() == &path );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = path.id
+    } );
     for ( unsigned i = 0; i < 6; ++i )
         f.step( search, path, f.left );
 
@@ -81,9 +114,18 @@ SYMSALA_TEST( astar2_keeps_last_observation )
     f.publish( search, path );
     f.publish( search, fresh );
     f.publish( search, far );
-    SYMSALA_CHECK( &search.take() == &fresh );
-    SYMSALA_CHECK( &search.take() == &path );
-    SYMSALA_CHECK( &search.take() == &far );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = fresh.id
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = path.id
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = far.id
+    } );
 }
 
 SYMSALA_TEST( astar2_tie_is_fifo_not_remaining_distance )
@@ -93,15 +135,24 @@ SYMSALA_TEST( astar2_tie_is_fifo_not_remaining_distance )
     auto path = f.pending( 0, { f.root } );
     auto far = f.pending( 1, { f.far } );
     search.start( path );
-    SYMSALA_CHECK( &search.take() == &path );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = path.id
+    } );
     for ( unsigned i = 0; i < 12; ++i )
         f.step( search, path, f.left );
 
     path.frame().loc = f.interior; // h=0, g=2, mu=12: total 2
     f.publish( search, far );      // h=2, first visit: same total, older ticket
     f.publish( search, path );
-    SYMSALA_CHECK( &search.take() == &far );
-    SYMSALA_CHECK( &search.take() == &path );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = far.id
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = path.id
+    } );
 }
 
 SYMSALA_TEST( astar2_call_continuations_and_external_substeps )
@@ -114,7 +165,10 @@ SYMSALA_TEST( astar2_call_continuations_and_external_substeps )
     {
         path.frame().loc = f.root;
         search.start( path );
-        SYMSALA_CHECK( &search.take() == &path );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = search.take(),
+            .expected = path.id
+        } );
         for ( unsigned i = 1; i < visits; ++i )
             f.step( search, path, f.continuation );
 
@@ -124,7 +178,10 @@ SYMSALA_TEST( astar2_call_continuations_and_external_substeps )
         path.external.reset();
         f.publish( search, path );
         f.publish( search, fresh );
-        SYMSALA_CHECK( &search.take() == ( visits == 3 ? &path : &fresh ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = search.take(),
+            .expected = visits == 3 ? path.id : fresh.id
+        } );
     }
 }
 
@@ -136,19 +193,40 @@ SYMSALA_TEST( astar2_retains_unknowns_and_resets )
     auto unknown = f.pending( 1, { { 0, 999, 0 } } );
     auto live = f.pending( 2, { f.root } );
     search.start( empty );
-    SYMSALA_CHECK( &search.take() == &empty );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = empty.id
+    } );
     exec::State *children[] = { &unknown, &empty, &live };
     search.update( empty, children );
-    SYMSALA_CHECK( search.size() == 3 );
-    SYMSALA_CHECK( &search.take() == &live );
-    SYMSALA_CHECK( &search.take() == &unknown );
-    SYMSALA_CHECK( &search.take() == &empty );
-    SYMSALA_CHECK_THROWS_AS( exc::Error, search.take() );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.size(),
+        .expected = 3
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = live.id
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = unknown.id
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = empty.id
+    } );
+    SYMSALA_CHECK( !search.take() );
 
     search.update( empty, children );
     search.start( live );
-    SYMSALA_CHECK( search.size() == 1 );
-    SYMSALA_CHECK( &search.take() == &live );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.size(),
+        .expected = 1
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = live.id
+    } );
     SYMSALA_CHECK( search.empty() );
 }
 
@@ -168,14 +246,20 @@ SYMSALA_TEST( astar2_retained_sibling_chain )
             siblings.push_back( f.pending( i + 1, {} ) );
 
         search.start( path );
-        SYMSALA_CHECK( &search.take() == &path );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = search.take(),
+            .expected = path.id
+        } );
 
         for ( u32 i = 0; i < forks; ++i )
         {
             path.frame().loc = f.points[ i ];
             exec::State *children[] = { &siblings[ i ], &path };
             search.update( path, children );
-            SYMSALA_CHECK( &search.take() == &path );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = search.take(),
+                .expected = path.id
+            } );
         }
 
         SYMSALA_CHECK_EQUAL( {
@@ -186,7 +270,10 @@ SYMSALA_TEST( astar2_retained_sibling_chain )
         for ( u32 i = 0; i < forks; ++i )
         {
             auto &sibling = siblings[ i ];
-            SYMSALA_CHECK( &search.take() == &sibling );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = search.take(),
+                .expected = sibling.id
+            } );
             sibling.frames.push_back( exec::Frame{
                 .loc = f.points.back(), .scope = sibling.new_scope() } );
             for ( u32 visit = 0; visit < 3; ++visit )
@@ -197,8 +284,14 @@ SYMSALA_TEST( astar2_retained_sibling_chain )
             f.publish( search, sibling );
             f.publish( search, rival );
 
-            SYMSALA_CHECK( &search.take() == ( i < 2 ? &sibling : &rival ) );
-            SYMSALA_CHECK( &search.take() == ( i < 2 ? &rival : &sibling ) );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = search.take(),
+                .expected = i < 2 ? sibling.id : rival.id
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = search.take(),
+                .expected = i < 2 ? rival.id : sibling.id
+            } );
         }
 
         SYMSALA_CHECK( search.empty() );

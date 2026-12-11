@@ -331,12 +331,12 @@ SYMSALA_TEST( queue_order )
     search.update( near, first );
 
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = &far,
+        .actual = search.take(),
+        .expected = far.id,
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = &near,
+        .actual = search.take(),
+        .expected = near.id,
     } );
 
     near.depth = same.depth = 4;
@@ -349,20 +349,19 @@ SYMSALA_TEST( queue_order )
         .expected = 3u,
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = &near,
+        .actual = search.take(),
+        .expected = near.id,
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = &same,
+        .actual = search.take(),
+        .expected = same.id,
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = &far,
+        .actual = search.take(),
+        .expected = far.id,
     } );
     SYMSALA_CHECK( search.empty() );
-    SYMSALA_CHECK_THROWS_AS( exc::Error,
-        search.take() );
+    SYMSALA_CHECK( !search.take() );
 
     search.start( near );
     search.update( near, first );
@@ -372,8 +371,8 @@ SYMSALA_TEST( queue_order )
         .expected = 1u,
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = &same,
+        .actual = search.take(),
+        .expected = same.id,
     } );
 }
 
@@ -407,30 +406,50 @@ SYMSALA_TEST( progress_astar_deadline_and_retention )
     DispatchClock::time = {};
     search.start( far );
     search.update( far, siblings );
-    SYMSALA_CHECK( &search.take() == &deep );  // FIFO at h=0, regardless of depth
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = deep.id
+    } );  // FIFO at h=0, regardless of depth
     DispatchClock::time += std::chrono::milliseconds( 89999 );
-    SYMSALA_CHECK( &search.take() == &second );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = second.id
+    } );
     DispatchClock::time += std::chrono::milliseconds( 1 );
-    SYMSALA_CHECK( &search.take() == &near );  // first expired dispatch, not held
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = near.id
+    } );  // first expired dispatch, not held
     exec::State *fresh[] = { &later };
     search.update( near, fresh );
     for ( auto *expected : { &twin, &later, &far, &held, &unreachable } )
-        SYMSALA_CHECK( &search.take() == expected );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = search.take(),
+            .expected = expected->id
+        } );
     SYMSALA_CHECK( search.empty() );
 
     // A new execution gets its own window, but no window is renewed mid-run.
     search.start( far );
     search.update( far, siblings );
-    SYMSALA_CHECK( &search.take() == &deep );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = search.take(),
+        .expected = deep.id
+    } );
 
     // Same pending states: the existing modes have distinct, unchanged orders.
+    ExecStatistics statistics;
+    exec::StateManager states( statistics );
     for ( auto strategy : { search::Strategy::AStar, search::Strategy::DFS } )
     {
-        auto baseline = make_searcher( { strategy }, program, "reach_error" );
+        auto baseline = make_searcher( { strategy }, program, "reach_error", states );
         baseline->start( far );
         baseline->update( far, siblings );
-        SYMSALA_CHECK( &baseline->take() == ( strategy == search::Strategy::AStar
-            ? &near : &unreachable ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = baseline->take(),
+            .expected = strategy == search::Strategy::AStar
+                ? near.id : unreachable.id
+        } );
     }
 }
 
@@ -461,12 +480,12 @@ SYMSALA_TEST( infinite_distance )
         .expected = inf,
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = &known,
+        .actual = search.take(),
+        .expected = known.id,
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = &search.take(),
-        .expected = &unknown,
+        .actual = search.take(),
+        .expected = unknown.id,
     } );
     SYMSALA_CHECK_EQUAL( {
         .actual = TargetDistances::add( inf, 1 ),
@@ -537,7 +556,7 @@ SYMSALA_TEST( short_target_path )
     const auto hit = f.executor->analysis().coverage_hit()->state;
 
     SYMSALA_CHECK_EQUAL( {
-        .actual = f.executor->state( hit ).depth,
+        .actual = f.state( hit ).depth,
         .expected = 5u,
     } );
 }

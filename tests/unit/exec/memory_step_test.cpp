@@ -535,7 +535,7 @@ SYMSALA_TEST( outcome_installation )
 
             for ( u32 i = 0; i < 2; ++i )
             {
-                auto &successor = *f.states.states()[ i ];
+                auto &successor = *f.states.find( static_cast< u32 >( i ) );
 
                 SYMSALA_CHECK_EQUAL( {
                     .actual = successor.frame().loc.instr,
@@ -797,7 +797,10 @@ SYMSALA_TEST( certified_singleton_preserves_path )
         .actual = arms.size(),
         .expected = 1u
     } );
-    SYMSALA_CHECK( arms[ 0 ].state == &state );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = arms[ 0 ].state,
+        .expected = &state
+    } );
     SYMSALA_CHECK( arms[ 0 ].guard.is_true() );
     SYMSALA_CHECK( arms[ 0 ].result.has_value() );
     SYMSALA_CHECK( state.path_cond.known_feasible() );

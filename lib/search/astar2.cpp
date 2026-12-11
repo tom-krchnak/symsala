@@ -75,7 +75,7 @@ void AStar2::publish( exec::State &state )
         ? std::numeric_limits< double >::infinity()
         : static_cast< double >( h ) + penalty;
 
-    _pending.push( { &state, score, _ticket++, _active, id, penalty } );
+    _pending.push( { state.id, score, _ticket++, _active, id, penalty } );
 }
 
 void AStar2::start( exec::State &initial )
@@ -87,9 +87,11 @@ void AStar2::start( exec::State &initial )
     publish( initial );
 }
 
-exec::State &AStar2::take()
+opt< u32 > AStar2::take()
 {
-    ASSERT( !empty(), "no state to take" );
+    if ( empty() )
+        return {};
+
     auto entry = _pending.top();
     _pending.pop();
     _active = std::move( entry.prefix );
@@ -103,7 +105,7 @@ exec::State &AStar2::take()
         _active->observe( entry.observation );
     }
 
-    return *entry.state;
+    return entry.id;
 }
 
 void AStar2::update( const exec::State &, view< exec::State * > successors )

@@ -53,6 +53,15 @@ add_unit_test(exec-alloca alloca_test.cpp)
 add_unit_test(exec-stack stack_test.cpp)
 add_unit_test(exec-allocation-policy allocation_policy_test.cpp)
 add_unit_test(exec-terminal terminal_test.cpp)
+add_unit_test(exec-state-lifetime state_lifetime_test.cpp)
+target_sources(exec-state-lifetime-test PRIVATE
+    summary_header_test.cpp
+    fixture/path_allocations.cpp)
+set_source_files_properties(summary_header_test.cpp
+    PROPERTIES
+        SKIP_PRECOMPILE_HEADERS ON
+        SKIP_UNITY_BUILD_INCLUSION ON
+)
 add_unit_test(exec-branch branch_test.cpp)
 add_unit_test(exec-memory-step memory_step_test.cpp)
 add_unit_test(exec-path-fixed-store path_fixed_store_test.cpp)

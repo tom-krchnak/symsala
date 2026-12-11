@@ -16,7 +16,7 @@ struct AStar2 final : Searcher
     AStar2( const Program &program, std::string_view target );
 
     void start( exec::State &initial ) override;
-    exec::State &take() override;
+    opt< u32 > take() override;
     void update( const exec::State &, view< exec::State * > successors ) override;
 
     bool empty() const override { return _pending.empty(); }
@@ -26,7 +26,7 @@ private:
 
     struct Pending
     {
-        exec::State *state;
+        u32 id;
         double score;
         u64 ticket;
 

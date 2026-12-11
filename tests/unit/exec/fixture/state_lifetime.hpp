@@ -19,15 +19,54 @@ struct StateLifetimeFixture
     void terminal( exec::State &state, exec::Terminal::Error error,
         ProgramLocation location = { 1, 2, 3 } )
     {
-        state.terminal = exec::Terminal{ smt.terms().bool_val( true ), location,
-            std::move( error ) };
-        states.set_status( state, state.terminal->error.is_incomplete()
-            ? exec::State::Status::Incomplete : exec::State::Status::Error );
+        states.finish_error( state, exec::Terminal{
+            smt.terms().bool_val( true ), location, std::move( error ) } );
     }
 
     Statistics statistics;
     smt::Context smt{ smt::ProviderKind::Z3 };
     exec::StateManager states;
+};
+
+struct TerminalTransitionObserver : exec::StateManager::Observer
+{
+    explicit TerminalTransitionObserver( const exec::StateManager &states )
+        : states( states )
+    {}
+
+    void created( const exec::State & ) noexcept override {}
+    void forked( const exec::State &, const exec::State & ) noexcept override {}
+
+    void transitioned( const exec::State &state,
+        exec::State::Status previous ) noexcept override
+    {
+        ++transitions;
+        previous_status = previous;
+        status = state.status();
+        has_terminal = state.terminal.has_value();
+        if ( !has_terminal )
+            return;
+
+        for ( const auto &constraint : state.path_cond.recent_constraints() )
+            has_guard |= constraint.identical( state.terminal->guard );
+
+        const auto &summary = states.summary();
+        const auto record = summary.terminals.find( state.id );
+        has_record = record != summary.terminals.end()
+            && record->second.status == state.status()
+            && record->second.error.reason() == state.terminal->error.reason();
+        has_count = summary.count( state.status() ) == 1;
+    }
+
+    const exec::StateManager &states;
+    u32 transitions = 0;
+    exec::State::Status previous_status = exec::State::Status::Running;
+    exec::State::Status status = exec::State::Status::Running;
+
+    bool has_terminal = false;
+    bool has_guard = false;
+    bool has_record = false;
+    bool has_count = false;
 };
 
 struct InspectingStateLifetimeFixture : StateLifetimeFixture

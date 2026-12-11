@@ -292,6 +292,137 @@ SYMSALA_TEST( result_priority_survives_reclamation_independently_of_optional_sta
     } );
 }
 
+SYMSALA_TEST( error_transition_publishes_a_complete_terminal_state_before_notification )
+{
+    const std::array errors = {
+        exec::Terminal::Error{ exec::ProgramError{ "program error" } },
+        exec::Terminal::Error{ mem::InvalidAccess( "memory fault" ) },
+        exec::Terminal::Error{ mem::SolverTimeout( "solver timeout" ) }
+    };
+
+    for_subtests( combinations( errors ),
+        [ & ]( const exec::Terminal::Error &error )
+    {
+        const auto status = error.is_incomplete()
+            ? exec::State::Status::Incomplete
+            : exec::State::Status::Error;
+        bool released_with_terminal = false;
+        StateLifetimeFixture f( [ & ]( const exec::State &state )
+        {
+            released_with_terminal = state.status() == status && state.terminal
+                && state.terminal->error.reason() == error.reason();
+        } );
+
+        auto &state = f.states.create( {} );
+        const auto id = state.id;
+        const auto guard = f.smt.terms().fresh(
+            "terminal_guard", f.smt.terms().bool_sort() );
+        TerminalTransitionObserver observer( f.states );
+        f.states.observe( &observer );
+
+        f.states.finish_error( state, exec::Terminal{ guard,
+            ProgramLocation{ 7, 8, 9 }, error } );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = state.status(),
+            .expected = status
+        } );
+        SYMSALA_CHECK( state.terminal.has_value() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = state.path_cond.size(),
+            .expected = 1
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = observer.transitions,
+            .expected = 1
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = observer.previous_status,
+            .expected = exec::State::Status::Running
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = observer.status,
+            .expected = status
+        } );
+        SYMSALA_CHECK( observer.has_terminal );
+        SYMSALA_CHECK( observer.has_guard );
+        SYMSALA_CHECK( observer.has_record );
+        SYMSALA_CHECK( observer.has_count );
+
+        f.states.reclaim_terminal_states();
+        SYMSALA_CHECK( released_with_terminal );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.states.find( id ),
+            .expected = nullptr
+        } );
+
+        const auto &record = f.states.summary().terminals.at( id );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = record.status,
+            .expected = status
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = record.error.reason(),
+            .expected = error.reason()
+        } );
+        SYMSALA_CHECK( record.location.has_value() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = record.location->instr,
+            .expected = 9
+        } );
+
+        f.states.observe( nullptr );
+    } );
+}
+
+SYMSALA_TEST( error_transition_rejects_invalid_guards_foreign_states_and_repeated_finishes )
+{
+    StateLifetimeFixture f;
+    StateLifetimeFixture foreign;
+    auto &state = f.states.create( {} );
+    auto &other = foreign.states.create( {} );
+    auto &ctx = f.smt.terms();
+
+    SYMSALA_CHECK_THROWS_AS( exc::Error, f.states.finish_error( state,
+        exec::Terminal{ Expr{}, {}, exec::ProgramError{ "invalid" } } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, f.states.finish_error( state,
+        exec::Terminal{ ctx.bv_one( 8 ), {}, exec::ProgramError{ "not boolean" } } ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, f.states.finish_error( other,
+        exec::Terminal{ ctx.TRUE, {}, exec::ProgramError{ "foreign" } } ) );
+
+    SYMSALA_CHECK( !state.terminal );
+    SYMSALA_CHECK( !other.terminal );
+    SYMSALA_CHECK( state.path_cond.empty() );
+    SYMSALA_CHECK( f.states.summary().terminals.empty() );
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = state.status(),
+        .expected = exec::State::Status::Running
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = other.status(),
+        .expected = exec::State::Status::Running
+    } );
+
+    f.states.finish_error( state,
+        exec::Terminal{ ctx.TRUE, {}, exec::ProgramError{ "original" } } );
+    SYMSALA_CHECK_THROWS_AS( exc::Error, f.states.finish_error( state,
+        exec::Terminal{ ctx.TRUE, {}, exec::ProgramError{ "replacement" } } ) );
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = state.terminal->error.reason(),
+        .expected = "original"
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.states.summary().terminals.at( state.id ).error.reason(),
+        .expected = "original"
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = f.states.summary().count( exec::State::Status::Error ),
+        .expected = 1
+    } );
+}
+
 SYMSALA_TEST( inspection_is_synchronous_opt_in_and_can_keep_an_owning_snapshot )
 {
     InspectingStateLifetimeFixture f;
@@ -366,19 +497,29 @@ SYMSALA_TEST( throwing_inspection_can_retry_after_partial_reclamation_without_st
 
 SYMSALA_TEST( terminal_transition_allocation_failure_preserves_counters_status_and_retirement )
 {
-    for_subtests( combinations( std::array{ 0u, 1u, 2u, 3u, 4u } ),
+    const std::array allowances = { 0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 16u };
+    u32 failures = 0, successes = 0;
+
+    for_subtests( combinations( allowances ),
         [ & ]( u32 allowance )
     {
         StateLifetimeFixture f;
         auto &state = f.states.create( {} );
-        state.terminal = exec::Terminal{ f.smt.terms().bool_val( true ), {},
+        auto &ctx = f.smt.terms();
+        const auto prefix = ctx.fresh( "prefix", ctx.bool_sort() );
+        const auto guard = ctx.fresh( "terminal_guard", ctx.bool_sort() );
+        state.path_cond.add( prefix );
+        const exec::Terminal terminal{ guard, {},
             exec::ProgramError{ std::string( 256, 'a' ) } };
+
+        TerminalTransitionObserver observer( f.states );
+        f.states.observe( &observer );
         bool succeeded = false;
         {
             PathAllocationProbe probe( allowance );
             try
             {
-                f.states.set_status( state, exec::State::Status::Error );
+                f.states.finish_error( state, terminal );
                 succeeded = true;
             }
             catch ( const std::bad_alloc & )
@@ -387,6 +528,18 @@ SYMSALA_TEST( terminal_transition_allocation_failure_preserves_counters_status_a
 
         if ( !succeeded )
         {
+            ++failures;
+            SYMSALA_CHECK( !state.terminal );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = state.path_cond.size(),
+                .expected = 1
+            } );
+            SYMSALA_CHECK( state.path_cond.constraints().front().identical( prefix ) );
+            SYMSALA_CHECK( !state.path_cond.known_truth( guard ) );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = observer.transitions,
+                .expected = 0
+            } );
             SYMSALA_CHECK_EQUAL( {
                 .actual = state.status(),
                 .expected = exec::State::Status::Running
@@ -407,9 +560,22 @@ SYMSALA_TEST( terminal_transition_allocation_failure_preserves_counters_status_a
                 .expected = &state
             } );
 
-            f.states.set_status( state, exec::State::Status::Error );
+            f.states.finish_error( state, terminal );
         }
+        else
+            ++successes;
 
+        SYMSALA_CHECK( state.terminal.has_value() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = state.path_cond.size(),
+            .expected = 2
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = observer.transitions,
+            .expected = 1
+        } );
+        SYMSALA_CHECK( observer.has_guard );
+        SYMSALA_CHECK( observer.has_record );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.states.summary().count( exec::State::Status::Running ),
             .expected = 0
@@ -425,7 +591,11 @@ SYMSALA_TEST( terminal_transition_allocation_failure_preserves_counters_status_a
             .actual = f.states.summary().terminals.at( 0 ).error.reason(),
             .expected = std::string( 256, 'a' )
         } );
+        f.states.observe( nullptr );
     } );
+
+    SYMSALA_CHECK( failures > 0 );
+    SYMSALA_CHECK( successes > 0 );
 }
 
 SYMSALA_TEST( all_search_queues_can_outlive_reclaimed_state_objects_without_dereferencing_them )

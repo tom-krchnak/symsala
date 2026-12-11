@@ -233,6 +233,33 @@ struct StateManager
             _observer->transitioned( state, previous );
     }
 
+    void finish_error( State &state, Terminal terminal )
+    {
+        ASSERT( find( state.id ) == &state,
+            "state does not belong to this manager" );
+        ASSERT( state.status() == State::Status::Running && !state.terminal,
+            "state is already terminal" );
+        ASSERT( terminal.guard.valid() && terminal.guard.is_bool(),
+            "invalid terminal guard" );
+
+        const auto status = terminal.error.is_incomplete()
+            ? State::Status::Incomplete : State::Status::Error;
+        auto previous_path = state.path_cond;
+
+        try
+        {
+            state.path_cond.add( terminal.guard );
+            state.terminal.emplace( std::move( terminal ) );
+            set_status( state, status );
+        }
+        catch ( ... )
+        {
+            state.terminal.reset();
+            state.path_cond = std::move( previous_path );
+            throw;
+        }
+    }
+
     void reclaim_terminal_states()
     {
         for ( const auto id : _retired )

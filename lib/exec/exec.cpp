@@ -154,12 +154,8 @@ void Executor::fail( State &state, Terminal::Error error, Expr guard )
 
     const auto location = state.frames.empty()
         ? opt< ProgramLocation >{} : opt< ProgramLocation >{ state.frame().loc };
-    const auto status = error.is_incomplete()
-        ? State::Status::Incomplete : State::Status::Error;
-
-    state.path_cond.add( guard );
-    state.terminal = Terminal{ std::move( guard ), location, std::move( error ) };
-    _states.set_status( state, status );
+    _states.finish_error( state,
+        Terminal{ std::move( guard ), location, std::move( error ) } );
 
     update_search( state, {} );
 }

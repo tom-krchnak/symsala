@@ -23,6 +23,7 @@ inline std::optional< z3::model > division_seed_model(
     z3::expr_vector variables( ctx );
     std::unordered_set< unsigned > seen;
     std::vector< z3::expr > queue;
+    unsigned remaining_work = max_nodes - assertions.size();
     for ( const auto &assertion : assertions )
         queue.push_back( assertion );
 
@@ -54,7 +55,12 @@ inline std::optional< z3::model > division_seed_model(
         }
 
         division |= kind == Z3_OP_BSDIV || kind == Z3_OP_BSDIV_I;
-        for ( unsigned i = 0; i < expr.num_args(); ++i )
+        const auto children = expr.num_args();
+        if ( children > remaining_work )
+            return {};
+
+        remaining_work -= children;
+        for ( unsigned i = 0; i < children; ++i )
             queue.push_back( expr.arg( i ) );
     }
 

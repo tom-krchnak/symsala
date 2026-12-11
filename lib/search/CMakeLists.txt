@@ -15,6 +15,7 @@ target_sources(symsala-lib
         astar.cpp
         astar2.hpp
         astar2.cpp
+        visit_counts.hpp
         target_distances.hpp
         target_distances.cpp
 )

@@ -53,16 +53,13 @@ double AStar2::next_penalty( u64 observation ) const
     if ( observation == TargetDistances::infinity )
         return _active_penalty;
 
-    const auto found = _active->find( observation );
-    if ( found == _active->end() )
-        return 0;
-
-    const auto visits = found->second.count + 1;
+    const auto visit = _active->get( observation );
+    const auto visits = visit.count + 1;
     constexpr u64 threshold = 3;
     if ( visits <= threshold )
         return 0;
 
-    return found->second.first_rank
+    return visit.first_rank
         * std::log10( static_cast< double >( visits - threshold + 1 ) );
 }
 
@@ -85,7 +82,7 @@ void AStar2::start( exec::State &initial )
 {
     _pending = {};
     _ticket = 0;
-    _active = make_ref< Counts >();
+    _active = make_ref< VisitCounts >( _distances.instruction_count() );
     _active_penalty = 0;
     publish( initial );
 }
@@ -101,13 +98,9 @@ exec::State &AStar2::take()
     if ( entry.observation != TargetDistances::infinity )
     {
         if ( _active.use_count() > 1 )
-            _active = make_ref< Counts >( *_active );
+            _active = make_ref< VisitCounts >( *_active );
 
-        const auto first_rank = static_cast< u64 >( _active->size() ) + 1;
-        auto visit = _active->try_emplace( entry.observation,
-            Visit{ first_rank, 0 } ).first;
-
-        ++visit->second.count;
+        _active->observe( entry.observation );
     }
 
     return *entry.state;

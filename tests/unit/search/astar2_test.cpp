@@ -1,4 +1,5 @@
 #include "framework.hpp"
+#include "fixture/combinations.hpp"
 #include "fixture/astar2.hpp"
 
 
@@ -149,6 +150,59 @@ SYMSALA_TEST( astar2_retains_unknowns_and_resets )
     SYMSALA_CHECK( search.size() == 1 );
     SYMSALA_CHECK( &search.take() == &live );
     SYMSALA_CHECK( search.empty() );
+}
+
+SYMSALA_TEST( astar2_retained_sibling_chain )
+{
+    const std::array chain_lengths = { 1u, 65u, 257u };
+
+    for_subtests( combinations( chain_lengths ), [ & ]( const u32 forks )
+    {
+        AStar2ChainFixture f( forks );
+        auto search = f.scheduler();
+        auto path = f.pending( 0, { f.root } );
+        auto rival = f.pending( forks + 1, { f.far } );
+        std::vector< exec::State > siblings;
+        siblings.reserve( forks );
+        for ( u32 i = 0; i < forks; ++i )
+            siblings.push_back( f.pending( i + 1, {} ) );
+
+        search.start( path );
+        SYMSALA_CHECK( &search.take() == &path );
+
+        for ( u32 i = 0; i < forks; ++i )
+        {
+            path.frame().loc = f.points[ i ];
+            exec::State *children[] = { &siblings[ i ], &path };
+            search.update( path, children );
+            SYMSALA_CHECK( &search.take() == &path );
+        }
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = search.size(),
+            .expected = forks
+        } );
+
+        for ( u32 i = 0; i < forks; ++i )
+        {
+            auto &sibling = siblings[ i ];
+            SYMSALA_CHECK( &search.take() == &sibling );
+            sibling.frames.push_back( exec::Frame{
+                .loc = f.points.back(), .scope = sibling.new_scope() } );
+            for ( u32 visit = 0; visit < 3; ++visit )
+                f.step( search, sibling, f.points.back() );
+
+            // This fresh observation has rank i+2 on this prefix, not the
+            // completed continuation's rank. The fourth visit costs g*log10(2).
+            f.publish( search, sibling );
+            f.publish( search, rival );
+
+            SYMSALA_CHECK( &search.take() == ( i < 2 ? &sibling : &rival ) );
+            SYMSALA_CHECK( &search.take() == ( i < 2 ? &rival : &sibling ) );
+        }
+
+        SYMSALA_CHECK( search.empty() );
+    } );
 }
 
 } // namespace sala::sym::test

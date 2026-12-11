@@ -2,10 +2,10 @@
 
 #include "search/search.hpp"
 #include "search/target_distances.hpp"
+#include "search/visit_counts.hpp"
 
 #include <queue>
 #include <tuple>
-#include <unordered_map>
 
 
 namespace sala::sym::search
@@ -24,20 +24,13 @@ struct AStar2 final : Searcher
 
 private:
 
-    struct Visit
-    {
-        u64 first_rank;
-        u64 count;
-    };
-    using Counts = std::unordered_map< u64, Visit >;
-
     struct Pending
     {
         exec::State *state;
         double score;
         u64 ticket;
 
-        ref< Counts > prefix;
+        ref< VisitCounts > prefix;
         u64 observation;
         double penalty;
     };
@@ -59,7 +52,7 @@ private:
     std::priority_queue< Pending, std::vector< Pending >, Later > _pending;
     u64 _ticket = 0;
 
-    ref< Counts > _active;
+    ref< VisitCounts > _active;
     double _active_penalty = 0;
 };
 

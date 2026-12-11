@@ -10,12 +10,13 @@ namespace sala::sym::test
 struct AStar2Fixture : SearchFixture
 {
     ProgramLocation root, left, right, far, continuation, interior;
+    u32 goal;
 
     AStar2Fixture()
     {
         const auto main = function();
         const auto a = block( main ), b = block( main );
-        const auto goal = function( "mark" );
+        goal = function( "mark" );
         const auto helper = function( "helper" );
         const auto other = function( "other" );
         const auto external = function( "external" );
@@ -55,6 +56,22 @@ struct AStar2Fixture : SearchFixture
         state.frame().loc = location;
         publish( search, state );
         SYMSALA_CHECK( &search.take() == &state );
+    }
+};
+
+struct AStar2ChainFixture : AStar2Fixture
+{
+    std::vector< ProgramLocation > points;
+
+    explicit AStar2ChainFixture( u32 forks )
+    {
+        for ( u32 i = 0; i <= forks; ++i )
+        {
+            const auto point = function( "point_" + std::to_string( i ) );
+            emit( point, 0, Opcode::NOP );
+            emit( point, 0, Opcode::CALL, "f", { goal } );
+            points.push_back( { point, 0, 0 } );
+        }
     }
 };
 

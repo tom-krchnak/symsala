@@ -437,17 +437,9 @@ bool Executor::fold_bool_tail( State &state, const eval::Branch &branch ) try
     if ( !memory )
         return false;
 
-    const auto feasible = _queries.may_be_true_on_path( _ctx.TRUE, state.path_cond );
-    if ( !feasible.has_value() || !feasible.value() )
+    if ( !commit_fold( state, std::move( *memory ), shape->cost, shape->join ) )
         return false;
 
-    state.mem = std::move( *memory );
-    state.depth += shape->cost;
-
-    if constexpr ( Statistics::enabled )
-        _stats.eval.instructions += shape->cost;
-
-    jump( state, shape->join );
     State *successors[ ] = { &state };
     update_search( state, successors );
 

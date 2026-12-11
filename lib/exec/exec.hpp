@@ -153,6 +153,7 @@ private:
         view< Temporary > temporaries, std::vector< FoldInput > &inputs );
     bool fold_branch( State &, const eval::Branch & );
     bool fold_diamond( State &, const eval::Branch & );
+    bool commit_fold( State &, mem::State memory, u64 cost, u32 join );
 
     void external_call( State &, eval::Call & );
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );

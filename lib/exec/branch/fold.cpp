@@ -132,6 +132,22 @@ opt< Expr > Executor::fold_value( const State &state, const Instr &instr,
     return *source;
 }
 
+bool Executor::commit_fold( State &state, mem::State memory, u64 cost, u32 join )
+{
+    const auto feasible = _queries.may_be_true_on_path( _ctx.TRUE, state.path_cond );
+    if ( !feasible.has_value() || !feasible.value() )
+        return false;
+
+    state.mem = std::move( memory );
+    state.depth += cost;
+
+    if constexpr ( Statistics::enabled )
+        _stats.eval.instructions += cost;
+
+    jump( state, join );
+    return true;
+}
+
 bool Executor::fold_branch( State &state, const eval::Branch &branch )
 {
     bool folded = false;
@@ -220,18 +236,7 @@ bool Executor::fold_diamond( State &state, const eval::Branch &branch )
     if ( !memory )
         return false;
 
-    const auto feasible = _queries.may_be_true_on_path( _ctx.TRUE, state.path_cond );
-    if ( !feasible.has_value() || !feasible.value() )
-        return false;
-
-    state.mem = std::move( *memory );
-    state.depth += fold->cost;
-
-    if constexpr ( Statistics::enabled )
-        _stats.eval.instructions += fold->cost;
-
-    jump( state, fold->join );
-    return true;
+    return commit_fold( state, std::move( *memory ), fold->cost, fold->join );
 }
 
 } // namespace sala::sym::exec

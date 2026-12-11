@@ -2,6 +2,7 @@
 #include "exec/external/fpclass.hpp"
 
 #include <array>
+#include <limits>
 
 #include <string_view>
 #include <utility>
@@ -121,6 +122,45 @@ void Executor::external_pointer_result( MemoryOutcomes< Expr > outcomes,
     }
 }
 
+void Executor::external_start( State &state, ExternalOperation operation )
+{
+    state.external.emplace( std::move( operation ) );
+
+    State *successors[] = { &state };
+    update_search( state, successors );
+}
+
+void Executor::external_step( State &state )
+{
+    ASSERT( state.external.has_value() );
+    ASSERT( state.depth != std::numeric_limits< u64 >::max() );
+
+    ++state.depth;
+    if constexpr ( Statistics::enabled )
+        ++_stats.eval.instructions;
+
+    if ( state.external->is_copy() )
+        return copy_step( state );
+    if ( state.external->is_print() )
+        return output_step( state );
+
+    switch ( state.external->string_scan().kind )
+    {
+        case StringKind::Memcmp:
+        case StringKind::Strcmp:
+        case StringKind::Strncmp:
+            return compare_step( state );
+        case StringKind::Strlen:
+        case StringKind::Strchr:
+        case StringKind::Strrchr:
+            return string_step( state );
+        case StringKind::Strstr:
+            return substring_step( state );
+    }
+
+    UNREACHABLE();
+}
+
 void Executor::external_call( State &state, eval::Call &call )
 {
     const auto &name = _program.function( call.function ).name();
@@ -211,12 +251,8 @@ void Executor::external_call( State &state, eval::Call &call )
             .count = _ctx.bv_zero( 32 ),
             .arguments = std::move( call.args )
         };
-        state.external.emplace( std::move( scan ) );
 
-        State *successors[] = { &state };
-        update_search( state, successors );
-
-        return;
+        return external_start( state, ExternalOperation( std::move( scan ) ) );
     }
 
     if ( name == "strcpy" || name == "strncpy" )
@@ -237,11 +273,7 @@ void Executor::external_call( State &state, eval::Call &call )
         if ( bounded )
             scan.length = call.args[ 3 ];
 
-        state.external.emplace( std::move( scan ) );
-
-        State *successors[] = { &state };
-        update_search( state, successors );
-        return;
+        return external_start( state, ExternalOperation( std::move( scan ) ) );
     }
 
     if ( const auto kind = string_kind( name ) )
@@ -279,12 +311,7 @@ void Executor::external_call( State &state, eval::Call &call )
         if ( bounded )
             scan.length = call.args[ 3 ];
 
-        state.external.emplace( std::move( scan ) );
-
-        State *successors[] = { &state };
-        update_search( state, successors );
-
-        return;
+        return external_start( state, ExternalOperation( std::move( scan ) ) );
     }
 
     if ( name == "__VERIFIER_nondet_memory" )

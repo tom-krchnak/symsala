@@ -156,6 +156,7 @@ private:
 
     void external_call( State &, eval::Call & );
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );
+    void external_start( State &, ExternalOperation );
     void external_step( State & );
 
     void output_step( State & );

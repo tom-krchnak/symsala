@@ -1,40 +1,8 @@
 #include "exec/external/scan.hpp"
 
-#include <limits>
-
 
 namespace sala::sym::exec
 {
-
-void Executor::external_step( State &state )
-{
-    ASSERT( state.external.has_value() );
-    ASSERT( state.depth != std::numeric_limits< u64 >::max() );
-
-    ++state.depth;
-    if constexpr ( Statistics::enabled )
-        ++_stats.eval.instructions;
-
-    if ( state.external->is_copy() )
-        return copy_step( state );
-    if ( state.external->is_print() )
-        return output_step( state );
-
-    switch ( state.external->string_scan().kind )
-    {
-        case StringKind::Memcmp:
-        case StringKind::Strcmp:
-        case StringKind::Strncmp:
-            return compare_step( state );
-        case StringKind::Strlen:
-        case StringKind::Strchr:
-        case StringKind::Strrchr:
-            return string_step( state );
-        case StringKind::Strstr:
-            return substring_step( state );
-    }
-    UNREACHABLE();
-}
 
 void Executor::scan_next( State &state, bool matched )
 {

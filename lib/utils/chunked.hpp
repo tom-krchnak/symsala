@@ -4,6 +4,7 @@
 
 #include <cassert>
 #include <cstddef>
+#include <initializer_list>
 #include <iterator>
 #include <utility>
 #include <vector>
@@ -18,7 +19,17 @@ struct Chunked
     static_assert( ChunkSize > 0 );
 
     Chunked() = default;
-    Chunked( const Chunked & ) = default;
+
+    Chunked( const Chunked &other ) noexcept
+        : _chunks( other._size ? other._chunks : nullptr )
+        , _size( other._size )
+    {}
+
+    Chunked( std::initializer_list< T > values )
+    {
+        for ( const auto &value : values )
+            push_back( value );
+    }
 
     Chunked( Chunked &&other ) noexcept
         : _chunks( std::move( other._chunks ) )
@@ -53,6 +64,18 @@ struct Chunked
 
     void push_back( T value )
     {
+        if ( _size == 0 && _chunks && !_chunks->empty() )
+        {
+            if ( _chunks.unique() && ( *_chunks )[ 0 ].unique() )
+            {
+                ( *_chunks )[ 0 ]->push_back( std::move( value ) );
+                ++_size;
+                return;
+            }
+
+            _chunks.reset();
+        }
+
         if ( _size % ChunkSize == 0 )
         {
             auto chunk = make_ref< Chunk >();
@@ -64,6 +87,59 @@ struct Chunked
             writable( _size / ChunkSize ).push_back( std::move( value ) );
 
         ++_size;
+    }
+
+    void clear() noexcept
+    {
+        _chunks.reset();
+        _size = 0;
+    }
+
+    void truncate( std::size_t size )
+    {
+        assert( size <= _size );
+        if ( size == _size )
+            return;
+        if ( size == 0 )
+        {
+            if ( _chunks.unique() && ( *_chunks )[ 0 ].unique() )
+            {
+                ( *_chunks )[ 0 ]->clear();
+                _chunks->resize( 1 );
+                _size = 0;
+            }
+            else
+                clear();
+
+            return;
+        }
+
+        const auto last = ( size - 1 ) / ChunkSize;
+        const auto tail = ( size - 1 ) % ChunkSize + 1;
+        const auto &original = ( *_chunks )[ last ];
+        ref< Chunk > prefix;
+
+        if ( tail != original->size()
+            && ( !_chunks.unique() || !original.unique() ) )
+        {
+            prefix = make_ref< Chunk >();
+            prefix->reserve( ChunkSize );
+            prefix->insert( prefix->end(), original->begin(),
+                original->begin() + tail );
+        }
+
+        auto &directory = writable_directory();
+        if ( prefix )
+            directory[ last ] = std::move( prefix );
+        else
+        {
+            auto &chunk = *directory[ last ];
+            while ( chunk.size() > tail )
+                chunk.pop_back();
+        }
+
+        directory.resize( last + 1 );
+        _size = size;
     }
 
     struct const_iterator

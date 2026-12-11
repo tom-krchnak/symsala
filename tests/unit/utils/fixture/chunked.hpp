@@ -24,4 +24,25 @@ struct CopyRecord
     }
 };
 
+struct FailingRecordCopies
+{
+    FailingRecordCopies()
+        : previous( CopyRecord::fail )
+    {
+        CopyRecord::fail = true;
+    }
+
+    ~FailingRecordCopies()
+    {
+        CopyRecord::fail = previous;
+    }
+
+    FailingRecordCopies( const FailingRecordCopies & ) = delete;
+    FailingRecordCopies &operator=( const FailingRecordCopies & ) = delete;
+
+private:
+
+    bool previous;
+};
+
 } // namespace sala::sym::test

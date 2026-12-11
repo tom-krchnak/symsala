@@ -19,7 +19,7 @@ struct PathFixedStoreFixture : QueryFailureFixture, MemoryInspection
         , memory( config, ctx, states, queries )
     {
         state = &states.create( memory.initial() );
-        state->frames.emplace_back();
+        state->frames.push_back( exec::Frame{} );
     }
 
     Expr pointer( u64 value )

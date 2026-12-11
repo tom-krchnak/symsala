@@ -9,6 +9,8 @@ target_sources(symsala-lib
         constraint_history.hpp
         constraint_history.cpp
         state.hpp
+        frame.hpp
+        frame_stack.hpp
         frame_bindings.hpp
         frame_bindings.cpp
 

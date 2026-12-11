@@ -5,7 +5,7 @@
 #include "core/program.hpp"
 #include "expr/expr.hpp"
 #include "exec/path_cond.hpp"
-#include "exec/frame_bindings.hpp"
+#include "exec/frame_stack.hpp"
 #include "exec/external/operation.hpp"
 #include "core/statistics.hpp"
 #include "utils/chunked.hpp"
@@ -20,42 +20,6 @@
 
 namespace sala::sym::exec
 {
-
-struct StackCheckpoint
-{
-    u64 token;
-    u64 dynamic_count;
-};
-
-struct Frame
-{
-    ProgramLocation loc{};
-
-    mem::ScopeId scope = 0;
-    std::vector< mem::ScopeId > dynamic_scopes;
-    std::vector< StackCheckpoint > checkpoints;
-
-    ref< const FrameBindings > bindings;
-
-    const FrameBindings &addresses() const
-    {
-        static const FrameBindings empty;
-        return bindings ? *bindings : empty;
-    }
-
-    const Expr &local_address( u64 index ) const
-    {
-        return addresses().local_address( index );
-    }
-
-    const Expr &parameter_address( u64 index ) const
-    {
-        return addresses().parameter_address( index );
-    }
-
-    const std::vector< Expr > &locals() const { return addresses().locals(); }
-    const std::vector< Expr > &params() const { return addresses().params(); }
-};
 
 struct ProgramError
 {
@@ -198,7 +162,7 @@ struct State
     mem::State mem;
 
     ref< const GlobalBindings > global_bindings;
-    std::vector< Frame > frames;
+    FrameStack frames;
 
     util::Chunked< InputEvent > inputs;
     opt< ExternalOperation > external;
@@ -334,7 +298,7 @@ struct StateManager
             state->mem = {};
             state->path_cond = {};
             state->global_bindings.reset();
-            std::vector< Frame >{}.swap( state->frames );
+            state->frames.clear();
             state->inputs = {};
             state->external.reset();
         }

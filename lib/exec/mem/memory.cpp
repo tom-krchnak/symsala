@@ -418,13 +418,7 @@ MemoryOutcomes< Unit > MemoryAccess::restore_stack( State &state, const Expr &to
     {
         if ( arm.result.has_value() )
         {
-            auto &restored = arm.state->frame();
-            const auto index = arm.result.value();
-            const auto count = restored.checkpoints[ index ].dynamic_count;
-
-            restored.dynamic_scopes.resize( count );
-
-            restored.checkpoints.resize( index + 1 );
+            arm.state->frame().restore_checkpoint( arm.result.value() );
             outcomes.push_back( { arm.state, std::move( arm.guard ), Unit{} } );
         }
         else

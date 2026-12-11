@@ -1,6 +1,17 @@
 add_unit_test(exec-path-cond path_cond_test.cpp)
 add_unit_test(exec-path-sharing path_sharing_test.cpp)
 target_sources(exec-path-sharing-test PRIVATE fixture/path_allocations.cpp)
+add_unit_test(exec-frame-sharing frame_sharing_test.cpp)
+target_sources(exec-frame-sharing-test PRIVATE
+    frame_sharing_failure_test.cpp
+    frame_memory_test.cpp
+    frame_header_test.cpp
+    fixture/path_allocations.cpp)
+set_source_files_properties(frame_header_test.cpp
+    PROPERTIES
+        SKIP_PRECOMPILE_HEADERS ON
+        SKIP_UNITY_BUILD_INCLUSION ON
+)
 add_unit_test(exec-path-feasibility path_feasibility_test.cpp)
 add_unit_test(exec-queries queries_test.cpp)
 target_sources(exec-queries-test PRIVATE branch_queries_test.cpp)

@@ -197,6 +197,8 @@ struct ExecutorFixture : MemoryInspection
         return good;
     }
 
+    // The first run snapshots program; later runs restart that executor.
+    // Reset executor explicitly to use a modified program.
     exec::RunResult run()
     {
         if ( !executor )

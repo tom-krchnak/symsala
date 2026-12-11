@@ -510,12 +510,32 @@ SYMSALA_TEST( missing_entry )
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.run() );
+    } );
+}
+
+SYMSALA_TEST( entry_without_basic_blocks )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        ExecutorFixture f( bits );
 
         f.program.push_back_function( "main" );
+
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.run() );
+    } );
+}
 
+SYMSALA_TEST( out_of_bounds_entry_index )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        ExecutorFixture f( bits );
+
+        const auto main = f.function();
+        f.emit( main, 0, Opcode::RET );
         f.program.set_entry_function( 9 );
+
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.run() );
     } );

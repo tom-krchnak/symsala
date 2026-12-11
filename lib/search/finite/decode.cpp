@@ -26,6 +26,13 @@ static opt< InputType > input_type( const std::string &name )
 Machine::Machine( const Program &program, const std::string &target, ProbeResult &out )
     : p( program ), result( out )
 {
+    validate_program();
+    build_layout( target );
+    build_code();
+}
+
+void Machine::validate_program() const
+{
     require( p.functions().size() <= Limits::max_functions );
     require( p.entry_index() < p.functions().size() );
     require( p.entry_index() != p.initial_index() );
@@ -45,7 +52,10 @@ Machine::Machine( const Program &program, const std::string &target, ProbeResult
 
     require( p.constants().size() <= max_constant_entries );
     require( p.statics().size() <= Limits::max_statics );
+}
 
+void Machine::build_layout( const std::string &target )
+{
     for ( const auto &c : p.constants() )
     {
         require( c.num_bytes() != 0 );
@@ -102,47 +112,57 @@ Machine::Machine( const Program &program, const std::string &target, ProbeResult
         if ( f == p.entry_index() )
             boundary_end = bytes.size();
 
-        if ( fun.name() == target )
-        {
-            require( target_fn == absent );
-            target_fn = f;
-        }
-        else if ( fun.is_external() )
-        {
-            if ( auto t = input_type( fun.name() ) )
-            {
-                require( input_fn == absent );
-                require( fun.parameters().size() == 1 );
-                require( fun.parameters()[ 0 ].num_bytes() == p.num_cpu_bits() / 8 );
-                type = *t;
-                input_fn = f;
-            }
-            else if ( fun.name() == "abort" )
-                require( fun.parameters().empty() );
-            else if ( fun.name() == "exit" )
-            {
-                require( fun.parameters().size() == 1 );
-                require( fun.parameters()[ 0 ].num_bytes() == 4 );
-            }
-            else
-            {
-                const auto ptr = p.num_cpu_bits() / 8;
-                require( fun.name() == "__assert_fail" );
-                require( fun.parameters().size() == 4 );
-
-                for ( u32 j = 0; j < 4; ++j )
-                {
-                    const auto bytes = j == 2 ? 4 : ptr;
-                    require( fun.parameters()[ j ].num_bytes() == bytes );
-                }
-            }
-        }
+        classify_function( f, target );
     }
 
     require( input_fn != absent );
     require( target_fn != absent );
     values.resize( bytes.size(), undefined );
+}
 
+void Machine::classify_function( u32 f, const std::string &target )
+{
+    const auto &fun = p.function( f );
+
+    if ( fun.name() == target )
+    {
+        require( target_fn == absent );
+        target_fn = f;
+    }
+    else if ( fun.is_external() )
+    {
+        if ( auto t = input_type( fun.name() ) )
+        {
+            require( input_fn == absent );
+            require( fun.parameters().size() == 1 );
+            require( fun.parameters()[ 0 ].num_bytes() == p.num_cpu_bits() / 8 );
+            type = *t;
+            input_fn = f;
+        }
+        else if ( fun.name() == "abort" )
+            require( fun.parameters().empty() );
+        else if ( fun.name() == "exit" )
+        {
+            require( fun.parameters().size() == 1 );
+            require( fun.parameters()[ 0 ].num_bytes() == 4 );
+        }
+        else
+        {
+            const auto ptr = p.num_cpu_bits() / 8;
+            require( fun.name() == "__assert_fail" );
+            require( fun.parameters().size() == 4 );
+
+            for ( u32 j = 0; j < 4; ++j )
+            {
+                const auto bytes = j == 2 ? 4 : ptr;
+                require( fun.parameters()[ j ].num_bytes() == bytes );
+            }
+        }
+    }
+}
+
+void Machine::build_code()
+{
     u32 total = 0;
     for ( u32 f = 0; f < functions.size(); ++f )
     {

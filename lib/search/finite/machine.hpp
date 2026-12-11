@@ -102,6 +102,13 @@ struct Machine
     u32 constants = 0, ret = 0, boundary_end = 0;
     u32 pc = 0, fn = 0;
     std::vector< std::pair< u32, u32 > > callers;
+
+private:
+
+    void validate_program() const;
+    void build_layout( const std::string &target );
+    void classify_function( u32 function, const std::string &target );
+    void build_code();
 };
 
 } // namespace sala::sym::finite::detail

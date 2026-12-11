@@ -4,6 +4,7 @@ target_sources(symsala-lib
         exec.cpp
         test_generation.cpp
         exec.hpp
+        attempt.hpp
         path_cond.hpp
         constraint_history.hpp
         constraint_history.cpp

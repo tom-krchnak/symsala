@@ -1,10 +1,10 @@
 #pragma once
 
+#include "exec/attempt.hpp"
 #include "exec/external/step.hpp"
 #include "exec/branch/transitions.hpp"
 #include "exec/mem/memory.hpp"
 #include "expr/context.hpp"
-#include "smt/error.hpp"
 
 
 namespace sala::sym::exec::external
@@ -78,22 +78,11 @@ private:
 template< typename Action >
 void Stepper::attempt( State &state, Action &&action )
 {
-    try
+    attempt_execution( _ctx, std::forward< Action >( action ),
+        [ & ]( eval::GuardedError error )
     {
-        action();
-    }
-    catch ( const exc::Unsupported &error )
-    {
-        fail( state, mem::Unsupported( error.what() ), _ctx.TRUE );
-    }
-    catch ( const smt::Unsupported &error )
-    {
-        fail( state, mem::Unsupported( error.what() ), _ctx.TRUE );
-    }
-    catch ( const smt::BackendFailure &error )
-    {
-        fail( state, mem::SolverFailure( error.what() ), _ctx.TRUE );
-    }
+        fail( state, std::move( error.error ), std::move( error.guard ) );
+    } );
 }
 
 template< typename False, typename True >

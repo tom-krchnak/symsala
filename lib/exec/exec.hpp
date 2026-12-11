@@ -4,6 +4,7 @@
 #include "core/config.hpp"
 #include "core/program.hpp"
 #include "core/types.hpp"
+#include "exec/attempt.hpp"
 #include "exec/eval/eval.hpp"
 #include "exec/external/call.hpp"
 #include "exec/branch/folder.hpp"
@@ -14,7 +15,6 @@
 #include "output/session.hpp"
 #include "search/search.hpp"
 #include "smt/context.hpp"
-#include "smt/error.hpp"
 #include "trace/recorder.hpp"
 
 
@@ -145,22 +145,11 @@ private:
 template< typename Action >
 void Executor::attempt( State &state, Action &&action )
 {
-    try
+    attempt_execution( _ctx, std::forward< Action >( action ),
+        [ & ]( eval::GuardedError error )
     {
-        action();
-    }
-    catch ( const exc::Unsupported &error )
-    {
-        fail( state, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
-    }
-    catch ( const smt::Unsupported &error )
-    {
-        fail( state, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
-    }
-    catch ( const smt::BackendFailure &error )
-    {
-        fail( state, mem::SolverFailure( error.what() ), _ctx.bool_val( true ) );
-    }
+        handle( state, std::move( error ) );
+    } );
 }
 
 } // namespace sala::sym

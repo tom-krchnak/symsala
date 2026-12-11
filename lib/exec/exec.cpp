@@ -203,25 +203,13 @@ void Executor::init_program()
     _program.entry();
 
     exec::State &initial = _states.create( _memory.initial() );
-    try
+    attempt_execution( _ctx, [ & ] { init_program( initial ); },
+        [ & ]( eval::GuardedError error )
     {
-        init_program( initial );
-    }
-    catch ( const exc::Unsupported &error )
-    {
-        fail( initial, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
-        throw EXEC_ERROR( "program initialization: ", error.what() );
-    }
-    catch ( const smt::Unsupported &error )
-    {
-        fail( initial, mem::Unsupported( error.what() ), _ctx.bool_val( true ) );
-        throw EXEC_ERROR( "program initialization: ", error.what() );
-    }
-    catch ( const smt::BackendFailure &error )
-    {
-        fail( initial, mem::SolverFailure( error.what() ), _ctx.bool_val( true ) );
-        throw EXEC_ERROR( "program initialization: ", error.what() );
-    }
+        const auto reason = error.error.reason();
+        handle( initial, std::move( error ) );
+        throw EXEC_ERROR( "program initialization: ", reason );
+    } );
 }
 
 template< typename T >

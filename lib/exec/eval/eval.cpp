@@ -1,7 +1,7 @@
 #include "exec/eval/eval.hpp"
+#include "exec/attempt.hpp"
 #include "exec/eval/native.hpp"
 #include "expr/context.hpp"
-#include "smt/error.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -179,25 +179,11 @@ void finish( MemoryOutcomes< Unit > arms, Outcomes &out )
 template< typename Action >
 void on_state( State &state, Expr::Context &ctx, Outcomes &out, Action &&action )
 {
-    try
+    attempt_execution( ctx, std::forward< Action >( action ),
+        [ & ]( GuardedError error )
     {
-        action();
-    }
-    catch ( const exc::Unsupported &error )
-    {
-        out.push_back( { &state, GuardedError{
-            mem::Unsupported( error.what() ), ctx.bool_val( true ) } } );
-    }
-    catch ( const smt::Unsupported &error )
-    {
-        out.push_back( { &state, GuardedError{
-            mem::Unsupported( error.what() ), ctx.bool_val( true ) } } );
-    }
-    catch ( const smt::BackendFailure &error )
-    {
-        out.push_back( { &state, GuardedError{
-            mem::SolverFailure( error.what() ), ctx.bool_val( true ) } } );
-    }
+        out.push_back( { &state, std::move( error ) } );
+    } );
 }
 
 } // namespace

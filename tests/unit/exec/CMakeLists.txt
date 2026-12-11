@@ -9,6 +9,13 @@ add_unit_test(exec-branch-fold branch_fold_test.cpp)
 target_sources(exec-branch-fold-test PRIVATE branch_folder_test.cpp fold_symbols_test.cpp)
 add_unit_test(exec-predicate-fold predicate_fold_test.cpp)
 add_unit_test(exec-query-failures query_failure_test.cpp)
+add_unit_test(exec-attempt attempt_test.cpp)
+target_sources(exec-attempt-test PRIVATE attempt_header_test.cpp)
+set_source_files_properties(attempt_header_test.cpp
+    PROPERTIES
+        SKIP_PRECOMPILE_HEADERS ON
+        SKIP_UNITY_BUILD_INCLUSION ON
+)
 add_unit_test(exec-executor executor_test.cpp)
 add_unit_test(exec-constant-initialization constant_initialization_test.cpp)
 target_sources(exec-constant-initialization-test PRIVATE fixture/path_allocations.cpp)

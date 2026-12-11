@@ -49,18 +49,29 @@ Expr Context::bv_ones( u32 width )
     return make( Op::BVNot, bv_zero( width ) ).simplify();
 }
 
+smt::ExprHandle Context::operand( const Expr &arg ) const
+{
+    ASSERT( arg.valid() );
+    ASSERT( &arg.ctx() == this );
+    return arg._handle;
+}
+
 Expr Context::make( Op op, view< Expr > args, u64 p0, u64 p1 )
 {
+    std::array< smt::ExprHandle, 3 > small;
+    if ( args.size() <= small.size() )
+    {
+        for ( u64 i = 0; i < args.size(); ++i )
+            small[ i ] = operand( args[ i ] );
+
+        return Expr( this, backend().make( op,
+            view< smt::ExprHandle >( small.data(), args.size() ), p0, p1 ) );
+    }
+
     std::vector< smt::ExprHandle > handles;
     handles.reserve( args.size() );
-
     for ( const auto &arg : args )
-    {
-        ASSERT( arg.valid() );
-        ASSERT( &arg.ctx() == this );
-
-        handles.push_back( arg._handle );
-    }
+        handles.push_back( operand( arg ) );
 
     return Expr( this, backend().make( op, handles, p0, p1 ) );
 }
@@ -79,19 +90,20 @@ Expr Context::fresh( std::string_view prefix, Sort sort )
 
 Expr Context::make( Op op, const Expr &arg, u64 p0, u64 p1 )
 {
-    return make( op, view< Expr >( &arg, 1 ), p0, p1 );
+    const std::array handles{ operand( arg ) };
+    return Expr( this, backend().make( op, handles, p0, p1 ) );
 }
 
 Expr Context::make( Op op, const Expr &a, const Expr &b, u64 p0, u64 p1 )
 {
-    const std::array args{ a, b };
-    return make( op, view< Expr >( args ), p0, p1 );
+    const std::array handles{ operand( a ), operand( b ) };
+    return Expr( this, backend().make( op, handles, p0, p1 ) );
 }
 
 Expr Context::make( Op op, const Expr &a, const Expr &b, const Expr &c )
 {
-    const std::array args{ a, b, c };
-    return make( op, view< Expr >( args ) );
+    const std::array handles{ operand( a ), operand( b ), operand( c ) };
+    return Expr( this, backend().make( op, handles, 0, 0 ) );
 }
 
 Sort Context::bool_sort() noexcept

@@ -31,6 +31,7 @@ struct Provider
     [[nodiscard]] virtual ExprHandle symbol( std::string_view name, expr::Sort, bool fresh ) = 0;
     [[nodiscard]] virtual ExprHandle rounding( bool nearest ) = 0;
 
+    // Operand spans are borrowed for this call only and must not be retained.
     [[nodiscard]] virtual ExprHandle make( expr::Op, view< ExprHandle >, u64, u64 ) = 0;
     [[nodiscard]] virtual ExprHandle const_array( expr::Sort index, ExprHandle value ) = 0;
 

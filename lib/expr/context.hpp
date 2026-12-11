@@ -85,6 +85,8 @@ private:
 
     explicit Context( smt::backend::Provider &backend );
 
+    smt::ExprHandle operand( const Expr & ) const;
+
     [[nodiscard]] smt::backend::Provider &backend() const noexcept
     {
         return *_backend;

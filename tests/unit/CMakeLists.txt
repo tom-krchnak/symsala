@@ -80,6 +80,7 @@ add_custom_target(symsala-unit-tests
         exec-coverage-test
 
         expr-helpers-test
+        expr-construction-test
         expr-floating-test
         expr-simplify-cache-test
         expr-division-seed-test

@@ -4,6 +4,7 @@
 #include "smt_be/z3/solver.hpp"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <vector>
 
@@ -538,6 +539,25 @@ private:
             return func( _ctx, a( 0 ), a( 1 ) );
         };
 
+        const auto variadic = [ & ]( auto func )
+        {
+            ASSERT( args.size() >= 2 );
+
+            std::array< Z3_ast, 3 > small;
+            std::vector< Z3_ast > large;
+            auto *data = small.data();
+            if ( args.size() > small.size() )
+            {
+                large.resize( args.size() );
+                data = large.data();
+            }
+
+            for ( u64 i = 0; i < args.size(); ++i )
+                data[ i ] = ast( args[ i ] );
+
+            return func( _ctx, args.size(), data );
+        };
+
         const auto rounded_binary = [ & ]( auto func )
         {
             ASSERT( args.size() == 2 || args.size() == 3,
@@ -556,37 +576,12 @@ private:
                 arity( 1 );
                 return Z3_mk_not( _ctx, a( 0 ) );
             }
-            case Expr::Op::And:
-            case Expr::Op::Or:
-            {
-                ASSERT( args.size() >= 2 );
-
-                std::vector< Z3_ast > data;
-                data.resize( args.size() );
-
-                for ( u64 i = 0; i < args.size(); ++i )
-                    data[ i ] = ast( args[ i ] );
-
-                if ( op == Expr::Op::And )
-                    return Z3_mk_and( _ctx, args.size(), data.data() );
-                else
-                    return Z3_mk_or( _ctx, args.size(), data.data() );
-            }
-            case Expr::Op::Xor:     return binary( Z3_mk_xor );
-            case Expr::Op::Implies: return binary( Z3_mk_implies );
-            case Expr::Op::Eq:      return binary( Z3_mk_eq );
-            case Expr::Op::Distinct:
-            {
-                ASSERT( args.size() >= 2 );
-
-                std::vector< Z3_ast > data;
-                data.resize( args.size() );
-
-                for ( u64 i = 0; i < args.size(); ++i )
-                    data[ i ] = ast( args[ i ] );
-
-                return Z3_mk_distinct( _ctx, args.size(), data.data() );
-            }
+            case Expr::Op::And:      return variadic( Z3_mk_and );
+            case Expr::Op::Or:       return variadic( Z3_mk_or );
+            case Expr::Op::Xor:      return binary( Z3_mk_xor );
+            case Expr::Op::Implies:  return binary( Z3_mk_implies );
+            case Expr::Op::Eq:       return binary( Z3_mk_eq );
+            case Expr::Op::Distinct: return variadic( Z3_mk_distinct );
             case Expr::Op::Ite:
             {
                 arity( 3 );

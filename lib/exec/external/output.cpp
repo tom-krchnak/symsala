@@ -64,12 +64,14 @@ void Executor::output_finish( State &state )
 
 void Executor::output_string( State &state )
 {
-    const auto scan = state.external->print_scan();
+    const auto &scan = state.external->print_scan();
     const bool puts = scan.kind == PrintKind::Puts;
     const auto source = puts
         ? scan.text
         : scan.arguments.at( scan.next_argument - 1 );
-    scan_load( state, source, scan.string_offset,
+    const auto offset = scan.string_offset;
+
+    scan_load( state, source, offset,
         [ & ]( State &reading, const Expr &byte )
     {
         scan_branch( reading, byte == _ctx.bv_zero( 8 ),
@@ -171,11 +173,14 @@ void Executor::output_conversion( State &state, const Expr &byte )
 
 void Executor::output_step( State &state )
 {
-    const auto scan = state.external->print_scan();
+    const auto &scan = state.external->print_scan();
     if ( scan.kind == PrintKind::Puts || scan.phase == PrintPhase::String )
         return output_string( state );
 
-    scan_load( state, scan.text, scan.offset,
+    const auto text = scan.text;
+    const auto offset = scan.offset;
+
+    scan_load( state, text, offset,
         [ & ]( State &reading, const Expr &byte )
     {
         if ( reading.external->print_scan().phase == PrintPhase::Conversion )

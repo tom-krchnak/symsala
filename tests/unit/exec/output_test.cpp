@@ -146,4 +146,151 @@ SYMSALA_TEST( output_string_and_result_faults )
     } );
 }
 
+SYMSALA_TEST( unused_printf_arguments_do_not_change_scanned_counts )
+{
+    const std::array string_modes = { false, true };
+    const std::array lengths = { 0u, 65u, 257u };
+    const std::array unused_counts = { 0u, 64u };
+
+    for_subtests( combinations( pointer_widths, string_modes, lengths, unused_counts ),
+        [ & ]( const u32 bits, const bool string, const u32 length, const u32 unused )
+    {
+        OutputFixture f( bits );
+        const std::string text( length, 'a' );
+        const auto call = f.prepare( "printf", string ? "%s" : text );
+        Instr *instruction;
+        if ( string )
+        {
+            const auto source = f.text( text );
+            f.emit( call.main, 0, Opcode::ADDRESS, "lc", { 2, source } );
+            instruction = &f.emit( call.main, 0, Opcode::CALL, "flll",
+                { call.callee, 0, 1, 2 } );
+        }
+        else
+            instruction = &f.emit( call.main, 0, Opcode::CALL, "fll", { call.callee, 0, 1 } );
+
+        f.unused_arguments( *instruction, unused );
+        f.emit( call.main, 0, Opcode::RET );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.run(),
+            .expected = exec::RunResult::Exhausted
+        } );
+        f.check_completed();
+        SYMSALA_CHECK( !f.state().external.has_value() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.result_bits( f.state(), call.slot ),
+            .expected = length
+        } );
+    } );
+}
+
+SYMSALA_TEST( printf_scan_forks_keep_independent_cursors_and_arguments )
+{
+    const std::array string_modes = { false, true };
+    const std::array unused_counts = { 0u, 64u };
+    const std::array strategies = { search::Strategy::DFS, search::Strategy::BFS };
+
+    for_subtests( combinations( pointer_widths, string_modes, unused_counts, strategies ),
+        [ & ]( const u32 bits, const bool string, const u32 unused,
+            const search::Strategy strategy )
+    {
+        OutputFixture f( bits );
+        f.config.search.strategy = strategy;
+        const auto call = f.forked_byte( string, unused );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.run(),
+            .expected = exec::RunResult::Exhausted
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.executor->num_states(),
+            .expected = 2u
+        } );
+
+        u32 short_count = 0, long_count = 0;
+        for ( u64 i = 0; i < f.executor->num_states(); ++i )
+        {
+            const auto &state = f.state( i );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = state.status(),
+                .expected = exec::State::Status::Completed
+            } );
+            SYMSALA_CHECK( !state.external.has_value() );
+            const auto count = f.result_bits( state, call.slot );
+            short_count += count == ( string ? 3u : 0u );
+            long_count += count == ( string ? 4u : 1u );
+        }
+        SYMSALA_CHECK_EQUAL( {
+            .actual = short_count,
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = long_count,
+            .expected = 1u
+        } );
+    } );
+}
+
+SYMSALA_TEST( printf_completion_forks_can_reset_one_continuation )
+{
+    const std::array string_modes = { false, true };
+    const std::array strategies = { search::Strategy::DFS, search::Strategy::BFS };
+
+    for_subtests( combinations( pointer_widths, string_modes, strategies ),
+        [ & ]( const u32 bits, const bool string, const search::Strategy strategy )
+    {
+        OutputFixture f( bits );
+        f.config.search.strategy = strategy;
+        const auto call = f.forked_destination( string, 64 );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.run(),
+            .expected = exec::RunResult::Exhausted
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.executor->num_states(),
+            .expected = 2u
+        } );
+
+        u32 completed = 0, faulted = 0;
+        for ( u64 i = 0; i < f.executor->num_states(); ++i )
+        {
+            const auto &state = f.state( i );
+            if ( state.status() == exec::State::Status::Completed )
+            {
+                ++completed;
+                SYMSALA_CHECK( !state.external.has_value() );
+                SYMSALA_CHECK( !state.terminal.has_value() );
+            }
+            else
+            {
+                ++faulted;
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = state.status(),
+                    .expected = exec::State::Status::Error
+                } );
+                SYMSALA_CHECK( state.external.has_value() );
+                SYMSALA_CHECK( state.terminal.has_value() );
+                SYMSALA_CHECK( state.terminal->error.is_fault() );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = state.terminal->error.fault().kind,
+                    .expected = mem::FaultKind::InvalidAccess
+                } );
+                SYMSALA_CHECK_EQUAL( {
+                    .actual = f.result_bits( state, call.slot ),
+                    .expected = 0x12345678u
+                } );
+            }
+        }
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = completed,
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = faulted,
+            .expected = 1u
+        } );
+    } );
+}
+
 } // namespace sala::sym::test

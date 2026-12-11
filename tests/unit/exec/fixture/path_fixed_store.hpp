@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/fixture/query_failure.hpp"
+#include "core/config.hpp"
 #include "fixture/memory_inspection.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/solver.hpp"
@@ -15,7 +16,7 @@ struct PathFixedStoreFixture : QueryFailureFixture, MemoryInspection
 {
     explicit PathFixedStoreFixture( u32 bits )
         : config{ .layout = { .ptr_bits = bits } }
-        , memory( Program( sala::Program{} ), config, ctx, states, queries )
+        , memory( config, ctx, states, queries )
     {
         state = &states.create( memory.initial() );
         state->frames.emplace_back();

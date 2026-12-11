@@ -1,12 +1,13 @@
 #pragma once
 
-#include "core/config.hpp"
 #include "core/layout.hpp"
 #include "core/types.hpp"
 #include "expr/expr.hpp"
 #include "mem/state.hpp"
 #include "mem/step.hpp"
 #include "mem/types.hpp"
+
+#include <vector>
 
 
 namespace sala::sym
@@ -106,8 +107,5 @@ private:
 };
 
 } // namespace mem
-
-ptr< mem::Memory > make_memory( const Program &program,
-    const ExecConfig &config, Expr::Context &context );
 
 } // namespace sala::sym

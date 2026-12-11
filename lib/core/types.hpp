@@ -1,7 +1,5 @@
 #pragma once
 
-#include "sala/program.hpp"
-
 #include <cstdint>
 #include <memory>
 #include <optional>

@@ -168,14 +168,3 @@ State Memory::retire_scope( State &&state, mem::ScopeId scope ) const
 }
 
 } // namespace sala::sym::mem
-
-namespace sala::sym
-{
-
-ptr< mem::Memory > make_memory( const Program &,
-    const ExecConfig &config, Expr::Context &context )
-{
-    return make_ptr< mem::Memory >( context, config.layout );
-}
-
-} // namespace sala::sym

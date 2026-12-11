@@ -9,6 +9,8 @@
 namespace sala::sym
 {
 
+struct SearchConfig;
+
 struct Searcher
 {
     virtual ~Searcher() = default;

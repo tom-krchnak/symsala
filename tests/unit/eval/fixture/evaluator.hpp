@@ -1,6 +1,7 @@
 #pragma once
 
 #include "framework.hpp"
+#include "core/config.hpp"
 #include "smt_be/provider.hpp"
 #include "eval/fixture/evaluator_driver.hpp"
 #include "eval/fixture/memory_driver.hpp"
@@ -58,8 +59,7 @@ struct EvaluatorFixture : MemoryInspection
         program.set_entry_function( 0 );
         add_function( local_sizes );
 
-        memory = make_ptr< MemoryDriver >( Program( program ),
-            config, ctx, states, queries );
+        memory = make_ptr< MemoryDriver >( config, ctx, states, queries );
         evaluator = make_ptr< EvaluatorDriver >( program, *memory, _stats.eval );
 
         state = &states.create( memory->initial() );

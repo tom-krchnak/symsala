@@ -677,8 +677,7 @@ SYMSALA_TEST( invalid_guards_and_services )
     }
 
     SYMSALA_CHECK_THROWS_AS( exc::Error,
-        exec::MemoryAccess( Program( f.program ),
-            f.config, f.ctx, f.states, foreign_queries ) );
+        exec::MemoryAccess( f.config, f.ctx, f.states, foreign_queries ) );
     SYMSALA_CHECK( f.successes.empty() && f.failures.empty() );
     SYMSALA_CHECK_EQUAL( {
         .actual = f.states.states().size(),
@@ -889,6 +888,63 @@ SYMSALA_TEST( query_failure_isolation )
     SYMSALA_CHECK_EQUAL( {
         .actual = arms[ 1 ].result.value().numeral_u64(),
         .expected = 22u,
+    } );
+}
+
+SYMSALA_TEST( memory_adapter_constructs_from_context_and_layout_without_a_program )
+{
+    for_subtests( combinations( pointer_widths ), [ & ]( const u32 bits )
+    {
+        QueryFailureFixture f;
+        ExecConfig config{ .layout = { .ptr_bits = bits } };
+        exec::StateManager states( f._stats.exec );
+        exec::MemoryAccess memory( config, f.ctx, states, f.queries );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = &memory.ctx(),
+            .expected = &f.ctx
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = memory.layout().ptr_bits,
+            .expected = bits
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = memory.null_ptr().width(),
+            .expected = bits
+        } );
+
+        auto &state = states.create( memory.initial() );
+        const auto allocated = memory.allocate( state,
+            mem::AllocRequest{ .size = f.ctx.bv_one( bits ) } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = allocated.size(),
+            .expected = 1u
+        } );
+        SYMSALA_CHECK( allocated[ 0 ].result.has_value() );
+
+        const auto address = allocated[ 0 ].result.value().base;
+        SYMSALA_CHECK_EQUAL( {
+            .actual = address.width(),
+            .expected = bits
+        } );
+
+        const auto stored = memory.store( state, address, 1, f.ctx.bv_val( 171, 8 ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = stored.size(),
+            .expected = 1u
+        } );
+        SYMSALA_CHECK( stored[ 0 ].result.has_value() );
+
+        const auto loaded = memory.load( state, address, 1 );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = loaded.size(),
+            .expected = 1u
+        } );
+        SYMSALA_CHECK( loaded[ 0 ].result.has_value() );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = loaded[ 0 ].result.value().numeral_u64(),
+            .expected = 171u
+        } );
     } );
 }
 

@@ -19,7 +19,7 @@ Executor::Executor( Program program, const ExecConfig &config,
     , _ctx( _smt.terms() )
     , _states( _stats.exec, std::move( before_release ) )
     , _queries( _smt.solvers(), _stats.solver )
-    , _memory( _program, _config, _ctx, _states, _queries )
+    , _memory( _config, _ctx, _states, _queries )
     , _eval( _program, _memory, _stats.eval )
 {}
 

@@ -2,6 +2,7 @@
 
 #include "core/error.hpp"
 #include "core/types.hpp"
+#include "sala/program.hpp"
 
 #include <utility>
 

@@ -4,6 +4,8 @@
 #include "exec/query/result.hpp"
 #include "utils/expected.hpp"
 
+namespace sala::sym { struct ExecConfig; }
+
 namespace sala::sym::exec
 {
 
@@ -22,7 +24,7 @@ using MemoryOutcomes = std::vector< MemoryOutcome< T > >;
 
 struct MemoryAccess
 {
-    MemoryAccess( const Program &, const ExecConfig &, Expr::Context &,
+    MemoryAccess( const ExecConfig &, Expr::Context &,
         StateManager &, Queries & );
 
     ~MemoryAccess() = default;

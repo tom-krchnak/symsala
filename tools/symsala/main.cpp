@@ -4,7 +4,7 @@
 #include "sala/streaming.hpp"
 
 #include "analysis/property.hpp"
-#include "core/types.hpp"
+#include "core/program.hpp"
 
 #include <fstream>
 #include <iostream>

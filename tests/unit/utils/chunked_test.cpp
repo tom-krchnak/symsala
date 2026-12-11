@@ -1,9 +1,20 @@
 #include "framework.hpp"
 #include "fixture/chunked.hpp"
+#include "fixture/combinations.hpp"
 #include "utils/chunked.hpp"
+
+#include <type_traits>
 
 namespace sala::sym::test
 {
+
+SYMSALA_TEST( directory_copies_are_nonallocating )
+{
+    using Records = util::Chunked< CopyRecord, 4 >;
+
+    SYMSALA_CHECK( std::is_nothrow_copy_constructible_v< Records > );
+    SYMSALA_CHECK( std::is_nothrow_copy_assignable_v< Records > );
+}
 
 SYMSALA_TEST( shared_chunks )
 {
@@ -76,6 +87,61 @@ SYMSALA_TEST( assignment_and_move )
     SYMSALA_CHECK( parent.front() == 3 );
     SYMSALA_CHECK( moved.empty() );
     SYMSALA_CHECK( child.front() == 4 );
+}
+
+SYMSALA_TEST( directory_sharing_preserves_independent_appends_and_mutations )
+{
+    const std::array counts = { 0u, 1u, 4u, 5u, 8u, 9u };
+
+    for_subtests( combinations( counts ), [ & ]( const unsigned count )
+    {
+        util::Chunked< CopyRecord, 4 > parent;
+        for ( unsigned i = 0; i < count; ++i )
+            parent.push_back( CopyRecord( i ) );
+
+        CopyRecord::copies = 0;
+        auto left = parent;
+        auto right = left;
+        SYMSALA_CHECK_EQUAL( {
+            .actual = CopyRecord::copies,
+            .expected = 0u
+        } );
+
+        left.push_back( CopyRecord( 100 ) );
+        right.push_back( CopyRecord( 200 ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = parent.size(),
+            .expected = count
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = left.back().value,
+            .expected = 100u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = right.back().value,
+            .expected = 200u
+        } );
+        if ( count )
+        {
+            parent.mutate( count - 1 ).value = 300;
+            SYMSALA_CHECK_EQUAL( {
+                .actual = left[ count - 1 ].value,
+                .expected = count - 1
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = right[ count - 1 ].value,
+                .expected = count - 1
+            } );
+        }
+
+        const auto snapshot = left;
+        const auto first = snapshot.front().value;
+        left.mutate( 0 ).value = 400;
+        SYMSALA_CHECK_EQUAL( {
+            .actual = snapshot.front().value,
+            .expected = first
+        } );
+    } );
 }
 
 SYMSALA_TEST( failed_detach )

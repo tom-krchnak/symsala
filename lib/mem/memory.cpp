@@ -33,7 +33,7 @@ template< typename Address, typename MakeAddress >
 bool allocate_batch( const Memory &memory, State &state, mem::ScopeId scope,
     view< u64 > sizes, std::vector< Address > &addresses, MakeAddress make_address )
 {
-    if ( !scope || memory_data( state ).allocator.is_symbolic() )
+    if ( !scope || memory_data( std::as_const( state ) ).allocator.is_symbolic() )
         return false;
 
     auto snapshot = memory.fork( state );

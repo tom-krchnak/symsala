@@ -1,4 +1,5 @@
 #include "fixture/snapshot.hpp"
+#include "fixture/combinations.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -174,6 +175,110 @@ SYMSALA_TEST( allocation_and_lifetime_metadata_detach )
         } );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.load( heap, 1 ).numeral_u64(),
+            .expected = 0u
+        } );
+    } );
+}
+
+SYMSALA_TEST( stores_and_allocator_mutations_preserve_sibling_histories )
+{
+    const std::array symbolic_modes = { false, true };
+    const std::array array_modes = { false, true };
+
+    for_subtests( combinations( pointer_widths, symbolic_modes, array_modes ),
+        [ & ]( const u32 bits, const bool symbolic, const bool array )
+    {
+        SnapshotFixture f( bits );
+        std::vector< Expr > addresses;
+        addresses.reserve( 129 );
+        for ( u32 i = 0; i < 129; ++i )
+        {
+            addresses.push_back( f.allocate( 1, mem::StorageDuration::Heap,
+                mem::InitialContents::Uninitialized ) );
+        }
+        if ( symbolic )
+            f.allocator().promote( f.ctx, f.memory.layout() );
+        if ( array )
+            f.storage().promote();
+        f.store( addresses.front(), f.ctx.bv_val( 17, 8 ) );
+        const auto original = SnapshotFixture::root( f.state );
+        auto child = f.memory.fork( f.state );
+
+        f.accept( child, f.memory.store( std::move( child ), addresses.front(),
+            f.ctx.bv_val( 73, 8 ), f.store_spec( 1 ) ) );
+
+        SYMSALA_CHECK( SnapshotFixture::root( child ) != original );
+        SYMSALA_CHECK( SnapshotFixture::root( f.state ) == original );
+        const auto first = *addresses.front().numeral_u64();
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.storage( std::as_const( child ) )
+                .read( first ).value.numeral_u64(),
+            .expected = 73u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = std::as_const( f ).storage()
+                .read( first ).value.numeral_u64(),
+            .expected = 17u
+        } );
+
+        const auto allocation = f.accept( child, f.memory.allocate( std::move( child ),
+            mem::AllocRequest{ .size = f.pointer( 1 ) } ) );
+        f.accept( child, f.memory.deallocate( std::move( child ), addresses.back() ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.allocator( std::as_const( child ) ).size(),
+            .expected = 130u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = std::as_const( f ).allocator().size(),
+            .expected = 129u
+        } );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = f.live_base( child, f.memory.layout(), addresses.back() ),
+            .expected = f.ctx.FALSE
+        } );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = f.live_base( f.state, f.memory.layout(), addresses.back() ),
+            .expected = f.ctx.TRUE
+        } );
+
+        const auto sibling_allocation = f.allocate( 1, mem::StorageDuration::Heap,
+            mem::InitialContents::Uninitialized );
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = sibling_allocation,
+            .expected = allocation.base
+        } );
+    } );
+}
+
+SYMSALA_TEST( rejected_batches_keep_the_original_snapshot )
+{
+    const std::array symbolic_modes = { false, true };
+
+    for_subtests( combinations( pointer_widths, symbolic_modes ),
+        [ & ]( const u32 bits, const bool symbolic )
+    {
+        SnapshotFixture f( bits );
+        if ( symbolic )
+            f.allocator().promote( f.ctx, f.memory.layout() );
+        const auto original = SnapshotFixture::root( f.state );
+        auto child = f.memory.fork( f.state );
+        const std::array sizes = { u64( 4 ), f.memory.layout().max() };
+        std::vector< Expr > addresses{ f.pointer( 99 ) };
+
+        SYMSALA_CHECK( !f.memory.allocate_stack_batch( child, 1, sizes, addresses ) );
+
+        SYMSALA_CHECK( SnapshotFixture::root( child ) == original );
+        SYMSALA_CHECK( SnapshotFixture::root( f.state ) == original );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = addresses.size(),
+            .expected = 1u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = addresses.front().numeral_u64(),
+            .expected = 99u
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.allocator( std::as_const( child ) ).size(),
             .expected = 0u
         } );
     } );

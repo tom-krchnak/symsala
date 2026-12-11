@@ -23,9 +23,7 @@ struct Chunked
     Chunked( Chunked &&other ) noexcept
         : _chunks( std::move( other._chunks ) )
         , _size( std::exchange( other._size, 0 ) )
-    {
-        other._chunks.clear();
-    }
+    {}
 
     Chunked &operator=( Chunked other ) noexcept
     {
@@ -40,7 +38,8 @@ struct Chunked
     const T &operator[]( std::size_t index ) const
     {
         assert( index < _size );
-        return ( *_chunks[ index / ChunkSize ] )[ index % ChunkSize ];
+        const auto &chunk = ( *_chunks )[ index / ChunkSize ];
+        return ( *chunk )[ index % ChunkSize ];
     }
 
     const T &back() const { return ( *this )[ _size - 1 ]; }
@@ -59,10 +58,10 @@ struct Chunked
             auto chunk = make_ref< Chunk >();
             chunk->reserve( ChunkSize );
             chunk->push_back( std::move( value ) );
-            _chunks.push_back( std::move( chunk ) );
+            writable_directory().push_back( std::move( chunk ) );
         }
         else
-            writable( _chunks.size() - 1 ).push_back( std::move( value ) );
+            writable( _size / ChunkSize ).push_back( std::move( value ) );
 
         ++_size;
     }
@@ -91,12 +90,23 @@ struct Chunked
 private:
 
     using Chunk = std::vector< T >;
-    std::vector< ref< Chunk > > _chunks;
+    using Directory = std::vector< ref< Chunk > >;
+    ref< Directory > _chunks;
     std::size_t _size = 0;
+
+    Directory &writable_directory()
+    {
+        if ( !_chunks )
+            _chunks = make_ref< Directory >();
+        else if ( !_chunks.unique() )
+            _chunks = make_ref< Directory >( *_chunks );
+
+        return *_chunks;
+    }
 
     Chunk &writable( std::size_t index )
     {
-        auto &chunk = _chunks[ index ];
+        auto &chunk = writable_directory()[ index ];
         if ( !chunk.unique() )
         {
             auto copy = make_ref< Chunk >();

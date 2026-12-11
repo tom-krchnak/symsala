@@ -1,5 +1,6 @@
 #include "exec/exec.hpp"
 #include "exec/external/fpclass.hpp"
+#include "exec/external/step.hpp"
 
 #include <array>
 #include <limits>
@@ -139,26 +140,11 @@ void Executor::external_step( State &state )
     if constexpr ( Statistics::enabled )
         ++_stats.eval.instructions;
 
-    if ( state.external->is_copy() )
-        return copy_step( state );
-    if ( state.external->is_print() )
-        return output_step( state );
-
-    switch ( state.external->string_scan().kind )
+    for ( auto &[ child, result ] : external::step( state, _memory, _states, _queries ) )
     {
-        case StringKind::Memcmp:
-        case StringKind::Strcmp:
-        case StringKind::Strncmp:
-            return compare_step( state );
-        case StringKind::Strlen:
-        case StringKind::Strchr:
-        case StringKind::Strrchr:
-            return string_step( state );
-        case StringKind::Strstr:
-            return substring_step( state );
+        attempt( *child, [ & ]()
+            { handle_result( *child, std::move( result ) ); } );
     }
-
-    UNREACHABLE();
 }
 
 void Executor::external_call( State &state, eval::Call &call )

@@ -1,10 +1,10 @@
 #include "exec/external/scan.hpp"
 
 
-namespace sala::sym::exec
+namespace sala::sym::exec::external
 {
 
-void Executor::compare_step( State &state )
+void Stepper::compare_step( State &state )
 {
     const auto scan = state.external->string_scan();
     if ( scan.kind == StringKind::Strcmp )
@@ -16,7 +16,7 @@ void Executor::compare_step( State &state )
         [ & ]( State &reading ) { compare_check( reading ); } );
 }
 
-void Executor::compare_check( State &state )
+void Stepper::compare_check( State &state )
 {
     const auto scan = state.external->string_scan();
     const auto room = _ctx.bv_val( _memory.layout().max() - scan.offset,
@@ -30,7 +30,7 @@ void Executor::compare_check( State &state )
         [ & ]( State &reading ) { compare_read( reading ); } );
 }
 
-void Executor::compare_read( State &state )
+void Stepper::compare_read( State &state )
 {
     const auto scan = state.external->string_scan();
     const auto offset = _ctx.bv_val( scan.offset, _memory.layout().ptr_bits );
@@ -64,8 +64,7 @@ void Executor::compare_read( State &state )
                         current.result = ite( current.result == _ctx.bv_zero( 32 ),
                             difference, current.result ).simplify();
                         ++current.offset;
-                        State *successors[] = { right.state };
-                        update_search( *right.state, successors );
+                        resume( *right.state );
                         return;
                     }
 
@@ -79,10 +78,10 @@ void Executor::compare_read( State &state )
     }
 }
 
-void Executor::compare_finish( State &state )
+void Stepper::compare_finish( State &state )
 {
     const auto scan = state.external->string_scan();
     scan_finish( state, 4, scan.result );
 }
 
-} // namespace sala::sym::exec
+} // namespace sala::sym::exec::external

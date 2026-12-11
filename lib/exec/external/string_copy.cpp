@@ -1,10 +1,10 @@
 #include "exec/external/scan.hpp"
 
 
-namespace sala::sym::exec
+namespace sala::sym::exec::external
 {
 
-void Executor::copy_step( State &state )
+void Stepper::copy_step( State &state )
 {
     switch ( state.external->copy_scan().phase )
     {
@@ -16,7 +16,7 @@ void Executor::copy_step( State &state )
     UNREACHABLE();
 }
 
-void Executor::copy_read( State &state )
+void Stepper::copy_read( State &state )
 {
     const auto read_source = [ & ]( State &reading )
     {
@@ -47,7 +47,7 @@ void Executor::copy_read( State &state )
     scan_branch( state, ult( offset, scan.length ), exhausted, read_source );
 }
 
-void Executor::copy_source_byte( State &state, const Expr &byte )
+void Stepper::copy_source_byte( State &state, const Expr &byte )
 {
     const auto terminated = [ & ]( State &done )
     {
@@ -64,18 +64,17 @@ void Executor::copy_source_byte( State &state, const Expr &byte )
         [ & ]( State &next ) { scan_next( next ); }, terminated );
 }
 
-void Executor::copy_source_done( State &state, u64 bytes )
+void Stepper::copy_source_done( State &state, u64 bytes )
 {
     auto &scan = state.external->copy_scan();
     scan.source_bytes = bytes;
     scan.offset = 0;
     scan.phase = CopyPhase::Check;
 
-    State *successors[] = { &state };
-    update_search( state, successors );
+    resume( state );
 }
 
-void Executor::copy_prepare( State &state )
+void Stepper::copy_prepare( State &state )
 {
     const auto scan = state.external->copy_scan();
     const auto bits = _memory.layout().ptr_bits;
@@ -93,7 +92,7 @@ void Executor::copy_prepare( State &state )
         [ & ]( State &valid ) { copy_overlap( valid ); } );
 }
 
-void Executor::copy_overlap( State &state )
+void Stepper::copy_overlap( State &state )
 {
     const auto scan = state.external->copy_scan();
     const auto bits = _memory.layout().ptr_bits;
@@ -109,9 +108,7 @@ void Executor::copy_overlap( State &state )
         [ & ]( State &disjoint )
         {
             disjoint.external->copy_scan().phase = CopyPhase::Write;
-            State *successors[] = { &disjoint };
-
-            update_search( disjoint, successors );
+            resume( disjoint );
         },
         [ & ]( State &overlapping )
         {
@@ -120,7 +117,7 @@ void Executor::copy_overlap( State &state )
         } );
 }
 
-void Executor::copy_write( State &state )
+void Stepper::copy_write( State &state )
 {
     const auto scan = state.external->copy_scan();
     const auto bits = _memory.layout().ptr_bits;
@@ -137,7 +134,7 @@ void Executor::copy_write( State &state )
         [ & ]( State &writing ) { copy_emit( writing ); } );
 }
 
-void Executor::copy_emit( State &state )
+void Stepper::copy_emit( State &state )
 {
     const auto scan = state.external->copy_scan();
     if ( scan.offset >= scan.source_bytes )
@@ -150,7 +147,7 @@ void Executor::copy_emit( State &state )
         } );
 }
 
-void Executor::copy_store( State &state, const Expr &byte )
+void Stepper::copy_store( State &state, const Expr &byte )
 {
     const auto scan = state.external->copy_scan();
     const auto destination = scan.target
@@ -168,4 +165,4 @@ void Executor::copy_store( State &state, const Expr &byte )
     }
 }
 
-} // namespace sala::sym::exec
+} // namespace sala::sym::exec::external

@@ -52,6 +52,7 @@ add_custom_target(symsala-unit-tests
         exec-finite-input-test
         exec-call-test
         exec-external-test
+        exec-external-step-test
         exec-external-heap-test
         exec-nondet-test
         exec-history-test

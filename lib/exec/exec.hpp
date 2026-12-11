@@ -121,6 +121,7 @@ private:
     void handle_result( State &state, eval::Result &&result );
     void handle( State &, eval::GuardedError && );
     void handle( State &, eval::Advance && );
+    void handle( State &, eval::Continue && );
     void handle( State &, eval::Return && );
     void handle( State &, eval::Halt && );
     void handle( State &, eval::Jump && );
@@ -159,45 +160,6 @@ private:
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );
     void external_start( State &, ExternalOperation );
     void external_step( State & );
-
-    void output_step( State & );
-    void output_string( State & );
-    void output_conversion( State &, const Expr & );
-    void output_argument_conversion( State &, const Expr & );
-    void output_integer_argument( State & );
-    void output_string_argument( State & );
-    void output_count( State &, const Expr & );
-    void output_finish( State & );
-
-    void compare_step( State & );
-    void compare_check( State & );
-    void compare_read( State & );
-    void compare_finish( State & );
-
-    void string_step( State & );
-    void substring_step( State & );
-    void substring_needle( State &, const Expr &needle );
-    void substring_match( State &, const Expr &needle, const Expr &byte );
-    void substring_mismatch( State &, const Expr &byte );
-
-    void copy_step( State & );
-    void copy_read( State & );
-    void copy_source_byte( State &, const Expr & );
-    void copy_source_done( State &, u64 bytes );
-    void copy_prepare( State & );
-    void copy_overlap( State & );
-    void copy_write( State & );
-    void copy_emit( State & );
-    void copy_store( State &, const Expr & );
-
-    void scan_next( State &, bool matched = false );
-    void scan_finish( State &, u64 bytes, const Expr & );
-
-    template< typename False, typename True >
-    void scan_branch( State &, const Expr &, False &&, True && );
-
-    template< typename Action >
-    void scan_load( State &, const Expr &, u64 offset, Action && );
 
     void input( State &, eval::Call &, InputType );
     void generate_test( const State & );

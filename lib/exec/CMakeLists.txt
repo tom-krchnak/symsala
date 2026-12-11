@@ -16,6 +16,8 @@ target_sources(symsala-lib
         external/string_copy.cpp
         external/output.cpp
         external/operation.hpp
+        external/step.cpp
+        external/step.hpp
         external/scan.hpp
         external/fpclass.hpp
         external/replay.hpp

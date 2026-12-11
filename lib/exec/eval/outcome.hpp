@@ -14,6 +14,7 @@ namespace sala::sym::exec::eval
         Expr guard;
     };
 
+    struct Continue {};
     struct Advance {};
     struct Return {};
     struct Halt {};
@@ -46,7 +47,7 @@ namespace sala::sym::exec::eval
 
     using Result = std::variant<
         Advance, Return, Halt, Jump, Branch, Call, FloatToInt,
-        GuardedError
+        GuardedError, Continue
     >;
 
     struct Outcome

@@ -1,10 +1,10 @@
 #include "exec/external/scan.hpp"
 
 
-namespace sala::sym::exec
+namespace sala::sym::exec::external
 {
 
-void Executor::scan_next( State &state, bool matched )
+void Stepper::scan_next( State &state, bool matched )
 {
     auto &index = matched
         ? state.external->string_scan().matched
@@ -16,12 +16,10 @@ void Executor::scan_next( State &state, bool matched )
     }
 
     ++index;
-    State *successors[] = { &state };
-
-    update_search( state, successors );
+    resume( state );
 }
 
-void Executor::scan_finish( State &state, u64 bytes, const Expr &value )
+void Stepper::scan_finish( State &state, u64 bytes, const Expr &value )
 {
     const auto destination = state.external->destination();
     for ( auto &arm : _memory.store( state, destination, bytes, value ) )
@@ -29,7 +27,7 @@ void Executor::scan_finish( State &state, u64 bytes, const Expr &value )
         if ( arm.result.has_value() )
         {
             arm.state->external.reset();
-            handle( *arm.state, eval::Advance{} );
+            _outcomes.push_back( { arm.state, eval::Advance{} } );
         }
         else
         {
@@ -39,7 +37,7 @@ void Executor::scan_finish( State &state, u64 bytes, const Expr &value )
     }
 }
 
-void Executor::string_step( State &state )
+void Stepper::string_step( State &state )
 {
     const auto scan = state.external->string_scan();
     const auto bits = _memory.layout().ptr_bits;
@@ -89,7 +87,7 @@ void Executor::string_step( State &state )
         } );
 }
 
-void Executor::substring_step( State &state )
+void Stepper::substring_step( State &state )
 {
     const auto scan = state.external->string_scan();
     const auto max = _memory.layout().max();
@@ -106,7 +104,7 @@ void Executor::substring_step( State &state )
         } );
 }
 
-void Executor::substring_needle( State &state, const Expr &needle )
+void Stepper::substring_needle( State &state, const Expr &needle )
 {
     const auto examine_candidate = [ & ]( State &candidate )
     {
@@ -130,7 +128,7 @@ void Executor::substring_needle( State &state, const Expr &needle )
         examine_candidate, found );
 }
 
-void Executor::substring_match( State &state,
+void Stepper::substring_match( State &state,
     const Expr &needle, const Expr &byte )
 {
     const auto mismatch = [ & ]( State &next )
@@ -145,7 +143,7 @@ void Executor::substring_match( State &state,
     scan_branch( state, byte == needle, mismatch, matching );
 }
 
-void Executor::substring_mismatch( State &state, const Expr &byte )
+void Stepper::substring_mismatch( State &state, const Expr &byte )
 {
     const auto next_candidate = [ & ]( State &next )
     {
@@ -161,4 +159,4 @@ void Executor::substring_mismatch( State &state, const Expr &byte )
     scan_branch( state, byte == _ctx.bv_zero( 8 ), next_candidate, not_found );
 }
 
-} // namespace sala::sym::exec
+} // namespace sala::sym::exec::external

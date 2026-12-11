@@ -496,7 +496,11 @@ void Executor::handle( State &state, eval::Advance && )
 {
     ASSERT( !state.frames.empty(), "cannot advance without a frame" );
     ++state.frame().loc.instr;
+    handle( state, eval::Continue{} );
+}
 
+void Executor::handle( State &state, eval::Continue && )
+{
     State *successors[] = { &state };
     update_search( state, successors );
 }

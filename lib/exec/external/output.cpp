@@ -2,7 +2,7 @@
 #include "exec/external/scan.hpp"
 
 
-namespace sala::sym::exec
+namespace sala::sym::exec::external
 {
 
 namespace
@@ -26,7 +26,7 @@ Expr decimal_width( const Expr &value )
 
 } // namespace
 
-void Executor::output_count( State &state, const Expr &amount )
+void Stepper::output_count( State &state, const Expr &amount )
 {
     auto &count = state.external->print_scan().count;
     const auto limit = _ctx.bv_val( 2147483648u, 32 );
@@ -35,7 +35,7 @@ void Executor::output_count( State &state, const Expr &amount )
     count = ite( uge( sum, limit ), limit, sum ).simplify();
 }
 
-void Executor::output_finish( State &state )
+void Stepper::output_finish( State &state )
 {
     if ( state.external->print_scan().kind == PrintKind::Puts )
     {
@@ -62,7 +62,7 @@ void Executor::output_finish( State &state )
         [ & ]( State &done ) { scan_finish( done, 4, count ); } );
 }
 
-void Executor::output_string( State &state )
+void Stepper::output_string( State &state )
 {
     const auto &scan = state.external->print_scan();
     const bool puts = scan.kind == PrintKind::Puts;
@@ -88,8 +88,7 @@ void Executor::output_string( State &state )
                 if ( !puts )
                     output_count( next, _ctx.bv_one( 32 ) );
 
-                State *successors[] = { &next };
-                update_search( next, successors );
+                resume( next );
             },
             [ & ]( State &done )
             {
@@ -99,13 +98,12 @@ void Executor::output_string( State &state )
                 done.external->print_scan().phase = PrintPhase::Format;
                 done.external->print_scan().string_offset = 0;
 
-                State *successors[] = { &done };
-                update_search( done, successors );
+                resume( done );
             } );
     } );
 }
 
-void Executor::output_integer_argument( State &state )
+void Stepper::output_integer_argument( State &state )
 {
     auto &print = state.external->print_scan();
     const bool valid_argument = print.next_argument < print.arguments.size()
@@ -121,7 +119,7 @@ void Executor::output_integer_argument( State &state )
     scan_next( state );
 }
 
-void Executor::output_string_argument( State &state )
+void Stepper::output_string_argument( State &state )
 {
     auto &print = state.external->print_scan();
     if ( print.next_argument >= print.arguments.size() )
@@ -138,7 +136,7 @@ void Executor::output_string_argument( State &state )
     scan_next( state );
 }
 
-void Executor::output_argument_conversion( State &state, const Expr &byte )
+void Stepper::output_argument_conversion( State &state, const Expr &byte )
 {
     const auto decimal = byte == _ctx.bv_val( 'd', 8 )
         || byte == _ctx.bv_val( 'i', 8 );
@@ -156,7 +154,7 @@ void Executor::output_argument_conversion( State &state, const Expr &byte )
         [ & ]( State &integer ) { output_integer_argument( integer ); } );
 }
 
-void Executor::output_conversion( State &state, const Expr &byte )
+void Stepper::output_conversion( State &state, const Expr &byte )
 {
     scan_branch( state, byte == _ctx.bv_val( '%', 8 ),
         [ & ]( State &conversion )
@@ -171,7 +169,7 @@ void Executor::output_conversion( State &state, const Expr &byte )
         } );
 }
 
-void Executor::output_step( State &state )
+void Stepper::output_step( State &state )
 {
     const auto &scan = state.external->print_scan();
     if ( scan.kind == PrintKind::Puts || scan.phase == PrintPhase::String )
@@ -205,4 +203,4 @@ void Executor::output_step( State &state )
     } );
 }
 
-} // namespace sala::sym::exec
+} // namespace sala::sym::exec::external

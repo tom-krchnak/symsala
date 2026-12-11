@@ -5,6 +5,7 @@
 #include "core/program.hpp"
 #include "core/types.hpp"
 #include "exec/eval/eval.hpp"
+#include "exec/external/call.hpp"
 #include "exec/branch/folder.hpp"
 #include "exec/mem/memory.hpp"
 #include "exec/query/queries.hpp"
@@ -113,12 +114,16 @@ private:
     template< typename Action >
     void attempt( State &, Action && );
 
-    void handle_result( State &state, eval::Result &&result );
+    template< typename Result >
+    void handle_result( State &state, Result &&result );
     void handle( State &, eval::GuardedError && );
     void handle( State &, eval::Advance && );
     void handle( State &, eval::Continue && );
     void handle( State &, eval::Return && );
     void handle( State &, eval::Halt && );
+    void handle( State &, external::Complete && );
+    void handle( State &, external::Abort && );
+    void handle( State &, external::StartOperation && );
     void handle( State &, eval::Jump && );
     void handle( State &, eval::Branch && );
     void handle( State &, eval::Call && );
@@ -130,11 +135,8 @@ private:
     bool commit_fold( State &, PreparedFold );
 
     void external_call( State &, eval::Call & );
-    void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );
-    void external_start( State &, ExternalOperation );
     void external_step( State & );
 
-    void input( State &, eval::Call &, InputType );
     void generate_test( const State & );
 
     void jump( State &, u32 block );

@@ -1,15 +1,12 @@
-#include "exec/exec.hpp"
+#include "exec/external/call_model.hpp"
 #include "exec/external/fpclass.hpp"
-#include "exec/external/step.hpp"
 
 #include <array>
-#include <limits>
-
 #include <string_view>
 #include <utility>
 
 
-namespace sala::sym::exec
+namespace sala::sym::exec::external
 {
 
 static opt< InputType > nondeterministic_type( std::string_view name )
@@ -94,7 +91,7 @@ static opt< StringKind > string_kind( std::string_view name )
     return {};
 }
 
-void Executor::external_pointer_result( MemoryOutcomes< Expr > outcomes,
+void CallEvaluator::pointer_result( MemoryOutcomes< Expr > outcomes,
     const Expr &destination )
 {
     for ( auto &outcome : outcomes )
@@ -108,57 +105,59 @@ void Executor::external_pointer_result( MemoryOutcomes< Expr > outcomes,
 
         attempt( *outcome.state, [ & ]
         {
-            for ( auto &stored : _memory.store( *outcome.state, destination,
-                    _memory.layout().ptr_bits / 8, outcome.result.value() ) )
-            {
-                if ( stored.result.has_value() )
-                    handle( *stored.state, eval::Advance{} );
-                else
-                {
-                    fail( *stored.state, std::move( stored.result.error() ),
-                        std::move( stored.guard ) );
-                }
-            }
+            finish( _memory.store( *outcome.state, destination,
+                _memory.layout().ptr_bits / 8, outcome.result.value() ) );
         } );
     }
 }
 
-void Executor::external_start( State &state, ExternalOperation operation )
+void CallEvaluator::fail( State &state, Terminal::Error error, Expr guard )
 {
-    state.external.emplace( std::move( operation ) );
-
-    State *successors[] = { &state };
-    update_search( state, successors );
+    _outcomes.push_back( { &state,
+        eval::GuardedError{ std::move( error ), std::move( guard ) } } );
 }
 
-void Executor::external_step( State &state )
+void CallEvaluator::finish( MemoryOutcomes< Unit > outcomes )
 {
-    ASSERT( state.external.has_value() );
-    ASSERT( state.depth != std::numeric_limits< u64 >::max() );
-
-    ++state.depth;
-    if constexpr ( Statistics::enabled )
-        ++_stats.eval.instructions;
-
-    for ( auto &[ child, result ] : external::step( state, _memory, _states, _queries ) )
+    for ( auto &outcome : outcomes )
     {
-        attempt( *child, [ & ]()
-            { handle_result( *child, std::move( result ) ); } );
+        if ( outcome.result.has_value() )
+            _outcomes.push_back( { outcome.state, eval::Advance{} } );
+        else
+        {
+            fail( *outcome.state, std::move( outcome.result.error() ),
+                std::move( outcome.guard ) );
+        }
     }
 }
 
-void Executor::external_call( State &state, eval::Call &call )
+CallOutcomes call( State &state, const sala::Function &function,
+    eval::Call &call, MemoryAccess &memory, InputPolicy inputs )
 {
-    const auto &name = _program.function( call.function ).name();
+    return CallEvaluator( memory, inputs ).evaluate( state, function, call );
+}
+
+CallOutcomes CallEvaluator::evaluate( State &state,
+    const sala::Function &function, eval::Call &call )
+{
+    ASSERT( state.status() == State::Status::Running );
+    ASSERT( function.is_external() );
+
+    attempt( state, [ & ] { dispatch( state, function, call ); } );
+    return std::move( _outcomes );
+}
+
+void CallEvaluator::dispatch( State &state,
+    const sala::Function &function, eval::Call &call )
+{
+    const auto &name = function.name();
 
     if ( name == "abort" || name == "__assert_fail" || name == "exit" )
     {
-        const auto status = name == "exit"
-            ? State::Status::Completed
-            : State::Status::Aborted;
-
-        _states.set_status( state, status );
-        update_search( state, {} );
+        if ( name == "exit" )
+            _outcomes.push_back( { &state, Complete{} } );
+        else
+            _outcomes.push_back( { &state, Abort{} } );
 
         return;
     }
@@ -168,36 +167,24 @@ void Executor::external_call( State &state, eval::Call &call )
     {
         const auto width = name == "__llvm_intrinsic__is_fpclass_32" ? 32u : 64u;
         const std::array widths{ _memory.layout().ptr_bits, width, 32u };
-        check_arguments( _program.function( call.function ), call, widths );
+        check_arguments( function, call, widths );
 
         const auto mask = call.args[ 2 ].numeral_u64();
         if ( !mask || *mask > 0x3ff )
             throw UNSUPPORTED( name, " requires a constant 10-bit class mask" );
 
         const auto value = floating_class( call.args[ 1 ], *mask );
-        for ( auto &outcome : _memory.store( state, call.args[ 0 ], 1, value ) )
-        {
-            if ( outcome.result.has_value() )
-                handle( *outcome.state, eval::Advance{} );
-            else
-            {
-                fail( *outcome.state, std::move( outcome.result.error() ),
-                    std::move( outcome.guard ) );
-            }
-        }
-
-        return;
+        return finish( _memory.store( state, call.args[ 0 ], 1, value ) );
     }
 
     if ( name == "calloc" || name == "realloc" )
     {
-        const auto &function = _program.function( call.function );
         const auto bits = _memory.layout().ptr_bits;
         check_pointer_arguments( function, call, bits, 3 );
 
         if ( name == "realloc" )
         {
-            return external_pointer_result( _memory.reallocate(
+            return pointer_result( _memory.reallocate(
                 state, call.args[ 1 ], call.args[ 2 ] ), call.args[ 0 ] );
         }
 
@@ -211,13 +198,12 @@ void Executor::external_call( State &state, eval::Call &call )
             .contents = mem::InitialContents::Zero
         };
 
-        return external_pointer_result( _memory.allocate_heap( state,
+        return pointer_result( _memory.allocate_heap( state,
             request, overflow ), call.args[ 0 ] );
     }
 
     if ( name == "puts" || name == "printf" )
     {
-        const auto &function = _program.function( call.function );
         const auto bits = _memory.layout().ptr_bits;
         const bool valid_signature = function.parameters().size() == 2
             && function.parameters()[ 0 ].num_bytes() == bits / 8
@@ -238,15 +224,16 @@ void Executor::external_call( State &state, eval::Call &call )
             .arguments = std::move( call.args )
         };
 
-        return external_start( state, ExternalOperation( std::move( scan ) ) );
+        _outcomes.push_back( { &state,
+            StartOperation{ ExternalOperation( std::move( scan ) ) } } );
+        return;
     }
 
     if ( name == "strcpy" || name == "strncpy" )
     {
         const auto bits = _memory.layout().ptr_bits;
         const bool bounded = name == "strncpy";
-        check_pointer_arguments( _program.function( call.function ),
-            call, bits, bounded ? 4 : 3 );
+        check_pointer_arguments( function, call, bits, bounded ? 4 : 3 );
 
         CopyScan scan
         {
@@ -259,7 +246,10 @@ void Executor::external_call( State &state, eval::Call &call )
         if ( bounded )
             scan.length = call.args[ 3 ];
 
-        return external_start( state, ExternalOperation( std::move( scan ) ) );
+        _outcomes.push_back( { &state,
+            StartOperation{ ExternalOperation( std::move( scan ) ) } } );
+
+        return;
     }
 
     if ( const auto kind = string_kind( name ) )
@@ -279,7 +269,7 @@ void Executor::external_call( State &state, eval::Call &call )
         if ( character )
             widths[ 2 ] = 32;
 
-        check_arguments( _program.function( call.function ), call, widths );
+        check_arguments( function, call, widths );
 
         StringScan scan
         {
@@ -297,13 +287,15 @@ void Executor::external_call( State &state, eval::Call &call )
         if ( bounded )
             scan.length = call.args[ 3 ];
 
-        return external_start( state, ExternalOperation( std::move( scan ) ) );
+        _outcomes.push_back( { &state,
+            StartOperation{ ExternalOperation( std::move( scan ) ) } } );
+
+        return;
     }
 
     if ( name == "__VERIFIER_nondet_memory" )
     {
-        check_pointer_arguments( _program.function( call.function ), call,
-            _memory.layout().ptr_bits, 2 );
+        check_pointer_arguments( function, call, _memory.layout().ptr_bits, 2 );
 
         auto step = _memory.symbolize( state, call.args[ 0 ], call.args[ 1 ] );
         for ( auto &outcome : step )
@@ -322,19 +314,19 @@ void Executor::external_call( State &state, eval::Call &call )
                 .value = {},
                 .location = outcome.state->frame().loc,
                 .memory = make_ref< MemoryInput >( call.args[ 0 ], call.args[ 1 ],
-                    _analysis.generation().requested ? outcome.state->mem : mem::State{} ),
+                    _inputs.retain_memory ? outcome.state->mem : mem::State{} ),
             } );
 
-            handle( *outcome.state, eval::Advance{} );
+            _outcomes.push_back( { outcome.state, eval::Advance{} } );
         }
 
         return;
     }
 
     if ( const auto type = nondeterministic_type( name ) )
-        return input( state, call, *type );
+        return input( state, function, call, *type );
 
     throw UNSUPPORTED( "function call: ", name );
 }
 
-} // namespace sala::sym::exec
+} // namespace sala::sym::exec::external

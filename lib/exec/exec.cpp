@@ -1,11 +1,13 @@
 #include "exec/exec.hpp"
 #include "exec/branch/transitions.hpp"
+#include "exec/external/step.hpp"
 
 #include "search/search.hpp"
 #include "smt/error.hpp"
 
 #include <algorithm>
 #include <array>
+#include <limits>
 
 
 namespace sala::sym::exec
@@ -475,7 +477,8 @@ void Executor::execute()
     _states.release_terminal_payloads();
 }
 
-void Executor::handle_result( State &state, eval::Result &&result )
+template< typename Result >
+void Executor::handle_result( State &state, Result &&result )
 {
     ASSERT( state.status() == State::Status::Running,
         "cannot execute a terminal state" );
@@ -541,6 +544,56 @@ void Executor::handle( State &state, eval::Return && )
 void Executor::handle( State &state, eval::Halt && )
 {
     fail( state, ProgramError{ "halt instruction" }, _ctx.bool_val( true ) );
+}
+
+void Executor::handle( State &state, external::Complete && )
+{
+    _states.set_status( state, State::Status::Completed );
+    update_search( state, {} );
+}
+
+void Executor::handle( State &state, external::Abort && )
+{
+    _states.set_status( state, State::Status::Aborted );
+    update_search( state, {} );
+}
+
+void Executor::handle( State &state, external::StartOperation &&start )
+{
+    state.external.emplace( std::move( start.operation ) );
+    handle( state, eval::Continue{} );
+}
+
+void Executor::external_step( State &state )
+{
+    ASSERT( state.external.has_value() );
+    ASSERT( state.depth != std::numeric_limits< u64 >::max() );
+
+    ++state.depth;
+    if constexpr ( Statistics::enabled )
+        ++_stats.eval.instructions;
+
+    auto step = external::step( state, _memory, _states, _queries );
+    for ( auto &[ child, result ] : step )
+    {
+        attempt( *child, [ & ]()
+            { handle_result( *child, std::move( result ) ); } );
+    }
+}
+
+void Executor::external_call( State &state, eval::Call &call )
+{
+    const external::InputPolicy inputs{
+        .forced = _forced,
+        .retain_memory = _analysis.generation().requested
+    };
+
+    for ( auto &[ child, result ] : external::call( state,
+        _program.function( call.function ), call, _memory, inputs ) )
+    {
+        attempt( *child, [ & ]()
+            { handle_result( *child, std::move( result ) ); } );
+    }
 }
 
 void Executor::jump( State &state, u32 block )

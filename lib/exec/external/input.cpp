@@ -1,12 +1,12 @@
-#include "exec/exec.hpp"
+#include "exec/external/call_model.hpp"
 
 
-namespace sala::sym::exec
+namespace sala::sym::exec::external
 {
 
-void Executor::input( State &state, eval::Call &call, InputType type )
+void CallEvaluator::input( State &state, const sala::Function &function,
+    eval::Call &call, InputType type )
 {
-    const auto &function = _program.function( call.function );
     const auto ptr_bits = _memory.layout().ptr_bits;
 
     const bool valid_signature = function.is_external() && function.parameters().size() == 1
@@ -18,13 +18,13 @@ void Executor::input( State &state, eval::Call &call, InputType type )
 
     const auto info = input_info( type, ptr_bits );
     Expr value;
-    if ( _forced )
+    if ( _inputs.forced )
     {
         const auto index = state.inputs.size();
-        if ( index >= _forced->inputs.size() )
+        if ( index >= _inputs.forced->inputs.size() )
             throw UNSUPPORTED( "forced input sequence exhausted" );
 
-        const auto &next = _forced->inputs[ index ];
+        const auto &next = _inputs.forced->inputs[ index ];
         const bool invalid_forced_input = next.type != type || next.width != info.width
             || next.width > 32 || next.high != 0 || next.low >= ( u64{ 1 } << next.width )
             || ( type == InputType::Bool && next.low > 1 );
@@ -49,17 +49,7 @@ void Executor::input( State &state, eval::Call &call, InputType type )
         .unsupported = info.replayable ? std::string{} : function.name()
     } );
 
-    auto outcome = _memory.store( state, call.args[ 0 ], info.width / 8, value );
-    for ( auto &outcome : outcome )
-    {
-        if ( outcome.result.has_value() )
-            handle( *outcome.state, eval::Advance{} );
-        else
-        {
-            fail( *outcome.state, std::move( outcome.result.error() ),
-                std::move( outcome.guard ) );
-        }
-    }
+    finish( _memory.store( state, call.args[ 0 ], info.width / 8, value ) );
 }
 
-} // namespace sala::sym::exec
+} // namespace sala::sym::exec::external

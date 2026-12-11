@@ -1,12 +1,10 @@
-#include "finite_trial.hpp"
 #include "options.hpp"
-#include "report.hpp"
+#include "run.hpp"
 
 #include "sala/streaming.hpp"
 
 #include "analysis/property.hpp"
 #include "core/types.hpp"
-#include "exec/exec.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -73,30 +71,8 @@ bool run( const Options &opts )
         };
     }
 
-    if ( try_finite_input( program, config, opts.verbose ) )
-        return true;
-
-    exec::Executor executor( std::move( program ), config );
-
-    try
-    {
-        executor.run();
-    }
-    catch ( const exc::Error & )
-    {
-        if ( const auto *error = executor.trace_error() )
-            std::cerr << "warning: incomplete diagnostic trace: " << error << '\n';
-
-        if ( executor.analysis().has_result() )
-            report_result( std::cout, std::cerr, executor, opts.verbose );
-
-        throw;
-    }
-
-    if ( const auto *error = executor.trace_error() )
-        std::cerr << "warning: incomplete diagnostic trace: " << error << '\n';
-
-    return report_result( std::cout, std::cerr, executor, opts.verbose );
+    return run_program( std::move( program ), config,
+        std::cout, std::cerr, opts.verbose );
 }
 
 } // namespace

@@ -1,9 +1,6 @@
 #include "finite_trial.hpp"
 
 #include "exec/exec.hpp"
-#include "search/finite/probe.hpp"
-
-#include <iostream>
 
 #ifdef __linux__
 #include <cerrno>
@@ -97,7 +94,7 @@ bool confirm( Program &program, const ExecConfig &config, const ConcreteTestCase
 
 } // namespace
 
-bool try_finite_input( Program &program, const ExecConfig &config, bool verbose )
+opt< FiniteTrial > try_finite_input( Program &program, const ExecConfig &config )
 {
 #ifdef __linux__
 
@@ -105,42 +102,16 @@ bool try_finite_input( Program &program, const ExecConfig &config, bool verbose 
     const bool eligible = config.analysis.cover_error_call() && !config.trace.enabled()
         && config.alloc_failure == AllocFail::Never;
     if ( !eligible )
-        return false;
+        return {};
 
     const auto &target = config.analysis.coverage().target;
-    const auto trial = finite::probe( program, target );
-    if ( verbose )
-        std::cout << "Finite input:"
-            << " recognized=" << trial.recognized
-            << " states=" << trial.states
-            << " transitions=" << trial.transitions
-            << " instructions=" << trial.instructions
-            << " candidate=" << trial.candidate.has_value() << '\n';
-    const bool candidate_confirmed = trial.candidate
-        && confirm( program, config, *trial.candidate );
-    if ( !candidate_confirmed )
-        return false;
+    FiniteTrial trial{ finite::probe( program, target ) };
+    trial.confirmed = trial.probe.candidate
+        && confirm( program, config, *trial.probe.candidate );
 
-    if ( config.output.enabled )
-    {
-        output::Session output( config.output, program.num_cpu_bits(), target );
-        if ( config.output.generate_tests )
-            output.publish( *trial.candidate );
-    }
-
-    std::cout << "COVERED(error-call)\n";
-    if ( verbose )
-    {
-        std::cout << "Finite input: confirmed (" << trial.candidate->inputs.size()
-            << " typed inputs)\nProperty: error-call coverage\nTarget: "
-            << target << '\n' << ( config.output.generate_tests
-                ? "Tests generated: 1\nTests written: 1\n"
-                : "Test generated: no\n" );
-    }
-
-    return true;
+    return trial;
 #else
-    return false;
+    return {};
 #endif // __linux__
 }
 } // namespace sala::sym

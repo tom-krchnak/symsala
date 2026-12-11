@@ -69,7 +69,7 @@ struct FloatingClassFixture : NondetFixture
 
     u64 result_byte( u32 slot, u64 offset = 0 )
     {
-        const auto base = *state().statics.at( slot ).numeral_u64();
+        const auto base = *state().globals().statics.at( slot ).numeral_u64();
         const auto byte = storage( state() ).read( base + offset );
         SYMSALA_CHECK( byte.initialized.is_true() );
         const auto literal = byte.value.numeral_u64();

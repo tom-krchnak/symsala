@@ -32,7 +32,7 @@ SYMSALA_TEST( exact_range )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_completed();
-        const auto address = *f.state().statics[ buffer ].numeral_u64();
+        const auto address = *f.state().globals().statics[ buffer ].numeral_u64();
         const auto &storage = f.storage( f.state() );
         SYMSALA_CHECK_EQUAL( {
             .actual = storage.read( address ).value.numeral_u64(),
@@ -157,7 +157,7 @@ SYMSALA_TEST( zero_length )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_completed();
-        const auto address = *f.state().statics[ buffer ].numeral_u64();
+        const auto address = *f.state().globals().statics[ buffer ].numeral_u64();
         for ( u64 i = 0; i < 4; ++i )
         {
             const auto byte = f.storage( f.state() ).read( address + i );
@@ -218,7 +218,7 @@ SYMSALA_TEST( fault_snapshots )
         f.check_fault( { .expected = kind } );
         SYMSALA_CHECK( f.state().inputs.empty() );
 
-        const auto address = *f.state().statics[ buffer ].numeral_u64();
+        const auto address = *f.state().globals().statics[ buffer ].numeral_u64();
         for ( u64 i = 0; i < 4; ++i )
         {
             const auto byte = f.storage( f.state() ).read( address + i );
@@ -267,7 +267,7 @@ SYMSALA_TEST( partial_outcomes )
         for ( u64 i = 0; i < f.executor->num_states(); ++i )
         {
             const auto &state = f.state( i );
-            const auto address = *state.statics[ buffer ].numeral_u64();
+            const auto address = *state.globals().statics[ buffer ].numeral_u64();
             if ( state.status() == exec::State::Status::Completed )
             {
                 ++success;

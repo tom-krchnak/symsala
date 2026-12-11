@@ -19,7 +19,7 @@ struct ExternalHeapFixture : ExternalFixture
     auto heap_records( const exec::State &state ) const
     {
         auto view = allocator( state );
-        view.promote( state.statics.at( 0 ).ctx(), config.layout );
+        view.promote( state.globals().statics.at( 0 ).ctx(), config.layout );
 
         std::vector< mem::SymbolicAllocator::Allocation > heap;
         for ( const auto &record : view.symbolic().allocations() )

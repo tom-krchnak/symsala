@@ -84,7 +84,7 @@ class Memory
 
         if ( descriptor == Descriptor::CONSTANT )
         {
-            return probe( _state.constants[ id ],
+            return probe( _state.globals().constants[ id ],
                 _program.constants()[ id ].bytes().size() );
         }
 

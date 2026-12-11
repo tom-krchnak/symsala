@@ -44,7 +44,7 @@ SYMSALA_TEST( copy_and_padding )
         } );
         f.check_completed();
         SYMSALA_CHECK( !f.state().external );
-        const auto base = *f.state().statics[ destination ].numeral_u64();
+        const auto base = *f.state().globals().statics[ destination ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.static_pointer( f.state(), result_slot ),
             .expected = base,
@@ -128,7 +128,7 @@ SYMSALA_TEST( no_read_after_bound_or_nul )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_completed();
-        const auto base = *f.state().statics[ destination ].numeral_u64();
+        const auto base = *f.state().globals().statics[ destination ].numeral_u64();
         for ( u64 i = 0; i < 4; ++i )
         {
             const auto byte = f.storage( f.state() ).read( base + i );
@@ -193,7 +193,7 @@ SYMSALA_TEST( overlaps_are_atomic )
             .actual = f.static_pointer( f.state(), result_slot ),
             .expected = 123u,
         } );
-        const auto base = *f.state().statics[ buffer ].numeral_u64();
+        const auto base = *f.state().globals().statics[ buffer ].numeral_u64();
         for ( u64 i = 0; i < 8; ++i )
         {
             SYMSALA_CHECK_EQUAL( {
@@ -238,7 +238,7 @@ SYMSALA_TEST( source_fault_before_writes )
             .actual = f.static_pointer( f.state(), result_slot ),
             .expected = 123u,
         } );
-        const auto base = *f.state().statics[ destination ].numeral_u64();
+        const auto base = *f.state().globals().statics[ destination ].numeral_u64();
         for ( u64 i = 0; i < 4; ++i )
         {
             SYMSALA_CHECK_EQUAL( {
@@ -338,7 +338,7 @@ SYMSALA_TEST( symbolic_bound )
                 .expected = exec::State::Status::Completed,
             } );
             SYMSALA_CHECK( !state.external );
-            const auto base = *state.statics[ destination ].numeral_u64();
+            const auto base = *state.globals().statics[ destination ].numeral_u64();
             const auto first = *f.storage( state ).read( base ).value.numeral_u64();
             const auto second = *f.storage( state ).read( base + 1 ).value.numeral_u64();
             const auto third = *f.storage( state ).read( base + 2 ).value.numeral_u64();
@@ -398,7 +398,7 @@ SYMSALA_TEST( symbolic_alias )
             const bool success = state.status() == exec::State::Status::Completed;
             completed += success;
             overlapping += state.status() == exec::State::Status::Error;
-            const auto base = *state.statics[ buffer ].numeral_u64();
+            const auto base = *state.globals().statics[ buffer ].numeral_u64();
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.storage( state ).read( base + 2 ).value.numeral_u64(),
                 .expected = success ? static_cast< u64 >( 'a' ) : 0xccu,
@@ -443,7 +443,7 @@ SYMSALA_TEST( bad_result_after_copy )
         } );
         f.check_fault( { .expected = mem::FaultKind::InvalidAccess } );
         SYMSALA_CHECK( f.state().external.has_value() );
-        const auto base = *f.state().statics[ destination ].numeral_u64();
+        const auto base = *f.state().globals().statics[ destination ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.storage( f.state() ).read( base ).value.numeral_u64(),
             .expected = static_cast< u64 >( 'a' ),
@@ -543,7 +543,7 @@ SYMSALA_TEST( padding_overlap_and_adjacent_prefix )
             f.check_fault( { .expected = mem::FaultKind::OverlappingCopy } );
         else
             f.check_completed();
-        const auto base = *f.state().statics[ buffer ].numeral_u64();
+        const auto base = *f.state().globals().statics[ buffer ].numeral_u64();
         const auto expected = padding ? contents : 0x62616261;
         for ( u64 i = 0; i < 8; ++i )
         {
@@ -581,7 +581,7 @@ SYMSALA_TEST( long_copy )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_completed();
-        const auto base = *f.state().statics[ destination ].numeral_u64();
+        const auto base = *f.state().globals().statics[ destination ].numeral_u64();
         for ( u64 i = 0; i < 260; ++i )
         {
             const auto byte = f.storage( f.state() ).read( base + i );
@@ -632,7 +632,7 @@ SYMSALA_TEST( source_lifetime_and_initialization )
         f.check_fault( { .expected = freed
             ? mem::FaultKind::UseAfterLifetime
             : mem::FaultKind::Uninitialized } );
-        const auto base = *f.state().statics[ destination ].numeral_u64();
+        const auto base = *f.state().globals().statics[ destination ].numeral_u64();
         SYMSALA_CHECK( f.storage( f.state() ).read( base ).initialized.is_false() );
     } );
 }

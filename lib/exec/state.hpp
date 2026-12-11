@@ -160,6 +160,12 @@ struct InputEvent
     }
 };
 
+struct GlobalBindings
+{
+    std::vector< Expr > constants;
+    std::vector< Expr > statics;
+};
+
 struct State
 {
     enum class Status
@@ -191,13 +197,18 @@ struct State
     PathCond path_cond;
     mem::State mem;
 
-    std::vector< Expr > constants;
-    std::vector< Expr > statics;
+    ref< const GlobalBindings > global_bindings;
     std::vector< Frame > frames;
 
     util::Chunked< InputEvent > inputs;
     opt< ExternalOperation > external;
 
+
+    const GlobalBindings &globals() const
+    {
+        static const GlobalBindings empty;
+        return global_bindings ? *global_bindings : empty;
+    }
 
     Frame &frame() { return frames.back(); }
     const Frame &frame() const { return frames.back(); }
@@ -322,8 +333,7 @@ struct StateManager
 
             state->mem = {};
             state->path_cond = {};
-            std::vector< Expr >{}.swap( state->constants );
-            std::vector< Expr >{}.swap( state->statics );
+            state->global_bindings.reset();
             std::vector< Frame >{}.swap( state->frames );
             state->inputs = {};
             state->external.reset();

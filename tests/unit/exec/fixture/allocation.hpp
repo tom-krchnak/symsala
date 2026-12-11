@@ -17,7 +17,7 @@ struct AllocationFixture : ExecutorFixture
 
     u64 static_pointer( const exec::State &state, u32 index ) const
     {
-        return pointer_value( state, state.statics.at( index ) );
+        return pointer_value( state, state.globals().statics.at( index ) );
     }
 
     // Inspect stored pointer bytes even after their frame has been retired.

@@ -92,7 +92,7 @@ SYMSALA_TEST( zero_length )
             .actual = f.result_bits( f.state(), result_slot ),
             .expected = 0u,
         } );
-        const auto address = *f.state().statics[ marker_slot ].numeral_u64();
+        const auto address = *f.state().globals().statics[ marker_slot ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.storage( f.state() ).read( address ).value.numeral_u64(),
             .expected = 1u,

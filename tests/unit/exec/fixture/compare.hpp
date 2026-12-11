@@ -18,7 +18,7 @@ struct CompareFixture : NondetFixture
 
     u32 result_bits( const exec::State &state, u32 slot ) const
     {
-        const auto address = *state.statics.at( slot ).numeral_u64();
+        const auto address = *state.globals().statics.at( slot ).numeral_u64();
         u32 value = 0;
         for ( u32 i = 0; i < 4; ++i )
         {

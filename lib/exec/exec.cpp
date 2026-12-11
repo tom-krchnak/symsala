@@ -251,32 +251,42 @@ void Executor::store( State &state, const Expr &address, u64 bytes, const Expr &
 
 void Executor::init_program( State &initial )
 {
-    for ( const auto &constant : _program.constants() )
+    auto bindings = make_ref< GlobalBindings >();
+    try
     {
-        const auto size = extent( constant.num_bytes() );
-        const auto address = allocate( initial,
-            mem::AllocRequest{ .size = size,
-                .duration = mem::StorageDuration::Global } );
-
-        initial.constants.push_back( address );
-
-        for ( u64 i = 0; i < constant.num_bytes(); ++i )
+        for ( const auto &constant : _program.constants() )
         {
-            const auto offset = _ctx.bv_val( i, _memory.layout().ptr_bits );
-            store( initial, address + offset, 1,
-                _ctx.bv_val( constant.bytes()[ i ], 8 ) );
+            const auto size = extent( constant.num_bytes() );
+            const auto address = allocate( initial,
+                mem::AllocRequest{ .size = size,
+                    .duration = mem::StorageDuration::Global } );
+
+            bindings->constants.push_back( address );
+
+            for ( u64 i = 0; i < constant.num_bytes(); ++i )
+            {
+                const auto offset = _ctx.bv_val( i, _memory.layout().ptr_bits );
+                store( initial, address + offset, 1,
+                    _ctx.bv_val( constant.bytes()[ i ], 8 ) );
+            }
+        }
+
+        for ( const auto &variable : _program.statics() )
+        {
+            const auto size = extent( variable.num_bytes() );
+            const auto address = allocate( initial,
+                mem::AllocRequest{ .size = size,
+                    .duration = mem::StorageDuration::Global } );
+
+            bindings->statics.push_back( address );
         }
     }
-
-    for ( const auto &variable : _program.statics() )
+    catch ( ... )
     {
-        const auto size = extent( variable.num_bytes() );
-        const auto address = allocate( initial,
-            mem::AllocRequest{ .size = size,
-                .duration = mem::StorageDuration::Global } );
-
-        initial.statics.push_back( address );
+        initial.global_bindings = std::move( bindings );
+        throw;
     }
+    initial.global_bindings = std::move( bindings );
 
     enter( initial, _program.initial_index(), {}, initial.new_scope() );
 

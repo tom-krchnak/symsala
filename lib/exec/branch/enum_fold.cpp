@@ -430,7 +430,8 @@ opt< Expr > enumeration_result( const Program &program, const State &state,
     auto predicate = ctx.FALSE;
     for ( const auto c : shape.constants )
     {
-        const auto value = memory.probe_load( state, state.constants.at( c ), bytes );
+        const auto &global = state.globals().constants.at( c );
+        const auto value = memory.probe_load( state, global, bytes );
         if ( !value )
             return {};
 

@@ -1035,7 +1035,7 @@ SYMSALA_TEST( free_operand )
                     ? f.local( 0 )
                     : descriptor == Descriptor::PARAMETER
                         ? f.parameter( 0 )
-                        : f.state->statics.at( 0 );
+                        : f.state->globals().statics.at( 0 );
 
                 SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
                 SYMSALA_CHECK_EXPR( f.solvers, {
@@ -1068,7 +1068,7 @@ SYMSALA_TEST( null_constant )
 
         SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
         SYMSALA_CHECK_EQUAL( {
-            .actual = f.memory->load( *f.state, f.state->constants.at( 0 ),
+            .actual = f.memory->load( *f.state, f.state->globals().constants.at( 0 ),
                 pointer_bytes( bits ) ).numeral_u64(),
             .expected = 0u,
         } );

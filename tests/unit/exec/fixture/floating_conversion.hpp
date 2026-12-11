@@ -22,7 +22,7 @@ struct FloatingConversionFixture : NondetFixture
 
     Expr result_value( const exec::State &state, u32 slot, u32 bytes )
     {
-        const auto base = *state.statics.at( slot ).numeral_u64();
+        const auto base = *state.globals().statics.at( slot ).numeral_u64();
         const auto high = storage( state ).read( base + bytes - 1 );
         SYMSALA_CHECK( high.initialized.is_true() );
         auto result = high.value;

@@ -152,7 +152,8 @@ SYMSALA_TEST( pointer_slot_readers )
         bindings->add_local( slot );
         frame.bindings = std::move( bindings );
         state.frames.push_back( std::move( frame ) );
-        state.statics.push_back( slot );
+        state.global_bindings = make_ref< const exec::GlobalBindings >(
+            exec::GlobalBindings{ .statics = { slot } } );
 
         const auto local = reader.local_pointer( state, 0 );
         const auto global = reader.static_pointer( state, 0 );

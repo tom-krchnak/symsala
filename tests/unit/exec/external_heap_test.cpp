@@ -49,7 +49,7 @@ SYMSALA_TEST( calloc_zeroed_storage )
             } );
             const auto address = f.static_pointer( state, result_slot );
             const auto heap = f.heap_records( state );
-            const auto mark = *state.statics[ marker ].numeral_u64();
+            const auto mark = *state.globals().statics[ marker ].numeral_u64();
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.storage( state ).read( mark ).value.numeral_u64(),
                 .expected = 1u,

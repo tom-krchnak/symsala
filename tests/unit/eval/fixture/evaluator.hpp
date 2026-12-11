@@ -65,6 +65,7 @@ struct EvaluatorFixture : MemoryInspection
         state = &states.create( memory->initial() );
         enter( 0 );
 
+        auto bindings = make_ref< exec::GlobalBindings >();
         for ( const auto bytes : constants )
         {
             auto &constant = program.push_back_constant();
@@ -72,7 +73,7 @@ struct EvaluatorFixture : MemoryInspection
                 constant.push_back_byte( byte );
 
             const auto address = allocate( bytes.size(), mem::StorageDuration::Global );
-            state->constants.push_back( address );
+            bindings->constants.push_back( address );
             u64 offset = 0;
             for ( const auto byte : bytes )
             {
@@ -80,6 +81,7 @@ struct EvaluatorFixture : MemoryInspection
                 memory->store( *state, pointer, 1, ctx.bv_val( byte, 8 ) );
             }
         }
+        state->global_bindings = std::move( bindings );
     }
 
     u32 add_function( il< u64 > local_sizes = {}, il< u64 > parameter_sizes = {} )
@@ -193,7 +195,9 @@ struct EvaluatorFixture : MemoryInspection
     {
         const auto index = static_cast< u32 >( program.static_variables().size() );
         program.push_back_static_variable().set_num_bytes( size );
-        state->statics.push_back( allocate( size, mem::StorageDuration::Global ) );
+        auto bindings = make_ref< exec::GlobalBindings >( state->globals() );
+        bindings->statics.push_back( allocate( size, mem::StorageDuration::Global ) );
+        state->global_bindings = std::move( bindings );
         return index;
     }
 
@@ -217,7 +221,7 @@ struct EvaluatorFixture : MemoryInspection
         else if ( descriptor == Descriptor::STATIC )
         {
             const auto size = program.static_variables().at( index ).num_bytes();
-            memory->store( *state, state->statics.at( index ),
+            memory->store( *state, state->globals().statics.at( index ),
                 size, ctx.bv_val( value, size * 8 ) );
         }
         else

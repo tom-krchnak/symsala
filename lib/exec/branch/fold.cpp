@@ -57,9 +57,9 @@ opt< Expr > Executor::fold_value( const State &state, const Instr &instr,
             case Descriptor::PARAMETER:
                 address = &state.frame().parameter_address( id ); break;
             case Descriptor::STATIC:
-                address = &state.statics.at( id ); break;
+                address = &state.globals().statics.at( id ); break;
             case Descriptor::CONSTANT:
-                address = &state.constants.at( id ); break;
+                address = &state.globals().constants.at( id ); break;
             case Descriptor::FUNCTION:
             default:
                 return {};

@@ -496,7 +496,7 @@ SYMSALA_TEST( conversion_constant_destination )
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.memory->load( *f.state,
-                f.state->constants[ 0 ], 4 ).numeral_u64(),
+                f.state->globals().constants[ 0 ], 4 ).numeral_u64(),
             .expected = 55u,
         } );
     } );

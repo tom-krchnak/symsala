@@ -92,7 +92,7 @@ SYMSALA_TEST( character_search )
         } );
         f.check_completed();
         const auto offset = last ? entry.last : entry.first;
-        const auto base = *f.state().constants[ source ].numeral_u64();
+        const auto base = *f.state().globals().constants[ source ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.static_pointer( f.state(), result_slot ),
             .expected = offset ? base + *offset : 0,
@@ -198,7 +198,7 @@ SYMSALA_TEST( substring_candidates )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_completed();
-        const auto base = *f.state().constants[ haystack ].numeral_u64();
+        const auto base = *f.state().globals().constants[ haystack ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.static_pointer( f.state(), result_slot ),
             .expected = entry.offset ? base + *entry.offset : 0,
@@ -436,7 +436,7 @@ SYMSALA_TEST( symbolic_substring_candidates )
                 .expected = exec::State::Status::Completed,
             } );
             SYMSALA_CHECK( !state.external );
-            const auto base = *state.statics[ haystack ].numeral_u64();
+            const auto base = *state.globals().statics[ haystack ].numeral_u64();
             const auto pointer = f.static_pointer( state, result_slot );
             absent += pointer == 0;
             first += pointer == base;

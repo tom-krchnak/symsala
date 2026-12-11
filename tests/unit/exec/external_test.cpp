@@ -263,7 +263,7 @@ SYMSALA_TEST( defined_functions )
             .expected = exec::RunResult::Exhausted,
         } );
         f.check_completed();
-        const auto slot = *f.state().statics[ marker ].numeral_u64();
+        const auto slot = *f.state().globals().statics[ marker ].numeral_u64();
         SYMSALA_CHECK_EQUAL( {
             .actual = f.storage( f.state() ).read( slot ).value.numeral_u64(),
             .expected = 41u,

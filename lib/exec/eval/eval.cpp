@@ -220,9 +220,9 @@ Expr Evaluator::operand_address( const State &state,
         case Descriptor::PARAMETER:
             return state.frame().parameter_address( index );
         case Descriptor::STATIC:
-            return state.statics.at( index );
+            return state.globals().statics.at( index );
         case Descriptor::CONSTANT:
-            return state.constants.at( index );
+            return state.globals().constants.at( index );
         case Descriptor::FUNCTION:
             throw UNSUPPORTED( "function operand has no memory address" );
     }

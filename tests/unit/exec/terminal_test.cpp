@@ -469,7 +469,8 @@ SYMSALA_TEST( root_return )
         } );
 
         const auto &allocator = f.allocator( f.state() );
-        const std::array address_cases = { f.state().constants[ 0 ], f.state().statics[ 0 ] };
+        const std::array address_cases = { f.state().globals().constants[ 0 ],
+            f.state().globals().statics[ 0 ] };
 
         for_subtests( combinations( address_cases ),
             [ & ]( const auto &address )
@@ -789,10 +790,10 @@ SYMSALA_TEST( startup_resource_failure )
         SYMSALA_CHECK( f.state().terminal->guard.is_true() );
         SYMSALA_CHECK( f.state().frames.empty() );
         SYMSALA_CHECK_EQUAL( {
-            .actual = f.state().constants.size(),
+            .actual = f.state().globals().constants.size(),
             .expected = 1u,
         } );
-        SYMSALA_CHECK( f.state().statics.empty() );
+        SYMSALA_CHECK( f.state().globals().statics.empty() );
     } );
 }
 

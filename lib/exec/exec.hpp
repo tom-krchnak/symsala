@@ -5,10 +5,7 @@
 #include "core/program.hpp"
 #include "core/types.hpp"
 #include "exec/eval/eval.hpp"
-#include "exec/branch/fold_analysis.hpp"
-#include "exec/branch/enum_fold.hpp"
-#include "exec/branch/bool_tail.hpp"
-#include "exec/branch/pure_return.hpp"
+#include "exec/branch/folder.hpp"
 #include "exec/mem/memory.hpp"
 #include "exec/query/queries.hpp"
 #include "exec/state.hpp"
@@ -18,8 +15,6 @@
 #include "smt/context.hpp"
 #include "smt/error.hpp"
 #include "trace/recorder.hpp"
-
-#include <array>
 
 
 namespace sala::sym::exec
@@ -129,32 +124,10 @@ private:
     void handle( State &, eval::Call && );
     void handle( State &, eval::FloatToInt && );
 
-    struct FoldInput
-    {
-        Descriptor descriptor;
-        u32 index;
-        Expr value;
-    };
+    BranchFolder _folder{ _program, _memory };
 
-    struct Temporary
-    {
-        u32 local;
-        Expr value;
-    };
-
-    BranchFoldAnalysis _branch_folds{ _program };
-    EnumFoldAnalysis _enum_folds{ _program };
-    BoolTailAnalysis _bool_tails{ _program };
-    PureReturnAnalysis _pure_returns{ _program };
-
-    bool fold_enumeration( State &, const eval::Branch & );
-    bool fold_bool_tail( State &, const eval::Branch & );
-    bool fold_pure_return( State &, const eval::Branch & );
-    opt< Expr > fold_value( const State &, const Instr &,
-        view< Temporary > temporaries, std::vector< FoldInput > &inputs );
     bool fold_branch( State &, const eval::Branch & );
-    bool fold_diamond( State &, const eval::Branch & );
-    bool commit_fold( State &, mem::State memory, u64 cost, u32 join );
+    bool commit_fold( State &, PreparedFold );
 
     void external_call( State &, eval::Call & );
     void external_pointer_result( MemoryOutcomes< Expr >, const Expr &destination );

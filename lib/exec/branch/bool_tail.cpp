@@ -1,7 +1,8 @@
 #include "exec/branch/bool_tail.hpp"
 #include "exec/branch/fold_checks.hpp"
 #include "exec/branch/fold_memory.hpp"
-#include "exec/exec.hpp"
+#include "exec/branch/folder.hpp"
+#include "expr/context.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -410,7 +411,8 @@ opt< BoolTailAnalysis::Shape > BoolTailAnalysis::recognize(
     return shape;
 }
 
-bool Executor::fold_bool_tail( State &state, const eval::Branch &branch ) try
+opt< PreparedFold > BranchFolder::prepare_bool_tail(
+    const State &state, const eval::Branch &branch )
 {
     const auto loc = state.frame().loc;
     const auto *shape = _bool_tails.find( loc );
@@ -419,7 +421,7 @@ bool Executor::fold_bool_tail( State &state, const eval::Branch &branch ) try
         || branch.condition.is_false()
         || state.depth > std::numeric_limits< u64 >::max() - shape->cost;
     if ( cannot_fold )
-        return false;
+        return {};
 
     const auto &root = _program.block( loc );
     ASSERT( root.successors()[ 0 ] == branch.false_block, "false branch target mismatch" );
@@ -430,32 +432,14 @@ bool Executor::fold_bool_tail( State &state, const eval::Branch &branch ) try
 
     const auto result = evaluation.evaluate( branch );
     if ( !result || !scratch.can_omit_writes( shape->writes ) )
-        return false;
+        return {};
 
     const auto &local_address = state.frame().local_address( shape->destination );
     auto memory = _memory.probe_store( state, local_address, 1, *result );
     if ( !memory )
-        return false;
+        return {};
 
-    if ( !commit_fold( state, std::move( *memory ), shape->cost, shape->join ) )
-        return false;
-
-    State *successors[ ] = { &state };
-    update_search( state, successors );
-
-    return true;
-}
-catch ( const exc::Unsupported & )
-{
-    return false;
-}
-catch ( const smt::Unsupported & )
-{
-    return false;
-}
-catch ( const smt::BackendFailure & )
-{
-    return false;
+    return PreparedFold{ std::move( *memory ), shape->cost, shape->join };
 }
 
 } // namespace sala::sym::exec

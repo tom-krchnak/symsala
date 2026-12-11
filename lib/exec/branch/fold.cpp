@@ -1,4 +1,5 @@
-#include "exec/exec.hpp"
+#include "exec/branch/folder.hpp"
+#include "expr/context.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -32,7 +33,7 @@ u32 fold_arity( Opcode opcode )
 
 } // namespace
 
-opt< Expr > Executor::fold_value( const State &state, const Instr &instr,
+opt< Expr > BranchFolder::fold_value( const State &state, const Instr &instr,
     view< Temporary > temporaries, std::vector< FoldInput > &inputs )
 {
     const auto read = [ & ]( u32 operand ) -> opt< Expr >
@@ -132,43 +133,8 @@ opt< Expr > Executor::fold_value( const State &state, const Instr &instr,
     return *source;
 }
 
-bool Executor::commit_fold( State &state, mem::State memory, u64 cost, u32 join )
-{
-    const auto feasible = _queries.may_be_true_on_path( _ctx.TRUE, state.path_cond );
-    if ( !feasible.has_value() || !feasible.value() )
-        return false;
-
-    state.mem = std::move( memory );
-    state.depth += cost;
-
-    if constexpr ( Statistics::enabled )
-        _stats.eval.instructions += cost;
-
-    jump( state, join );
-    return true;
-}
-
-bool Executor::fold_branch( State &state, const eval::Branch &branch )
-{
-    bool folded = false;
-    try
-    {
-        folded = fold_diamond( state, branch );
-    }
-    catch ( const exc::Unsupported & ) {}
-    catch ( const smt::Unsupported & ) {}
-    catch ( const smt::BackendFailure & ) {}
-
-    if ( !folded )
-        return false;
-
-    State *successors[] = { &state };
-    update_search( state, successors );
-
-    return true;
-}
-
-bool Executor::fold_diamond( State &state, const eval::Branch &branch )
+opt< PreparedFold > BranchFolder::prepare_diamond(
+    const State &state, const eval::Branch &branch )
 {
     const auto func = state.frame().loc.func;
     const auto fold = _branch_folds.find( state.frame().loc );
@@ -177,12 +143,12 @@ bool Executor::fold_diamond( State &state, const eval::Branch &branch )
         || branch.condition.is_true() || branch.condition.is_false()
         || state.depth > std::numeric_limits< u64 >::max() - fold->cost;
     if ( unsupported )
-        return false;
+        return {};
 
     const bool mismatched_arms = branch.false_block != fold->arms[ 0 ]
         || branch.true_block != fold->arms[ 1 ];
     if ( mismatched_arms )
-        return false;
+        return {};
 
     std::vector< FoldInput > inputs;
     std::array< opt< Expr >, 2 > values;
@@ -224,7 +190,7 @@ bool Executor::fold_diamond( State &state, const eval::Branch &branch )
             || ( fold->edges[ side ] != fold->join
                 && !evaluate( fold->edges[ side ] ) );
         if ( failed )
-            return false;
+            return {};
     }
 
     const auto result = ite( branch.condition,
@@ -234,9 +200,9 @@ bool Executor::fold_diamond( State &state, const eval::Branch &branch )
     const auto &local = state.frame().local_address( fold->destination );
     auto memory = _memory.probe_store( state, local, bytes, result );
     if ( !memory )
-        return false;
+        return {};
 
-    return commit_fold( state, std::move( *memory ), fold->cost, fold->join );
+    return PreparedFold{ std::move( *memory ), fold->cost, fold->join };
 }
 
 } // namespace sala::sym::exec

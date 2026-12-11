@@ -1,7 +1,8 @@
 #include "exec/branch/pure_return.hpp"
 #include "exec/branch/fold_checks.hpp"
 #include "exec/branch/fold_memory.hpp"
-#include "exec/exec.hpp"
+#include "exec/branch/folder.hpp"
+#include "expr/context.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -529,7 +530,8 @@ opt< PureReturnAnalysis::Shape > PureReturnAnalysis::recognize(
     return shape;
 }
 
-bool Executor::fold_pure_return( State &state, const eval::Branch &branch ) try
+opt< PreparedFold > BranchFolder::prepare_pure_return(
+    const State &state, const eval::Branch &branch )
 {
     const auto loc = state.frame().loc;
     const auto *shape = _pure_returns.find( loc );
@@ -538,7 +540,7 @@ bool Executor::fold_pure_return( State &state, const eval::Branch &branch ) try
         || branch.condition.is_false()
         || state.depth > std::numeric_limits< u64 >::max() - shape->cost;
     if ( cannot_fold )
-        return false;
+        return {};
 
     const auto &root = _program.block( loc );
     ASSERT( root.successors()[ 0 ] == branch.false_block,
@@ -551,32 +553,14 @@ bool Executor::fold_pure_return( State &state, const eval::Branch &branch ) try
 
     const auto result = evaluation.evaluate( branch );
     if ( !result || !scratch.can_omit_writes( shape->writes ) )
-        return false;
+        return {};
 
     auto memory = _memory.probe_store( state, state.frame()
         .local_address( shape->destination ), 1, *result );
     if ( !memory )
-        return false;
+        return {};
 
-    if ( !commit_fold( state, std::move( *memory ), shape->cost, shape->join ) )
-        return false;
-
-    State *successors[ ] = { &state };
-    update_search( state, successors );
-
-    return true;
-}
-catch ( const exc::Unsupported & )
-{
-    return false;
-}
-catch ( const smt::Unsupported & )
-{
-    return false;
-}
-catch ( const smt::BackendFailure & )
-{
-    return false;
+    return PreparedFold{ std::move( *memory ), shape->cost, shape->join };
 }
 
 } // namespace sala::sym::exec

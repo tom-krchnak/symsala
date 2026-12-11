@@ -5,6 +5,7 @@
 #include "smt/error.hpp"
 
 #include <algorithm>
+#include <array>
 
 
 namespace sala::sym::exec
@@ -564,22 +565,52 @@ void Executor::handle( State &state, eval::Jump &&target )
     update_search( state, successors );
 }
 
+bool Executor::commit_fold( State &state, PreparedFold fold )
+{
+    const auto feasible = _queries.may_be_true_on_path( _ctx.TRUE, state.path_cond );
+    if ( !feasible.has_value() || !feasible.value() )
+        return false;
+
+    state.mem = std::move( fold.memory );
+    state.depth += fold.cost;
+
+    if constexpr ( Statistics::enabled )
+        _stats.eval.instructions += fold.cost;
+
+    jump( state, fold.join );
+    handle( state, eval::Continue{} );
+    return true;
+}
+
+bool Executor::fold_branch( State &state, const eval::Branch &branch )
+{
+    constexpr std::array prepare = {
+        &BranchFolder::prepare_enumeration,
+        &BranchFolder::prepare_bool_tail,
+        &BranchFolder::prepare_pure_return,
+        &BranchFolder::prepare_diamond
+    };
+
+    for ( const auto candidate : prepare )
+    {
+        try
+        {
+            auto fold = ( _folder.*candidate )( state, branch );
+            if ( fold && commit_fold( state, std::move( *fold ) ) )
+                return true;
+        }
+        catch ( const exc::Unsupported & ) {}
+        catch ( const smt::Unsupported & ) {}
+        catch ( const smt::BackendFailure & ) {}
+    }
+
+    return false;
+}
+
 void Executor::handle( State &state, eval::Branch &&branch )
 {
-    if ( _config.fold_branches )
-    {
-        if ( fold_enumeration( state, branch ) )
-            return;
-
-        if ( fold_bool_tail( state, branch ) )
-            return;
-
-        if ( fold_pure_return( state, branch ) )
-            return;
-
-        if ( fold_branch( state, branch ) )
-            return;
-    }
+    if ( _config.fold_branches && fold_branch( state, branch ) )
+        return;
 
     BranchTransitions transitions( _states, _queries );
     const auto arms = transitions.apply( state, branch );

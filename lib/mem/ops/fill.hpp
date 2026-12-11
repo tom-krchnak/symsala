@@ -50,7 +50,8 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
             [ & ]( ByteStorage &storage )
             {
                 const bool use_concrete = !storage.is_array()
-                    && address && length && *length && *length <= 65536
+                    && address && length && *length
+                    && *length <= ByteStorage::max_concrete_bytes
                     && *length - 1 <= layout.max() - *address;
 
                 if ( use_concrete )
@@ -73,7 +74,13 @@ inline Memory::Step< Unit > fill( Expr::Context &ctx, TargetLayout layout,
     if ( range.bytes == 0 )
         return Step::success( guard, std::move( state ), Unit{} );
 
-    write_bytes( data.storage, range.address, range.bytes );
+    if ( range.bytes <= ByteStorage::max_concrete_bytes && !data.storage.is_array() )
+        write_bytes( data.storage, range.address, range.bytes );
+    else
+    {
+        data.storage.promote();
+        data.storage.array().fill( dst, extent, { value, ctx.TRUE } );
+    }
 
     return Step::success( guard, std::move( state ), Unit{} );
 }

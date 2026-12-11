@@ -68,7 +68,7 @@ inline Memory::Step< Unit > copy( Expr::Context &ctx, TargetLayout layout,
             [ & ]( ByteStorage &storage )
             {
                 const bool use_concrete = !storage.is_array() && dest && source
-                    && bytes && *bytes && *bytes <= 65536
+                    && bytes && *bytes && *bytes <= ByteStorage::max_concrete_bytes
                     && *bytes - 1 <= layout.max() - *dest
                     && *bytes - 1 <= layout.max() - *source;
 

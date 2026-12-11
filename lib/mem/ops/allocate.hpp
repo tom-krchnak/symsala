@@ -59,7 +59,20 @@ inline Memory::Step< Allocation > allocate( Expr::Context &ctx,
     const auto &allocation = allocated.value();
     const u64 base = allocation.base;
 
-    if ( request.contents != InitialContents::Uninitialized )
+    if ( request.contents != InitialContents::Uninitialized
+            && ( *size > ByteStorage::max_concrete_bytes || data.storage.is_array() ) )
+    {
+        data.storage.promote();
+        const auto address = ctx.bv_val( base, layout.ptr_bits );
+        if ( request.contents == InitialContents::Zero )
+        {
+            data.storage.array().fill( address, request.size,
+                { ctx.bv_zero( 8 ), ctx.TRUE } );
+        }
+        else
+            data.storage.array().symbolize( address, request.size );
+    }
+    else if ( request.contents != InitialContents::Uninitialized )
     {
         for ( u64 i = 0; i < *size; ++i )
         {

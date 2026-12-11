@@ -21,6 +21,10 @@ enum class ByteStorageKind
 
 struct ByteStorage
 {
+    // Larger per-byte updates use compact array range operations instead.
+    static constexpr u64 max_concrete_bytes = 65536;
+
+
     using Byte = SparsePageStorage::Byte;
 
     ByteStorage( Expr::Context &ctx, TargetLayout layout )
@@ -210,6 +214,15 @@ struct ByteStorage
 
         if ( destination == source )
             return;
+
+        const auto page_size = SparsePageStorage::page_size;
+        if ( length > max_concrete_bytes
+                && destination % page_size != source % page_size )
+        {
+            promote();
+            array().copy( destination, source, length );
+            return;
+        }
 
         switch ( kind() )
         {

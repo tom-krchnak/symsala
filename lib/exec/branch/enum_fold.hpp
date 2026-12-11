@@ -26,7 +26,7 @@ struct EnumFoldAnalysis
         , cache( p.functions().size() )
     {}
 
-    opt< Shape > find( ProgramLocation );
+    const Shape *find( ProgramLocation );
 
 private:
 

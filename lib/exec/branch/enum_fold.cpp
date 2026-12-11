@@ -444,14 +444,14 @@ opt< Expr > enumeration_result( const Program &program, const State &state,
 
 } // namespace
 
-opt< EnumFoldAnalysis::Shape > EnumFoldAnalysis::find( ProgramLocation loc )
+const EnumFoldAnalysis::Shape *EnumFoldAnalysis::find( ProgramLocation loc )
 {
     const auto &blocks = program.function( loc.func ).basic_blocks();
     ASSERT( loc.block < blocks.size(), "block id is out of bounds" );
     ASSERT( loc.instr < blocks[ loc.block ].instructions().size(),
         "instruction id is out of bounds" );
     if ( loc.block != 0 || loc.instr + 1 != blocks[ 0 ].instructions().size() )
-        return {};
+        return nullptr;
 
     auto &entry = cache.at( loc.func );
     if ( !entry.analyzed )
@@ -460,7 +460,7 @@ opt< EnumFoldAnalysis::Shape > EnumFoldAnalysis::find( ProgramLocation loc )
         entry.analyzed = true;
     }
 
-    return entry.shape;
+    return entry.shape ? &*entry.shape : nullptr;
 }
 
 opt< EnumFoldAnalysis::Shape > EnumFoldAnalysis::recognize( u32 function ) const
@@ -472,7 +472,7 @@ opt< PreparedFold > BranchFolder::prepare_enumeration(
     const State &state, const eval::Branch &branch )
 {
     const auto loc = state.frame().loc;
-    const auto shape = _enum_folds.find( loc );
+    const auto *shape = _enum_folds.find( loc );
     const bool cannot_fold = !shape || branch.condition.is_true()
         || branch.condition.is_false()
         || state.depth > std::numeric_limits< u64 >::max() - shape->cost;

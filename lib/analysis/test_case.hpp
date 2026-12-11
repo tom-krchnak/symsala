@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/input.hpp"
 #include "core/types.hpp"
 
 #include <string>
@@ -8,24 +9,6 @@
 
 namespace sala::sym
 {
-
-enum class InputType
-{
-    Int,
-    UInt,
-    Char,
-    UChar,
-    Bool,
-    Short,
-    UShort,
-    Long,
-    ULong,
-    SizeT,
-    ULongLong,
-    UInt128,
-    Float,
-    Double,
-};
 
 struct InputInfo
 {

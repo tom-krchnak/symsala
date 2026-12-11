@@ -10,7 +10,14 @@ struct ScoutedFixture : SearchFixture
 {
     enum class Entry { Clock, Returning, NoBackEdge, MemoryInput, InternalInput };
 
-    explicit ScoutedFixture( Entry shape = Entry::Clock )
+    struct Symbol
+    {
+        const char *name;
+        bool scouted;
+    };
+
+    explicit ScoutedFixture( Entry shape = Entry::Clock,
+        const std::string &scalar_name = "__VERIFIER_nondet_uint" )
     {
         const auto main = function( "main", { 4, 8 } );
         const auto done = block( main );
@@ -25,7 +32,7 @@ struct ScoutedFixture : SearchFixture
         }
         else
         {
-            const auto input = function( "__VERIFIER_nondet_uint", {}, { 8 } );
+            const auto input = function( scalar_name, {}, { 8 } );
             if ( shape == Entry::InternalInput )
                 emit( input, 0, Opcode::RET );
             else

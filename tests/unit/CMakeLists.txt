@@ -33,6 +33,7 @@ add_custom_target(symsala-unit-tests
         core-framework-test
         core-combinations-test
         core-test-case-test
+        core-external-symbol-test
         eval-arithmetic-test
         eval-path-division-test
         eval-native-test

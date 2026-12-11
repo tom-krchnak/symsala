@@ -3,6 +3,9 @@ target_sources(symsala-lib
         config.hpp
         error.hpp
         experiments.hpp
+        external_symbol.cpp
+        external_symbol.hpp
+        input.hpp
         layout.hpp
         program.hpp
         statistics.hpp

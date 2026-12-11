@@ -1,6 +1,7 @@
 #include "search/search.hpp"
 
 #include "core/config.hpp"
+#include "core/external_symbol.hpp"
 #include "search/astar.hpp"
 #include "search/astar2.hpp"
 #include "search/bfs.hpp"
@@ -26,8 +27,7 @@ bool scalar_input_call( const Program &program, const Instr &instr )
 
     const auto &callee = program.function( instr.operands().front() );
     return callee.is_external()
-        && callee.name().starts_with( "__VERIFIER_nondet_" )
-        && callee.name() != "__VERIFIER_nondet_memory";
+        && describe_external( callee.name() ).input_type.has_value();
 }
 
 bool clock_shaped( const Program &program )

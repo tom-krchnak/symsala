@@ -1,47 +1,13 @@
 #include "exec/external/call_model.hpp"
 #include "exec/external/fpclass.hpp"
+#include "core/external_symbol.hpp"
 
 #include <array>
-#include <string_view>
 #include <utility>
 
 
 namespace sala::sym::exec::external
 {
-
-static opt< InputType > nondeterministic_type( std::string_view name )
-{
-    constexpr std::string_view prefix = "__VERIFIER_nondet_";
-    if ( !name.starts_with( prefix ) )
-        return {};
-
-    const auto suffix = name.substr( prefix.size() );
-    constexpr std::pair< std::string_view, InputType > types[] = {
-        { "int", InputType::Int },
-        { "uint", InputType::UInt },
-        { "u32", InputType::UInt },
-        { "char", InputType::Char },
-        { "uchar", InputType::UChar },
-        { "bool", InputType::Bool },
-        { "short", InputType::Short },
-        { "ushort", InputType::UShort },
-        { "long", InputType::Long },
-        { "ulong", InputType::ULong },
-        { "size_t", InputType::SizeT },
-        { "ulonglong", InputType::ULongLong },
-        { "uint128", InputType::UInt128 },
-        { "float", InputType::Float },
-        { "double", InputType::Double },
-    };
-
-    for ( const auto &[kind, type] : types )
-    {
-        if ( suffix == kind )
-            return type;
-    }
-
-    return {};
-}
 
 static void check_arguments( const sala::Function &function,
     const eval::Call &call, view< u32 > widths )
@@ -69,26 +35,20 @@ static void check_pointer_arguments( const sala::Function &function,
     check_arguments( function, call, widths );
 }
 
-static opt< StringKind > string_kind( std::string_view name )
+static opt< StringKind > string_kind( ExternalSymbol::Kind kind )
 {
-    constexpr std::pair< std::string_view, StringKind > kinds[] =
+    using Kind = ExternalSymbol::Kind;
+    switch ( kind )
     {
-        { "memcmp", StringKind::Memcmp },
-        { "strlen", StringKind::Strlen },
-        { "strchr", StringKind::Strchr },
-        { "strrchr", StringKind::Strrchr },
-        { "strcmp", StringKind::Strcmp },
-        { "strncmp", StringKind::Strncmp },
-        { "strstr", StringKind::Strstr },
-    };
-
-    for ( const auto &[label, kind] : kinds )
-    {
-        if ( name == label )
-            return kind;
+        case Kind::Memcmp:  return StringKind::Memcmp;
+        case Kind::Strlen:  return StringKind::Strlen;
+        case Kind::Strchr:  return StringKind::Strchr;
+        case Kind::Strrchr: return StringKind::Strrchr;
+        case Kind::Strcmp:  return StringKind::Strcmp;
+        case Kind::Strncmp: return StringKind::Strncmp;
+        case Kind::Strstr:  return StringKind::Strstr;
+        default:           return {};
     }
-
-    return {};
 }
 
 void CallEvaluator::pointer_result( MemoryOutcomes< Expr > outcomes,
@@ -151,10 +111,13 @@ void CallEvaluator::dispatch( State &state,
     const sala::Function &function, eval::Call &call )
 {
     const auto &name = function.name();
+    const auto symbol = describe_external( name );
+    const auto model = symbol.kind;
+    using Kind = ExternalSymbol::Kind;
 
-    if ( name == "abort" || name == "__assert_fail" || name == "exit" )
+    if ( model == Kind::Abort || model == Kind::AssertFail || model == Kind::Exit )
     {
-        if ( name == "exit" )
+        if ( model == Kind::Exit )
             _outcomes.push_back( { &state, Complete{} } );
         else
             _outcomes.push_back( { &state, Abort{} } );
@@ -162,10 +125,9 @@ void CallEvaluator::dispatch( State &state,
         return;
     }
 
-    if ( name == "__llvm_intrinsic__is_fpclass_32"
-        || name == "__llvm_intrinsic__is_fpclass_64" )
+    if ( model == Kind::FpClass32 || model == Kind::FpClass64 )
     {
-        const auto width = name == "__llvm_intrinsic__is_fpclass_32" ? 32u : 64u;
+        const auto width = model == Kind::FpClass32 ? 32u : 64u;
         const std::array widths{ _memory.layout().ptr_bits, width, 32u };
         check_arguments( function, call, widths );
 
@@ -177,12 +139,12 @@ void CallEvaluator::dispatch( State &state,
         return finish( _memory.store( state, call.args[ 0 ], 1, value ) );
     }
 
-    if ( name == "calloc" || name == "realloc" )
+    if ( model == Kind::Calloc || model == Kind::Realloc )
     {
         const auto bits = _memory.layout().ptr_bits;
         check_pointer_arguments( function, call, bits, 3 );
 
-        if ( name == "realloc" )
+        if ( model == Kind::Realloc )
         {
             return pointer_result( _memory.reallocate(
                 state, call.args[ 1 ], call.args[ 2 ] ), call.args[ 0 ] );
@@ -202,7 +164,7 @@ void CallEvaluator::dispatch( State &state,
             request, overflow ), call.args[ 0 ] );
     }
 
-    if ( name == "puts" || name == "printf" )
+    if ( model == Kind::Puts || model == Kind::Printf )
     {
         const auto bits = _memory.layout().ptr_bits;
         const bool valid_signature = function.parameters().size() == 2
@@ -211,13 +173,13 @@ void CallEvaluator::dispatch( State &state,
             && call.args.size() >= 2 && call.args[ 0 ].is_bv()
             && call.args[ 0 ].width() == bits && call.args[ 1 ].is_bv()
             && call.args[ 1 ].width() == bits
-            && ( name == "printf" || call.args.size() == 2 );
+            && ( model == Kind::Printf || call.args.size() == 2 );
         if ( !valid_signature )
             throw UNSUPPORTED( name, " signature" );
 
         PrintScan scan
         {
-            .kind = name == "puts" ? PrintKind::Puts : PrintKind::Printf,
+            .kind = model == Kind::Puts ? PrintKind::Puts : PrintKind::Printf,
             .destination = call.args[ 0 ],
             .text = call.args[ 1 ],
             .count = _ctx.bv_zero( 32 ),
@@ -229,10 +191,10 @@ void CallEvaluator::dispatch( State &state,
         return;
     }
 
-    if ( name == "strcpy" || name == "strncpy" )
+    if ( model == Kind::Strcpy || model == Kind::Strncpy )
     {
         const auto bits = _memory.layout().ptr_bits;
-        const bool bounded = name == "strncpy";
+        const bool bounded = model == Kind::Strncpy;
         check_pointer_arguments( function, call, bits, bounded ? 4 : 3 );
 
         CopyScan scan
@@ -252,7 +214,7 @@ void CallEvaluator::dispatch( State &state,
         return;
     }
 
-    if ( const auto kind = string_kind( name ) )
+    if ( const auto kind = string_kind( model ) )
     {
         const auto bits = _memory.layout().ptr_bits;
         const bool character = *kind == StringKind::Strchr
@@ -293,7 +255,7 @@ void CallEvaluator::dispatch( State &state,
         return;
     }
 
-    if ( name == "__VERIFIER_nondet_memory" )
+    if ( model == Kind::MemoryInput )
     {
         check_pointer_arguments( function, call, _memory.layout().ptr_bits, 2 );
 
@@ -323,8 +285,8 @@ void CallEvaluator::dispatch( State &state,
         return;
     }
 
-    if ( const auto type = nondeterministic_type( name ) )
-        return input( state, function, call, *type );
+    if ( symbol.input_type )
+        return input( state, function, call, *symbol.input_type );
 
     throw UNSUPPORTED( "function call: ", name );
 }

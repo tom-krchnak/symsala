@@ -1,4 +1,5 @@
 #include "exec/branch/fold_analysis.hpp"
+#include "core/external_symbol.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -89,12 +90,7 @@ bool BranchFoldAnalysis::indirect_read( const Instr &instr ) const
     if ( !function.is_external() )
         return _indirect_functions[ callee ];
 
-    const auto &name = function.name();
-    const bool scalar_input = name.starts_with( "__VERIFIER_nondet_" )
-        && name != "__VERIFIER_nondet_memory";
-
-    return !scalar_input && name != "abort"
-        && name != "__assert_fail" && name != "exit";
+    return describe_external( function.name() ).may_observe_memory;
 }
 
 bool BranchFoldAnalysis::direct_object_read( u32 function,

@@ -1,26 +1,25 @@
 #include "search/finite/machine.hpp"
+#include "core/external_symbol.hpp"
 
 #include <algorithm>
 
 namespace sala::sym::finite::detail
 {
 
-static opt< InputType > input_type( const std::string &name )
+static bool supported_input_type( InputType type )
 {
-    if ( name == "__VERIFIER_nondet_int" )
-        return InputType::Int;
-    if ( name == "__VERIFIER_nondet_uint" )
-        return InputType::UInt;
-    if ( name == "__VERIFIER_nondet_short" )
-        return InputType::Short;
-    if ( name == "__VERIFIER_nondet_ushort" )
-        return InputType::UShort;
-    if ( name == "__VERIFIER_nondet_char" )
-        return InputType::Char;
-    if ( name == "__VERIFIER_nondet_uchar" )
-        return InputType::UChar;
-
-    return {};
+    switch ( type )
+    {
+        case InputType::Int:
+        case InputType::UInt:
+        case InputType::Char:
+        case InputType::UChar:
+        case InputType::Short:
+        case InputType::UShort:
+            return true;
+        default:
+            return false;
+    }
 }
 
 Machine::Machine( const Program &program, const std::string &target, ProbeResult &out )
@@ -131,17 +130,20 @@ void Machine::classify_function( u32 f, const std::string &target )
     }
     else if ( fun.is_external() )
     {
-        if ( auto t = input_type( fun.name() ) )
+        const auto symbol = describe_external( fun.name() );
+        using Kind = ExternalSymbol::Kind;
+        if ( const auto input = symbol.input_type )
         {
+            require( supported_input_type( *input ) );
             require( input_fn == absent );
             require( fun.parameters().size() == 1 );
             require( fun.parameters()[ 0 ].num_bytes() == p.num_cpu_bits() / 8 );
-            type = *t;
+            type = *input;
             input_fn = f;
         }
-        else if ( fun.name() == "abort" )
+        else if ( symbol.kind == Kind::Abort )
             require( fun.parameters().empty() );
-        else if ( fun.name() == "exit" )
+        else if ( symbol.kind == Kind::Exit )
         {
             require( fun.parameters().size() == 1 );
             require( fun.parameters()[ 0 ].num_bytes() == 4 );
@@ -149,7 +151,7 @@ void Machine::classify_function( u32 f, const std::string &target )
         else
         {
             const auto ptr = p.num_cpu_bits() / 8;
-            require( fun.name() == "__assert_fail" );
+            require( symbol.kind == Kind::AssertFail );
             require( fun.parameters().size() == 4 );
 
             for ( u32 j = 0; j < 4; ++j )

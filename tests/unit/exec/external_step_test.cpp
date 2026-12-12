@@ -281,8 +281,7 @@ SYMSALA_TEST( external_branch_failures_preserve_the_other_arm )
         f.store( *f.state, f.source, 1, ite( f.ctx.fresh( "stop", f.ctx.bool_sort() ),
             f.ctx.bv_zero( 8 ), f.ctx.bv_val( 'a', 8 ) ) );
         f.start( ExternalStepCase::Length );
-        f.faults.stage = stage;
-        f.faults.kind = kind;
+        f.fail_at( stage, kind );
         f.faults.skip = failed;
 
         const auto arms = f.step();
@@ -331,8 +330,7 @@ SYMSALA_TEST( external_late_arm_exceptions_do_not_discard_earlier_outcomes )
                 && f.state->external->offset() == 1 )
             {
                 injected = true;
-                f.faults.stage = stage;
-                f.faults.kind = kind;
+                f.fail_at( stage, kind );
             }
         };
 
@@ -417,8 +415,7 @@ SYMSALA_TEST( external_dispatch_exceptions_become_error_outcomes )
         f.start( ExternalStepCase::Length );
         f.state->external->string_scan().left = f.ctx.fresh(
             "address", f.ctx.bv_sort( bits ) );
-        f.faults.stage = QueryStage::Make;
-        f.faults.kind = kind;
+        f.fail_at( QueryStage::Make, kind );
 
         const auto arms = f.step();
 

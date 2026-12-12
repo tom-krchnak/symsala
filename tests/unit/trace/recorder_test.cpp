@@ -438,13 +438,11 @@ SYMSALA_TEST( query_trace_distinguishes_results_and_failures )
     SYMSALA_CHECK( q.queries.get_values( terms ).is_failure() );
 
     q.faults.unknown = false;
-    q.faults.stage = QueryStage::Check;
-    q.faults.kind = exec::QueryFailureKind::Unsupported;
+    q.fail_at( QueryStage::Check, exec::QueryFailureKind::Unsupported );
     q.faults.reason = std::string( 600, 'x' );
     SYMSALA_CHECK( q.queries.may_be_true( q.ctx.TRUE ).is_failure() );
 
-    q.faults.stage = QueryStage::Eval;
-    q.faults.kind = exec::QueryFailureKind::Failure;
+    q.fail_at( QueryStage::Eval );
     SYMSALA_CHECK( q.queries.get_value( value ).is_failure() );
 
     q.queries.observe( nullptr );

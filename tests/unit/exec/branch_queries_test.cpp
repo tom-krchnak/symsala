@@ -72,8 +72,7 @@ SYMSALA_TEST( branch_queries_reload_after_arm_failure )
         const auto condition = f.ctx.fresh( "condition", f.ctx.bool_sort() );
         exec::PathCond path;
         path.add( f.ctx.fresh( "prefix", f.ctx.bool_sort() ) );
-        f.faults.stage = stage;
-        f.faults.kind = kind;
+        f.fail_at( stage, kind );
         f.faults.skip = failed;
         f.faults.before_stage = [ & ]( const QueryStage current )
         {

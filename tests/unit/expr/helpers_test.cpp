@@ -2,7 +2,7 @@
 #include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "smt/error.hpp"
-#include "exec/fixture/query_failure.hpp"
+#include "fixture/backend_faults.hpp"
 
 #include <array>
 #include <limits>
@@ -61,7 +61,7 @@ SYMSALA_TEST( boolean_constants )
 
 SYMSALA_TEST( simplify_literals_skips_backend )
 {
-    QueryFailureFixture f;
+    BackendFaultFixture f;
     const std::array literals = {
         f.ctx.TRUE, f.ctx.FALSE, f.ctx.bv_zero( 8 ), f.ctx.bv_ones( 128 )
     };
@@ -586,7 +586,7 @@ SYMSALA_TEST( adjacent_extracts_reconstruct_words )
 
 SYMSALA_TEST( extraction_preserves_full_and_nested_slices )
 {
-    QueryFailureFixture f;
+    BackendFaultFixture f;
 
     const auto word = f.ctx.fresh( "word", f.ctx.bv_sort( 128 ) );
     const auto middle = word.extract( 119, 8 );

@@ -1,7 +1,7 @@
 #include "fixture/floating.hpp"
 #include "fixture/combinations.hpp"
 #include "smt/error.hpp"
-#include "exec/fixture/query_failure.hpp"
+#include "fixture/backend_faults.hpp"
 
 
 namespace sala::sym::test
@@ -126,7 +126,7 @@ SYMSALA_TEST( round_trip_does_not_construct_a_backend_node )
 {
     for_subtests( combinations( float_formats ), [ & ]( FloatFormat format )
     {
-        QueryFailureFixture f;
+        BackendFaultFixture f;
 
         const auto sort = f.ctx.fp_sort( format.exponent, format.significand );
         const auto value = f.ctx.fresh( "value", sort );

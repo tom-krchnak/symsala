@@ -195,19 +195,18 @@ SYMSALA_TEST( construction_preserves_provider_arity_checks )
 
 SYMSALA_TEST( construction_propagates_provider_failures_without_copying_operands )
 {
-    const std::array failures = { exec::QueryFailureKind::Unsupported,
-        exec::QueryFailureKind::Failure };
+    const std::array unsupported_cases = { true, false };
 
-    for_subtests( combinations( small_constructions, construction_forms, failures ),
-        [ & ]( const ConstructionCase &test, bool span, auto failure )
+    for_subtests( combinations( small_constructions, construction_forms, unsupported_cases ),
+        [ & ]( const ConstructionCase &test, bool span, bool unsupported )
     {
         ConstructionFixture f;
         const auto args = f.arguments( test );
         const auto retained = f.faults.retains;
         f.faults.stage = QueryStage::Make;
-        f.faults.kind = failure;
+        f.faults.unsupported = unsupported;
 
-        if ( failure == exec::QueryFailureKind::Unsupported )
+        if ( unsupported )
         {
             SYMSALA_CHECK_THROWS_AS( smt::Unsupported,
                 f.construct( test, args, span ) );

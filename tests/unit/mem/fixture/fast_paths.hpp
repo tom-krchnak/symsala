@@ -1,7 +1,7 @@
 #pragma once
 
 #include "mem/fixture/memory.hpp"
-#include "exec/fixture/query_failure.hpp"
+#include "fixture/backend_faults.hpp"
 
 
 namespace sala::sym::test

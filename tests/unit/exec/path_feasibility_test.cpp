@@ -230,8 +230,7 @@ SYMSALA_TEST( backend_failures_do_not_certify )
             PathFeasibilityFixture f;
 
             f.path.add( f.ctx.fresh( "a", f.ctx.bool_sort() ) );
-            f.faults.stage = stage;
-            f.faults.kind = kind;
+            f.fail_at( stage, kind );
             f.faults.unknown = stage == QueryStage::ReasonUnknown;
             f.check_failure( f.queries.may_be_true_on_path( f.ctx.TRUE, f.path ), kind );
             SYMSALA_CHECK( !f.path.known_feasible() );

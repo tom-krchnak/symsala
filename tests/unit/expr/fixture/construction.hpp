@@ -1,7 +1,8 @@
 #pragma once
 
+#include "framework.hpp"
 #include "exec/fixture/path_allocations.hpp"
-#include "exec/fixture/query_failure.hpp"
+#include "fixture/backend_faults.hpp"
 
 #include <array>
 #include <vector>
@@ -58,7 +59,7 @@ inline constexpr InvalidConstruction invalid_constructions[] =
     { "variadic span last", 4, 3, true },
 };
 
-struct ConstructionFixture : QueryFailureFixture
+struct ConstructionFixture : BackendFaultFixture
 {
     std::vector< Expr > arguments( const ConstructionCase &test, u32 width = 32 )
     {

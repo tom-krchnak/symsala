@@ -16,8 +16,7 @@ SYMSALA_TEST( atomic_tuple_failure )
     {
         QueryFailureFixture f;
 
-        f.faults.stage = stage;
-        f.faults.kind = exec::QueryFailureKind::Failure;
+        f.fail_at( stage );
         const std::array terms{ f.ctx.bv_val( 7, 32 ), f.ctx.bv_val( 9, 32 ) };
 
         f.check_failure( f.queries.get_values( terms ), exec::QueryFailureKind::Failure );
@@ -178,8 +177,7 @@ SYMSALA_TEST( backend_recovery )
 
                 const auto check = [ & ]( auto action )
                 {
-                    f.faults.stage = stage;
-                    f.faults.kind = kind;
+                    f.fail_at( stage, kind );
                     f.faults.unknown = stage == QueryStage::ReasonUnknown;
                     const auto finished = f.faults.finished;
 
@@ -222,8 +220,7 @@ SYMSALA_TEST( model_recovery )
             {
                 QueryFailureFixture f;
 
-                f.faults.stage = stage;
-                f.faults.kind = kind;
+                f.fail_at( stage, kind );
 
                 f.check_failure( f.queries.get_value( f.ctx.bv_val( 7, 8 ) ), kind );
 
@@ -270,8 +267,7 @@ SYMSALA_TEST( must_negation )
             QueryFailureFixture f;
 
             const auto predicate = f.ctx.fresh( "predicate", f.ctx.bool_sort() );
-            f.faults.stage = QueryStage::Make;
-            f.faults.kind = kind;
+            f.fail_at( QueryStage::Make, kind );
 
             f.check_failure( f.queries.must_be_true( predicate ), kind );
             f.check_recovered();
@@ -346,8 +342,7 @@ SYMSALA_TEST( automatic_check_failure_cleanup )
             : solver.check();
         };
 
-        f.faults.stage = stage;
-        f.faults.kind = kind;
+        f.fail_at( stage, kind );
 
         if ( kind == exec::QueryFailureKind::Unsupported )
             SYMSALA_CHECK_THROWS_AS( smt::Unsupported, check() );

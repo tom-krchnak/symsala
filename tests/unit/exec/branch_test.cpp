@@ -577,8 +577,7 @@ SYMSALA_TEST( query_failure_isolation )
         FaultBranchFixture f;
 
         const auto condition = f.ctx.fresh( "condition", f.ctx.bool_sort() );
-        f.faults.stage = QueryStage::Check;
-        f.faults.kind = kind;
+        f.fail_at( QueryStage::Check, kind );
         f.faults.skip = skip;
 
         const auto arms = f.fork( condition );

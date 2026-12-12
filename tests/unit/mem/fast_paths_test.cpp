@@ -11,7 +11,7 @@ namespace sala::sym::test
 
 SYMSALA_TEST( concrete_literal_sizes )
 {
-    QueryFailureFixture f;
+    BackendFaultFixture f;
 
     for ( const u32 bits : { 32u, 64u, 128u } )
     {
@@ -252,7 +252,7 @@ SYMSALA_TEST( repeated_array_reads )
     for_subtests( combinations( pointer_widths, modes ),
         [ & ]( u32 bits, bool symbolic )
     {
-        QueryFailureFixture f;
+        BackendFaultFixture f;
 
         mem::ArrayStorage storage( f.ctx, bits );
         const auto concrete = f.ctx.bv_val( 7, bits );
@@ -284,7 +284,7 @@ SYMSALA_TEST( cache_copy_isolation )
     for_subtests( combinations( pointer_widths ),
         [ & ]( u32 bits )
     {
-        QueryFailureFixture f;
+        BackendFaultFixture f;
 
         mem::ArrayStorage parent( f.ctx, bits );
         const auto index = f.ctx.bv_val( 9, bits );
@@ -321,7 +321,7 @@ SYMSALA_TEST( cache_mutation_invalidation )
     for_subtests( combinations( pointer_widths, operations ),
         [ & ]( u32 bits, u32 operation )
     {
-        QueryFailureFixture f;
+        BackendFaultFixture f;
 
         mem::ArrayStorage storage( f.ctx, bits );
         const auto index = f.ctx.bv_val( 8, bits );
@@ -362,7 +362,7 @@ SYMSALA_TEST( cache_mutation_invalidation )
 
 SYMSALA_TEST( cache_collision_and_validation )
 {
-    QueryFailureFixture f;
+    BackendFaultFixture f;
 
     mem::ArrayStorage storage( f.ctx, 64 );
     const auto zero = f.ctx.bv_val( 0, 64 );
@@ -387,7 +387,7 @@ SYMSALA_TEST( cache_collision_and_validation )
 
 SYMSALA_TEST( concrete_writes_keep_unrelated_cache_facts )
 {
-    QueryFailureFixture f;
+    BackendFaultFixture f;
     mem::ArrayStorage storage( f.ctx, 64 );
     const auto first = f.ctx.bv_val( 1, 64 );
     const auto second = f.ctx.bv_val( 2, 64 );
@@ -405,7 +405,7 @@ SYMSALA_TEST( concrete_writes_keep_unrelated_cache_facts )
 
 SYMSALA_TEST( failed_small_fill_keeps_roots_and_cache_valid )
 {
-    QueryFailureFixture f;
+    BackendFaultFixture f;
     mem::ArrayStorage storage( f.ctx, 64 );
     const auto first = f.ctx.bv_val( 5, 64 );
     const auto second = f.ctx.bv_val( 6, 64 );
@@ -425,7 +425,7 @@ SYMSALA_TEST( failed_small_fill_keeps_roots_and_cache_valid )
 
 SYMSALA_TEST( failed_write_keeps_cache_valid )
 {
-    QueryFailureFixture f;
+    BackendFaultFixture f;
 
     mem::ArrayStorage storage( f.ctx, 64 );
     const auto index = f.ctx.bv_val( 5, 64 );

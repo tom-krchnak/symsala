@@ -337,9 +337,8 @@ SYMSALA_TEST( external_call_query_failures_preserve_other_allocation_arms )
     {
         ExternalCallFixture f( bits );
         f.config.alloc_failure = AllocFail::MayFail;
-        f.faults.stage = stage;
+        f.fail_at( stage, kind );
         f.faults.skip = failed;
-        f.faults.kind = kind;
 
         const auto arms = f.invoke( "calloc", { f.destination,
             f.pointer( 1 ), f.pointer( 2 ) } );
@@ -384,8 +383,7 @@ SYMSALA_TEST( external_call_late_pointer_store_failure_retains_earlier_advance )
             if ( samples >= 2 && stage == QueryStage::Make )
             {
                 injected = true;
-                f.faults.stage = stage;
-                f.faults.kind = kind;
+                f.fail_at( stage, kind );
             }
         };
 
@@ -419,8 +417,7 @@ SYMSALA_TEST( external_call_root_backend_failures_are_guarded_outcomes )
         [ & ]( u32 bits, auto kind )
     {
         ExternalCallFixture f( bits );
-        f.faults.stage = QueryStage::Make;
-        f.faults.kind = kind;
+        f.fail_at( QueryStage::Make, kind );
         const auto arms = f.invoke( "calloc", { f.destination,
             f.pointer( 1 ), f.pointer( 2 ) } );
         SYMSALA_CHECK_EQUAL( {

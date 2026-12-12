@@ -135,7 +135,7 @@ SYMSALA_TEST( safety_query_failures_remain_typed_incomplete_outcomes )
         else
         {
             faults.stage = QueryStage::Check;
-            faults.kind = kind;
+            faults.unsupported = kind == exec::QueryFailureKind::Unsupported;
         }
 
         const auto result = f.run( Opcode::DIV, Modifier::SIGNED );

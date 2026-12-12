@@ -287,9 +287,8 @@ SYMSALA_TEST( backend_failure_fallback )
         const auto base = f.allocate( 1 );
         const auto destination = f.address();
         f.state->path_cond.add( destination == base );
-        f.faults.stage = site.stage;
+        f.fail_at( site.stage, kind );
         f.faults.skip = site.skip;
-        f.faults.kind = kind;
 
         const auto outcomes = f.memory.store( *f.state, destination,
             1, f.ctx.bv_val( 41, 8 ) );

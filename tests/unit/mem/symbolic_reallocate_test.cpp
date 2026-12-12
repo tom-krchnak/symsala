@@ -86,6 +86,130 @@ SYMSALA_TEST( exact_prefix_and_growth )
     } );
 }
 
+SYMSALA_TEST( promoted_baseline_is_shared_by_reallocation_outcomes )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        SymbolicBulkFixture f( bits );
+
+        // Keep a full non-heap chunk outside the modified heap tail.
+        for ( u32 i = 0; i < 128; ++i )
+        {
+            f.allocate( 1, mem::StorageDuration::Global,
+                mem::InitialContents::Uninitialized );
+        }
+
+        f.allocate( 2 );
+        f.allocate( 2 );
+        const auto before = f.memory.fork( f.state );
+
+        const auto step = f.memory.reallocate(
+            f.memory.fork( f.state ), f.address(), f.extent() );
+
+        const mem::SymbolicAllocator::Allocation *prefix = nullptr;
+        u32 shared = 0;
+        f.check_successes( step, [ & ]( const mem::State &state, const Expr & )
+        {
+            const auto &allocator = f.allocator( state );
+            if ( allocator.is_concrete() )
+                return;
+
+            const auto *record = &allocator.symbolic().allocations().front();
+            if ( !prefix )
+                prefix = record;
+
+            SYMSALA_CHECK_EQUAL( {
+                .actual = record,
+                .expected = prefix,
+            } );
+
+            ++shared;
+        } );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = shared,
+            .expected = 5u,
+        } );
+        SYMSALA_CHECK( f.allocator( before ).is_concrete() );
+    } );
+}
+
+SYMSALA_TEST( reallocation_targets_keep_independent_snapshots )
+{
+    const std::array sizes = { 0u, 3u };
+    const std::array promoted_cases = { false, true };
+
+    for_subtests( combinations( pointer_widths, sizes, promoted_cases ),
+        [ & ]( u32 bits, u32 size, bool promoted )
+    {
+        SymbolicBulkFixture f( bits );
+        const auto first = f.allocate( 2 );
+        const auto second = f.allocate( 2 );
+
+        f.store( first, f.ctx.bv_val( 17, 8 ) );
+        f.store( second, f.ctx.bv_val( 34, 8 ) );
+        if ( promoted )
+            f.allocator().promote( f.ctx, f.memory.layout() );
+
+        const auto sibling = f.memory.fork( f.state );
+        const auto choose_first = f.ctx.fresh( "choose_first", f.ctx.bool_sort() );
+        const auto pointer = ite( choose_first, first, second );
+
+        const auto step = f.memory.reallocate(
+            f.memory.fork( f.state ), pointer, f.pointer( size ) );
+
+        f.check_successes( step, [ & ]( const mem::State &state, const Expr &replacement )
+        {
+            f.check_equivalent( {
+                .actual = f.live_base( state, first ),
+                .expected = !choose_first,
+            } );
+            f.check_equivalent( {
+                .actual = f.live_base( state, second ),
+                .expected = choose_first,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.allocator( state ).size(),
+                .expected = size ? 3u : 2u,
+            } );
+            f.check_equivalent( {
+                .actual = replacement,
+                .expected = size ? f.offset( second, 2 ) : f.pointer( 0 ),
+            } );
+
+            if ( size )
+            {
+                f.check_byte( {
+                    .actual = f.byte_at( state, replacement ),
+                    .expected = { ite( choose_first, f.ctx.bv_val( 17, 8 ),
+                        f.ctx.bv_val( 34, 8 ) ), f.ctx.TRUE },
+                } );
+            }
+        } );
+
+        for ( const auto &source : { f.state, sibling } )
+        {
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.allocator( source ).is_symbolic(),
+                .expected = promoted,
+            } );
+            f.check_equivalent( {
+                .actual = f.live_base( source, first )
+                    && f.live_base( source, second ),
+                .expected = f.ctx.TRUE,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.read_concrete_le( source, first, 1 ),
+                .expected = 17u,
+            } );
+            SYMSALA_CHECK_EQUAL( {
+                .actual = f.read_concrete_le( source, second, 1 ),
+                .expected = 34u,
+            } );
+        }
+    } );
+}
+
 SYMSALA_TEST( allocation_sizes_and_bases )
 {
     for_subtests( combinations( pointer_widths ),

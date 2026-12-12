@@ -79,7 +79,7 @@ inline Memory::Step< Expr > reallocate_symbolic( Expr::Context &ctx,
             if ( target.retire )
             {
                 auto &alloc = memory_data( released ).allocator;
-                alloc.promote( ctx, layout );
+                alloc = allocator;
 
                 // The target guard already proves deallocation is valid.
                 (void) alloc.symbolic().deallocate( pointer );
@@ -94,7 +94,7 @@ inline Memory::Step< Expr > reallocate_symbolic( Expr::Context &ctx,
 
         auto replacement = state;
         auto &data = memory_data( replacement );
-        data.allocator.promote( ctx, layout );
+        data.allocator = allocator;
         const auto allocated = data.allocator.symbolic()
             .allocate( AllocRequest{ .size = size } );
 

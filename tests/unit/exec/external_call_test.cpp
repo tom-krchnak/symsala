@@ -22,9 +22,9 @@ SYMSALA_TEST( external_call_returns_terminal_effects_without_terminal_policy )
             .expected = 1u,
         } );
         if ( name == "exit" )
-            SYMSALA_CHECK( std::holds_alternative< exec::external::Complete >( arms[ 0 ].result ) );
+            SYMSALA_CHECK_VARIANT( exec::external::Complete, arms[ 0 ].result );
         else
-            SYMSALA_CHECK( std::holds_alternative< exec::external::Abort >( arms[ 0 ].result ) );
+            SYMSALA_CHECK_VARIANT( exec::external::Abort, arms[ 0 ].result );
         f.check_unhandled( *arms[ 0 ].state );
         SYMSALA_CHECK( arms[ 0 ].state->mem.has_storage() );
     } );
@@ -53,9 +53,8 @@ SYMSALA_TEST( external_call_returns_owned_startup_without_starting_or_advancing 
             .actual = arms.size(),
             .expected = 1u,
         } );
-        SYMSALA_CHECK( std::holds_alternative< exec::external::StartOperation >( arms[ 0 ].result ) );
-
-        const auto &operation = std::get< exec::external::StartOperation >( arms[ 0 ].result ).operation;
+        const auto &operation = result_as< exec::external::StartOperation >(
+            arms[ 0 ].result ).operation;
         SYMSALA_CHECK( operation.destination().identical( f.destination ) );
         SYMSALA_CHECK_EQUAL( {
             .actual = operation.offset(),
@@ -355,7 +354,7 @@ SYMSALA_TEST( external_call_query_failures_preserve_other_allocation_arms )
                 : mem::IncompleteKind::SolverFailure,
         } );
 
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Advance >( arms[ 1 - failed ].result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, arms[ 1 - failed ].result );
         f.check_unhandled( *arms[ 0 ].state );
         f.check_unhandled( *arms[ 1 ].state );
         f.check_recovered();
@@ -399,7 +398,7 @@ SYMSALA_TEST( external_call_late_pointer_store_failure_retains_earlier_advance )
             .actual = arms.size(),
             .expected = 2u,
         } );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Advance >( arms[ 0 ].result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, arms[ 0 ].result );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.error( arms[ 1 ] ).error.incomplete().kind,
             .expected = kind == exec::QueryFailureKind::Unsupported
@@ -465,7 +464,7 @@ SYMSALA_TEST( external_call_input_effects_follow_successful_and_faulted_memory_a
         u32 advances = 0, faults = 0;
         for ( const auto &arm : arms )
         {
-            const bool success = std::holds_alternative< exec::eval::Advance >( arm.result );
+            const bool success = result_is< exec::eval::Advance >( arm.result );
             if ( success )
                 ++advances;
             else

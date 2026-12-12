@@ -26,8 +26,7 @@ struct ExternalCallFixture : ExternalStepFixture
 
     const exec::eval::GuardedError &error( const exec::external::CallOutcome &outcome )
     {
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::GuardedError >( outcome.result ) );
-        return std::get< exec::eval::GuardedError >( outcome.result );
+        return result_as< exec::eval::GuardedError >( outcome.result );
     }
 
     void advanced( const exec::external::CallOutcomes &outcomes )
@@ -36,7 +35,7 @@ struct ExternalCallFixture : ExternalStepFixture
             .actual = outcomes.size(),
             .expected = 1u,
         } );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Advance >( outcomes[ 0 ].result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, outcomes[ 0 ].result );
         SYMSALA_CHECK_EQUAL( {
             .actual = outcomes[ 0 ].state,
             .expected = state,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "framework.hpp"
 #include "mem/data.hpp"
 #include "exec/state.hpp"
 
@@ -39,6 +40,27 @@ struct MemoryInspection
     static auto &storage( State &state )
     {
         return data( state ).storage;
+    }
+
+    template< typename State >
+    static u64 read_concrete_le( const State &state, const Expr &slot, u32 bytes )
+    {
+        SYMSALA_CHECK( bytes <= sizeof( u64 ) );
+        const auto address = slot.numeral_u64();
+        SYMSALA_CHECK( address );
+
+        const auto &backing = storage( state );
+        u64 value = 0;
+        for ( u32 i = 0; i < bytes; ++i )
+        {
+            const auto cell = backing.read( *address + i );
+            SYMSALA_CHECK( cell.initialized.is_true() );
+            const auto byte = cell.value.numeral_u64();
+            SYMSALA_CHECK( byte );
+            value |= *byte << ( 8 * i );
+        }
+
+        return value;
     }
 
     template< typename State >

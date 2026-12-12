@@ -962,7 +962,7 @@ SYMSALA_TEST( free_instruction )
 
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.state->frame().loc.instr,
             .expected = 0u,
@@ -994,7 +994,7 @@ SYMSALA_TEST( null_free_instruction )
         {
             const auto result = f.evaluator->step( *f.state );
 
-            SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+            SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.state->frame().loc.instr,
                 .expected = 0u,
@@ -1037,7 +1037,7 @@ SYMSALA_TEST( free_operand )
                         ? f.parameter( 0 )
                         : f.state->globals().statics.at( 0 );
 
-                SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+                SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
                 SYMSALA_CHECK_EXPR( f.solvers, {
                     .actual = f.memory->load( *f.state, source,
                         pointer_bytes( bits ) ),
@@ -1066,7 +1066,7 @@ SYMSALA_TEST( null_constant )
 
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.memory->load( *f.state, f.state->globals().constants.at( 0 ),
                 pointer_bytes( bits ) ).numeral_u64(),
@@ -1143,7 +1143,7 @@ SYMSALA_TEST( uninitialized_operand_retry )
         f.set_local( 0, target );
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.memory->load( *f.state, target, 4 ) );
     } );
@@ -1165,7 +1165,7 @@ SYMSALA_TEST( symbolic_operand )
 
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
 
         const auto access = f.allocator( f.state->mem )
             .symbolic().check_access( target, 4, mem::AccessKind::Read );
@@ -1214,7 +1214,7 @@ SYMSALA_TEST( executor_failure_snapshot )
         f.set_local( 0, address );
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
     } );
 }
 

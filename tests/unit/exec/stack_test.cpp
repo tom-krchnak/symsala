@@ -709,7 +709,7 @@ SYMSALA_TEST( live_symbolic_tokens )
         for ( const auto &arm : outcomes )
         {
             SYMSALA_CHECK( !arm.is_error() );
-            SYMSALA_CHECK( result_is< exec::eval::Advance >( arm.result ) );
+            SYMSALA_CHECK_VARIANT( exec::eval::Advance, arm.result );
 
             if ( arm.state->frame().checkpoints.size() == 1 )
                 ++earlier;

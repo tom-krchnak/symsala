@@ -17,12 +17,6 @@
 namespace sala::sym::test
 {
 
-template< typename T >
-bool result_is( const exec::eval::Result &result )
-{
-    return std::holds_alternative< T >( result );
-}
-
 struct EvaluatorFixture : MemoryInspection
 {
     u64 pointer_bytes() const
@@ -231,7 +225,7 @@ struct EvaluatorFixture : MemoryInspection
     {
         const auto instr = state->frame().loc.instr;
         const auto result = evaluator->step( *state );
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
         SYMSALA_CHECK_EQUAL( {
             .actual = state->frame().loc.instr,
             .expected = instr,
@@ -280,16 +274,5 @@ private:
         return function.local_variables().at( index ).num_bytes();
     }
 };
-
-template< typename T >
-const T &result_as( const exec::eval::Result &result )
-{
-    const auto *value = std::get_if< T >( &result );
-    SYMSALA_CHECK( value );
-    return *value;
-}
-
-template< typename T >
-const T &result_as( const exec::eval::Result && ) = delete;
 
 } // namespace sala::sym::test

@@ -411,7 +411,7 @@ SYMSALA_TEST( callee_return )
 
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Return >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Return, result );
         SYMSALA_CHECK( caller_scope != callee_scope );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.state->frames.size(),

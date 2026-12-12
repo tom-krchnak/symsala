@@ -522,7 +522,7 @@ SYMSALA_TEST( memset_instruction )
 
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.state->frame().loc.instr,
             .expected = 0u,

@@ -86,7 +86,7 @@ SYMSALA_TEST( nop_pc )
 
             const auto result = f.evaluator->step( *f.state );
 
-            SYMSALA_CHECK( result_is< Result::Advance >( result ) );
+            SYMSALA_CHECK_VARIANT( Result::Advance, result );
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.state->frame().loc.block,
                 .expected = 0u,
@@ -422,7 +422,7 @@ SYMSALA_TEST( return_result )
 
     const auto result = f.evaluator->step( *f.state );
 
-    SYMSALA_CHECK( result_is< Result::Return >( result ) );
+    SYMSALA_CHECK_VARIANT( Result::Return, result );
     SYMSALA_CHECK_EQUAL( {
         .actual = f.state->frame().loc.instr,
         .expected = 0u,
@@ -442,7 +442,7 @@ SYMSALA_TEST( halt_result )
 
     const auto result = f.evaluator->step( *f.state );
 
-    SYMSALA_CHECK( result_is< Result::Halt >( result ) );
+    SYMSALA_CHECK_VARIANT( Result::Halt, result );
     SYMSALA_CHECK_EQUAL( {
         .actual = f.state->frame().loc.instr,
         .expected = 0u,

@@ -28,27 +28,40 @@ struct CallOperandsFixture : QueryFailureFixture
         sala::Program program;
         program.set_num_cpu_bits( bits );
         program.set_entry_function( 1 );
+
         program.push_back_function( sala::Program::static_initializer_name() )
-            .push_back_basic_block().push_back_instruction().set_opcode( Opcode::RET );
+            .push_back_basic_block().push_back_instruction()
+            .set_opcode( Opcode::RET );
+
         program.push_back_function( "main" ).push_back_basic_block();
         auto &callee = program.push_back_function( "callee" );
         callee.set_external( true );
+
         for ( u64 i = 0; i < arguments; ++i )
-            callee.push_back_parameter().set_num_bytes( bytes( i % constant_count ) );
+        {
+            auto &p = callee.push_back_parameter();
+            p.set_num_bytes( bytes( i % constant_count ) );
+        }
 
         for ( u64 i = 0; i < constant_count; ++i )
         {
             auto &constant = program.push_back_constant();
             for ( u64 byte = 0; byte < bytes( i ); ++byte )
-                constant.push_back_byte( static_cast< u8 >( value( i ) >> ( 8 * byte ) ) );
+            {
+                const u8 val = value( i ) >> ( 8 * byte );
+                constant.push_back_byte( val );
+            }
         }
 
         auto &block = program.function_ref( 1 ).basic_block_ref( 0 );
         auto &call = block.push_back_instruction();
+
         call.set_opcode( Opcode::CALL );
         call.push_back_operand( 2, Descriptor::FUNCTION );
+
         for ( u64 i = 0; i < arguments; ++i )
             call.push_back_operand( i % constant_count, Descriptor::CONSTANT );
+
         block.push_back_instruction().set_opcode( Opcode::RET );
 
         return Program( std::move( program ) );
@@ -83,9 +96,12 @@ struct CallOperandsFixture : QueryFailureFixture
 
     Expr allocate( u64 size )
     {
-        auto outcomes = memory.allocate( state, mem::AllocRequest{
+        auto request = mem::AllocRequest{
             .size = ctx.bv_val( size, config.layout.ptr_bits ),
-            .duration = mem::StorageDuration::Global } );
+            .duration = mem::StorageDuration::Global
+        };
+
+        auto outcomes = memory.allocate( state, request );
         SYMSALA_CHECK_EQUAL( {
             .actual = outcomes.size(),
             .expected = 1u,
@@ -104,8 +120,7 @@ struct CallOperandsFixture : QueryFailureFixture
 
     void check_call( const exec::eval::Outcome &outcome )
     {
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Call >( outcome.result ) );
-        const auto &call = std::get< exec::eval::Call >( outcome.result );
+        const auto &call = result_as< exec::eval::Call >( outcome.result );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = call.function,
@@ -119,6 +134,7 @@ struct CallOperandsFixture : QueryFailureFixture
         for ( u64 i = 0; i < arguments; ++i )
         {
             const auto index = i % constant_count;
+
             SYMSALA_CHECK( call.args[ i ].is_bv() );
             SYMSALA_CHECK_EQUAL( {
                 .actual = call.args[ i ].width(),
@@ -135,9 +151,13 @@ struct CallOperandsFixture : QueryFailureFixture
             }
             else
             {
-                const auto expected = ctx.bv_val( value( index ), bytes( index ) * 8 );
-                const auto matches = queries.must_be_true( call.args[ i ] == expected,
+                const auto expected = ctx.bv_val(
+                    value( index ), bytes( index ) * 8 );
+
+                const auto matches = queries.must_be_true(
+                    call.args[ i ] == expected,
                     outcome.state->path_cond.constraints() );
+
                 SYMSALA_CHECK( matches.has_value() );
                 SYMSALA_CHECK( matches.value() );
             }

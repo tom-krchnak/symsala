@@ -8,6 +8,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace sala::sym::test
@@ -89,6 +90,12 @@ void check_equal( Comparison< L, R > comparison,
     check( comparison.actual == comparison.expected, expression, file, line );
 }
 
+template< typename T, typename Variant >
+bool result_is( const Variant &result )
+{
+    return std::holds_alternative< T >( result );
+}
+
 inline void check_expr( smt::SolverFactory &solvers, ExprComparison comparison,
     const char *file, int line )
 {
@@ -131,6 +138,10 @@ void check_throws( Callback &&callback, const char *expression, const char *file
 #define SYMSALA_CHECK( CONDITION ) \
     ::sala::sym::test::check( bool( CONDITION ), #CONDITION, __FILE__, __LINE__ )
 
+#define SYMSALA_CHECK_VARIANT( TYPE, ... ) \
+    ::sala::sym::test::check( ::sala::sym::test::result_is< TYPE >( __VA_ARGS__ ), \
+        #__VA_ARGS__ " holds " #TYPE, __FILE__, __LINE__ )
+
 #define SYMSALA_CHECK_EQUAL( ... ) \
     ::sala::sym::test::check_equal( ::sala::sym::test::Comparison __VA_ARGS__, \
         #__VA_ARGS__, __FILE__, __LINE__ )
@@ -144,5 +155,15 @@ void check_throws( Callback &&callback, const char *expression, const char *file
 #define SYMSALA_CHECK_THROWS_AS( EXCEPTION, ... ) \
     ::sala::sym::test::check_throws< EXCEPTION >( \
         [ & ] { (void) ( __VA_ARGS__ ); }, #__VA_ARGS__, __FILE__, __LINE__ )
+
+template< typename T, typename Variant >
+const T &result_as( const Variant &result )
+{
+    SYMSALA_CHECK_VARIANT( T, result );
+    return std::get< T >( result );
+}
+
+template< typename T, typename Variant >
+const T &result_as( const Variant && ) = delete;
 
 } // namespace sala::sym::test

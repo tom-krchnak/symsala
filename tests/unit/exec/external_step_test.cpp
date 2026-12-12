@@ -28,7 +28,7 @@ SYMSALA_TEST( external_steps_return_continuations_without_applying_executor_poli
             .actual = arms[ 0 ].state,
             .expected = f.state,
         } );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Continue >( arms[ 0 ].result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Continue, arms[ 0 ].result );
         f.check_unhandled( *f.state );
         SYMSALA_CHECK( f.state->external.has_value() );
         SYMSALA_CHECK( sibling.external.has_value() );
@@ -105,7 +105,7 @@ SYMSALA_TEST( external_completion_resets_only_the_successful_continuation )
             .actual = arms.size(),
             .expected = 1u,
         } );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Advance >( arms[ 0 ].result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, arms[ 0 ].result );
         f.check_unhandled( *f.state );
         SYMSALA_CHECK( !f.state->external.has_value() );
         SYMSALA_CHECK( sibling.external.has_value() );
@@ -233,8 +233,8 @@ SYMSALA_TEST( external_symbolic_terminators_preserve_outcome_order_and_fork_hist
             .actual = arms.size(),
             .expected = 2u,
         } );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Continue >( arms[ 0 ].result ) );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Advance >( arms[ 1 ].result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Continue, arms[ 0 ].result );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, arms[ 1 ].result );
         SYMSALA_CHECK_EQUAL( {
             .actual = arms[ 0 ].state,
             .expected = f.state,
@@ -302,9 +302,9 @@ SYMSALA_TEST( external_branch_failures_preserve_the_other_arm )
         } );
         SYMSALA_CHECK( !arms[ 1 - failed ].is_error() );
         if ( failed == 0 )
-            SYMSALA_CHECK( std::holds_alternative< exec::eval::Advance >( arms[ 1 ].result ) );
+            SYMSALA_CHECK_VARIANT( exec::eval::Advance, arms[ 1 ].result );
         else
-            SYMSALA_CHECK( std::holds_alternative< exec::eval::Continue >( arms[ 0 ].result ) );
+            SYMSALA_CHECK_VARIANT( exec::eval::Continue, arms[ 0 ].result );
         f.check_unhandled( *arms[ 0 ].state );
         f.check_unhandled( *arms[ 1 ].state );
         f.check_recovered();
@@ -343,7 +343,7 @@ SYMSALA_TEST( external_late_arm_exceptions_do_not_discard_earlier_outcomes )
             .actual = arms.size(),
             .expected = 2u,
         } );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Continue >( arms[ 0 ].result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Continue, arms[ 0 ].result );
         SYMSALA_CHECK( arms[ 1 ].is_error() );
 
         const auto &error = arms[ 1 ].error().error;
@@ -387,7 +387,7 @@ SYMSALA_TEST( external_unsupported_conversion_preserves_its_valid_sibling )
             .actual = arms[ 0 ].error().error.incomplete().kind,
             .expected = mem::IncompleteKind::Unsupported,
         } );
-        SYMSALA_CHECK( std::holds_alternative< exec::eval::Continue >( arms[ 1 ].result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Continue, arms[ 1 ].result );
         f.check_unhandled( *arms[ 0 ].state );
         f.check_unhandled( *arms[ 1 ].state );
         SYMSALA_CHECK_EQUAL( {

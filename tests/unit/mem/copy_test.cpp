@@ -694,7 +694,7 @@ SYMSALA_TEST( memmove_instruction )
 
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.state->frame().loc.instr,
             .expected = 0u,
@@ -750,7 +750,7 @@ SYMSALA_TEST( instruction_failure )
 
         const auto result = f.evaluator->step( *f.state );
 
-        SYMSALA_CHECK( result_is< exec::eval::Advance >( result ) );
+        SYMSALA_CHECK_VARIANT( exec::eval::Advance, result );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.memory->load( *f.state, address, 8 ).numeral_u64(),
             .expected = 0x0706050403020101ULL,

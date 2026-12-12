@@ -27,21 +27,6 @@ struct SymbolicReallocateFixture : SymbolicBulkFixture
     {
         return MemoryInspection::live_base( state, memory.layout(), base );
     }
-
-    template< typename Check >
-    void check_successes( const mem::Memory::Step< Expr > &step, Check check )
-    {
-        check_partition( step );
-        for ( u64 i = 0; i < step.size(); ++i )
-        {
-            if ( !step[ i ].is_success() )
-                continue;
-
-            path.push_back( step[ i ].guard );
-            check( step[ i ].state(), step[ i ].value() );
-            path.pop_back();
-        }
-    }
 };
 
 } // namespace sala::sym::test

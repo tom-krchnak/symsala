@@ -3,6 +3,7 @@
 #include "mem/fixture/symbolic_pointer.hpp"
 
 #include <algorithm>
+#include <type_traits>
 
 
 namespace sala::sym::test
@@ -18,8 +19,8 @@ struct SymbolicBulkFixture : SymbolicPointerFixture
         return storage( copy ).read( index );
     }
 
-    template< typename Check >
-    void check_successes( const mem::Memory::Step< Unit > &step, Check check )
+    template< typename T, typename Check >
+    void check_successes( const mem::Memory::Step< T > &step, Check check )
     {
         check_partition( step );
 
@@ -29,7 +30,10 @@ struct SymbolicBulkFixture : SymbolicPointerFixture
                 continue;
 
             path.push_back( step[ i ].guard );
-            check( step[ i ].state() );
+            if constexpr ( std::is_same_v< T, Unit > )
+                check( step[ i ].state() );
+            else
+                check( step[ i ].state(), step[ i ].value() );
             path.pop_back();
         }
     }

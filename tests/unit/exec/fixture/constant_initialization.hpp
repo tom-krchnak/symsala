@@ -57,22 +57,7 @@ struct ConstantInitializationFixture : ExecutorFixture
 
     u64 scalar( const Expr &address, u32 bytes ) const
     {
-        const auto base = address.numeral_u64();
-        SYMSALA_CHECK( base.has_value() );
-        SYMSALA_CHECK( bytes <= sizeof( u64 ) );
-
-        const auto &backing = storage( state() );
-        u64 value = 0;
-        for ( u32 i = 0; i < bytes; ++i )
-        {
-            const auto cell = backing.read( *base + i );
-            SYMSALA_CHECK( cell.initialized.is_true() );
-            const auto byte = cell.value.numeral_u64();
-            SYMSALA_CHECK( byte.has_value() );
-            value |= *byte << ( 8 * i );
-        }
-
-        return value;
+        return read_concrete_le( state(), address, bytes );
     }
 };
 

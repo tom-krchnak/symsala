@@ -367,8 +367,7 @@ SYMSALA_TEST( realloc_failure_snapshot )
             }
 
             SYMSALA_CHECK_EQUAL( {
-                .actual = f.memory->load(
-                    *arm.state, old, 4 ).numeral_u64(),
+                .actual = f.memory->load( *arm.state, old, 4 ).numeral_u64(),
                 .expected = 0x12345678u,
             } );
         }

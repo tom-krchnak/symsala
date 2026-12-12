@@ -133,8 +133,7 @@ SYMSALA_TEST( invalid_input_values )
 
     for ( const auto &input : invalid )
     {
-        SYMSALA_CHECK_THROWS_AS( exc::Error,
-            input_decimal( input ) );
+        SYMSALA_CHECK_THROWS_AS( exc::Error, input_decimal( input ) );
     }
 }
 

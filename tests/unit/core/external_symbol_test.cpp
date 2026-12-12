@@ -54,7 +54,9 @@ SYMSALA_TEST( external_symbol_lookup_uses_the_entire_bounded_name )
         std::string name( entry.name );
         const auto length = name.size();
         name.append( suffix );
-        const auto known = describe_external( std::string_view( name ).substr( 0, length ) );
+
+        const auto known_name = std::string_view( name ).substr( 0, length );
+        const auto known = describe_external( known_name );
         const auto unknown = describe_external( name );
 
         SYMSALA_CHECK_EQUAL( {

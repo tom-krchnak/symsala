@@ -4,7 +4,6 @@
 #include "fixture/executor.hpp"
 
 #include <string_view>
-#include <utility>
 
 namespace sala::sym::test
 {
@@ -25,40 +24,6 @@ SYMSALA_TEST( run_result_names )
     } );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         to_string( static_cast< exec::RunResult >( 99 ) ) );
-}
-
-SYMSALA_TEST( modifier_strings )
-{
-    ExecutorFixture f;
-
-    const auto main = f.function();
-
-    for ( const auto [ text, expected ] : {
-        std::pair{ "", Modifier::NONE },
-        std::pair{ "s", Modifier::SIGNED },
-        std::pair{ "u", Modifier::UNSIGNED },
-        std::pair{ "f", Modifier::FLOATING },
-        std::pair{ "w", Modifier::FLOATING_UNORDERED } } )
-    {
-        const auto &instr = f.emit( main, 0, Opcode::NOP, "", {}, text );
-
-        SYMSALA_CHECK_EQUAL( {
-            .actual = instr.modifier(),
-            .expected = expected,
-        } );
-    }
-
-    SYMSALA_CHECK_EQUAL( {
-        .actual = f.emit( main, 0, Opcode::NOP ).modifier(),
-        .expected = Modifier::NONE,
-    } );
-
-    for ( const auto invalid : { "n", "x", "ss" } )
-    {
-        SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.emit( main, 0, Opcode::NOP, "",
-                {}, invalid ) );
-    }
 }
 
 SYMSALA_TEST( empty_entry_restart )

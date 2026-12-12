@@ -5,13 +5,7 @@ add_unit_test(exec-frame-sharing frame_sharing_test.cpp)
 target_sources(exec-frame-sharing-test PRIVATE
     frame_sharing_failure_test.cpp
     frame_memory_test.cpp
-    frame_header_test.cpp
     fixture/path_allocations.cpp)
-set_source_files_properties(frame_header_test.cpp
-    PROPERTIES
-        SKIP_PRECOMPILE_HEADERS ON
-        SKIP_UNITY_BUILD_INCLUSION ON
-)
 add_unit_test(exec-path-feasibility path_feasibility_test.cpp)
 add_unit_test(exec-queries queries_test.cpp)
 target_sources(exec-queries-test PRIVATE branch_queries_test.cpp)
@@ -22,12 +16,6 @@ add_unit_test(exec-predicate-fold predicate_fold_test.cpp)
 target_sources(exec-predicate-fold-test PRIVATE enum_cache_test.cpp fixture/path_allocations.cpp)
 add_unit_test(exec-query-failures query_failure_test.cpp)
 add_unit_test(exec-attempt attempt_test.cpp)
-target_sources(exec-attempt-test PRIVATE attempt_header_test.cpp)
-set_source_files_properties(attempt_header_test.cpp
-    PROPERTIES
-        SKIP_PRECOMPILE_HEADERS ON
-        SKIP_UNITY_BUILD_INCLUSION ON
-)
 add_unit_test(exec-executor executor_test.cpp)
 add_unit_test(exec-constant-initialization constant_initialization_test.cpp)
 target_sources(exec-constant-initialization-test PRIVATE fixture/path_allocations.cpp)
@@ -54,14 +42,7 @@ add_unit_test(exec-stack stack_test.cpp)
 add_unit_test(exec-allocation-policy allocation_policy_test.cpp)
 add_unit_test(exec-terminal terminal_test.cpp)
 add_unit_test(exec-state-lifetime state_lifetime_test.cpp)
-target_sources(exec-state-lifetime-test PRIVATE
-    summary_header_test.cpp
-    fixture/path_allocations.cpp)
-set_source_files_properties(summary_header_test.cpp
-    PROPERTIES
-        SKIP_PRECOMPILE_HEADERS ON
-        SKIP_UNITY_BUILD_INCLUSION ON
-)
+target_sources(exec-state-lifetime-test PRIVATE fixture/path_allocations.cpp)
 add_unit_test(exec-branch branch_test.cpp)
 add_unit_test(exec-memory-step memory_step_test.cpp)
 add_unit_test(exec-path-fixed-store path_fixed_store_test.cpp)

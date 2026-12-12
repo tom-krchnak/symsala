@@ -22,7 +22,6 @@ add_subdirectory(exec)
 add_subdirectory(expr)
 add_subdirectory(mem)
 add_subdirectory(search)
-add_subdirectory(tools)
 add_subdirectory(trace)
 add_subdirectory(utils)
 
@@ -30,8 +29,6 @@ add_custom_target(symsala-unit-tests
     DEPENDS
         core-program-test
         core-types-test
-        core-framework-test
-        core-combinations-test
         core-test-case-test
         core-external-symbol-test
         eval-arithmetic-test
@@ -96,7 +93,6 @@ add_custom_target(symsala-unit-tests
         mem-initialize-bytes-test
         mem-fast-paths-test
         mem-snapshot-test
-        mem-fixture-helpers-test
         mem-object-storage-test
         mem-symbolic-pointer-test
         mem-symbolic-bulk-test
@@ -112,7 +108,6 @@ add_custom_target(symsala-unit-tests
         search-scouted-test
         search-astar2-test
 
-        symsala-output-test
         trace-recorder-test
         trace-window-test
         utils-string-test

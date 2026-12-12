@@ -24,7 +24,7 @@ SYMSALA_TEST( concrete_literal_sizes )
         }
     }
 
-    const auto wide = concat( f.ctx.bv_val( 1, 64 ), f.ctx.bv_val( 0, 64 ) ).simplify();
+    const auto wide = concat( f.ctx.bv_val( 1, 64 ), f.ctx.bv_zero( 64 ) ).simplify();
     const auto before = f.faults.simplifications;
     SYMSALA_CHECK( !mem::ops::concrete( wide ) );
     SYMSALA_CHECK_EQUAL( {
@@ -365,7 +365,7 @@ SYMSALA_TEST( cache_collision_and_validation )
     BackendFaultFixture f;
 
     mem::ArrayStorage storage( f.ctx, 64 );
-    const auto zero = f.ctx.bv_val( 0, 64 );
+    const auto zero = f.ctx.bv_zero( 64 );
     const auto collision = f.ctx.bv_val( 64, 64 );
     storage.write( zero, { f.ctx.bv_val( 17, 8 ), f.ctx.TRUE } );
     storage.write( collision, { f.ctx.bv_val( 42, 8 ), f.ctx.FALSE } );

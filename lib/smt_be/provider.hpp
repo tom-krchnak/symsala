@@ -6,7 +6,6 @@
 #include "smt_be/solver.hpp"
 
 #include <string>
-#include <string_view>
 
 
 namespace sala::sym::smt::backend
@@ -26,9 +25,9 @@ struct Provider
     [[nodiscard]] virtual Expr::Op op( ExprHandle ) const = 0;
 
     [[nodiscard]] virtual ExprHandle boolean( bool ) = 0;
-    [[nodiscard]] virtual ExprHandle numeral( std::string_view decimal, u32 width ) = 0;
+    [[nodiscard]] virtual ExprHandle numeral( const char *decimal, u32 width ) = 0;
     [[nodiscard]] virtual ExprHandle numeral_u64( u64 value, u32 width ) = 0;
-    [[nodiscard]] virtual ExprHandle symbol( std::string_view name, expr::Sort, bool fresh ) = 0;
+    [[nodiscard]] virtual ExprHandle symbol( const char *name, expr::Sort, bool fresh ) = 0;
     [[nodiscard]] virtual ExprHandle rounding( bool nearest ) = 0;
 
     // Operand spans are borrowed for this call only and must not be retained.

@@ -36,7 +36,7 @@ SYMSALA_TEST( array_sorts_and_ops )
 
         const auto x = f.symbolic_pointer();
         const auto y = f.symbolic_pointer();
-        const auto zero = f.ctx.const_array( index, f.ctx.bv_val( 0, 8 ) );
+        const auto zero = f.ctx.const_array( index, f.ctx.bv_zero( 8 ) );
         const auto stored = f.ctx.array_store( zero, x, f.ctx.bv_val( 42, 8 ) );
         const auto expected = ite( x == y, f.ctx.bv_val( 42, 8 ), f.ctx.bv_zero( 8 ) );
 
@@ -66,18 +66,18 @@ SYMSALA_TEST( array_sorts_and_ops )
             .expected = expected
         } );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.ctx.simplify_select( stored, f.ctx.bv_val( 0, 16 ) ) );
+            f.ctx.simplify_select( stored, f.ctx.bv_zero( 16 ) ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.ctx.simplify_select( x, y ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.ctx.array_select( stored, f.ctx.bv_val( 0, 16 ) ) );
+            f.ctx.array_select( stored, f.ctx.bv_zero( 16 ) ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.ctx.array_store( stored, x, f.ctx.bool_val( true ) ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.ctx.array_store( stored, x, f.ctx.bv_val( 0, 16 ) ) );
+            f.ctx.array_store( stored, x, f.ctx.bv_zero( 16 ) ) );
 
         smt::Context other( smt::ProviderKind::Z3 );
-        const auto foreign = other.terms().bv_val( 0, bits );
+        const auto foreign = other.terms().bv_zero( bits );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.ctx.simplify_select( stored, foreign ) );
@@ -170,7 +170,7 @@ SYMSALA_TEST( derived_cache_nonwrapping_ranges_and_selective_fill )
     {
         ArrayStorageFixture f( bits );
         mem::ArrayStorage storage( f.ctx, bits );
-        const auto zero = f.ctx.bv_val( 0, bits );
+        const auto zero = f.ctx.bv_zero( bits );
         const auto end = f.ctx.bv_val( f.memory.layout().max() - 1, bits );
         storage.write( zero, { f.ctx.bv_val( 99, 8 ), f.ctx.TRUE } );
         storage.fill( end, f.ctx.bv_val( 4, bits ), { f.ctx.bv_val( 7, 8 ), f.ctx.FALSE } );
@@ -499,7 +499,7 @@ SYMSALA_TEST( byte_accessors )
         .expected = value,
     } );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
-        mem::Byte( f.ctx.bv_val( 0, 16 ) ) );
+        mem::Byte( f.ctx.bv_zero( 16 ) ) );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         mem::Byte( Expr{} ) );
 }
@@ -788,15 +788,15 @@ SYMSALA_TEST( invalid_input_atomicity )
         f.storage().write( 1, u8( 5 ) );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.storage().read( f.ctx.bv_val( 0, 16 ) ) );
+            f.storage().read( f.ctx.bv_zero( 16 ) ) );
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.storage().write( f.symbolic_pointer(),
-                { f.ctx.bv_val( 0, 16 ), f.ctx.bool_val( true ) } ) );
+                { f.ctx.bv_zero( 16 ), f.ctx.bool_val( true ) } ) );
 
         smt::Context other( smt::ProviderKind::Z3 );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
-            f.storage().write( 1, other.terms().bv_val( 0, 8 ) ) );
+            f.storage().write( 1, other.terms().bv_zero( 8 ) ) );
 
         if ( bits == 32 )
         {

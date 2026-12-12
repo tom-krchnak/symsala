@@ -555,7 +555,7 @@ SYMSALA_TEST( invalid_arguments )
                 old, Expr{} ) );
 
         smt::Context other( smt::ProviderKind::Z3 );
-        const auto foreign = other.terms().bv_val( 0, bits );
+        const auto foreign = other.terms().bv_zero( bits );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.memory.reallocate( std::move( f.state ),

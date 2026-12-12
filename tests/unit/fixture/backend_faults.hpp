@@ -5,7 +5,6 @@
 
 #include <functional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 
@@ -196,7 +195,7 @@ struct FaultProvider final : smt::backend::Provider
     Expr::Op op( smt::ExprHandle expr ) const override { return provider->op( expr ); }
     smt::ExprHandle boolean( bool value ) override { return provider->boolean( value ); }
 
-    smt::ExprHandle numeral( std::string_view value, u32 width ) override
+    smt::ExprHandle numeral( const char *value, u32 width ) override
     {
         return provider->numeral( value, width );
     }
@@ -206,7 +205,7 @@ struct FaultProvider final : smt::backend::Provider
         return provider->numeral_u64( value, width );
     }
 
-    smt::ExprHandle symbol( std::string_view name, expr::Sort sort, bool fresh ) override
+    smt::ExprHandle symbol( const char *name, expr::Sort sort, bool fresh ) override
     {
         return provider->symbol( name, sort, fresh );
     }

@@ -5,8 +5,6 @@
 #include "expr/op.hpp"
 #include "expr/sort.hpp"
 
-#include <string_view>
-
 
 
 
@@ -53,10 +51,10 @@ public:
     Expr bv_zero( u32 width );
     Expr bv_one( u32 width );
     Expr bv_ones( u32 width );
-    Expr bv_val( std::string_view decimal, unsigned width );
+    Expr bv_val( const char *decimal, unsigned width );
 
-    Expr named( std::string_view name, Sort sort );
-    Expr fresh( std::string_view prefix, Sort sort );
+    Expr named( const char *name, Sort sort );
+    Expr fresh( const char *prefix, Sort sort );
 
     Expr rne();
     Expr rtz();

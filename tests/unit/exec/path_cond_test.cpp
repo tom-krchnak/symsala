@@ -222,7 +222,7 @@ SYMSALA_TEST( invalid_constraints )
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         f.path.add( Expr{} ) );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
-        f.path.add( f.ctx.bv_val( 0, 8 ) ) );
+        f.path.add( f.ctx.bv_zero( 8 ) ) );
     SYMSALA_CHECK_EQUAL( {
         .actual = f.path.constraints().size(),
         .expected = 1u,

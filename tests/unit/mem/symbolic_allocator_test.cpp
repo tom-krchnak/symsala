@@ -595,11 +595,11 @@ SYMSALA_TEST( initialized_concrete_extent )
             {
                 f.check_equivalent( {
                     .actual = first.value,
-                    .expected = f.ctx.bv_val( 0, 8 ),
+                    .expected = f.ctx.bv_zero( 8 ),
                 } );
                 f.check_equivalent( {
                     .actual = second.value,
-                    .expected = f.ctx.bv_val( 0, 8 ),
+                    .expected = f.ctx.bv_zero( 8 ),
                 } );
             }
             else

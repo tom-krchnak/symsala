@@ -238,7 +238,7 @@ SYMSALA_TEST( symbolic_byte_values )
         const auto expected = f.load( src, 8 );
 
         f.copy( dst, src, 8 );
-        f.store( src, f.ctx.bv_val( 0, 64 ) );
+        f.store( src, f.ctx.bv_zero( 64 ) );
 
         SYMSALA_CHECK_EXPR( f.solvers, {
             .actual = f.load( dst, 8 ),
@@ -555,7 +555,7 @@ SYMSALA_TEST( invalid_expressions )
                 Expr{}, f.pointer( 0 ), mem::OverlapPolicy::Allow ) );
 
         smt::Context other( smt::ProviderKind::Z3 );
-        const auto foreign = other.terms().bv_val( 0, bits );
+        const auto foreign = other.terms().bv_zero( bits );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.memory.copy( std::move( f.state ), foreign,

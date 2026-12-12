@@ -553,7 +553,7 @@ SYMSALA_TEST( invalid_assumptions )
     QueriesFixture f;
     smt::Context other( smt::ProviderKind::Z3 );
 
-    for ( const auto &assumption : { Expr{}, f.ctx.bv_val( 0, 8 ),
+    for ( const auto &assumption : { Expr{}, f.ctx.bv_zero( 8 ),
         other.terms().bool_val( true ) } )
     {
         const std::array invalid{ assumption };

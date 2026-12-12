@@ -7,6 +7,7 @@
 #include <array>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 namespace sala::sym::test
@@ -223,6 +224,48 @@ SYMSALA_TEST( named_symbols )
         other.terms().named( "value", other.terms().bv_sort( 32 ) ) ) );
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         f.ctx.named( "foreign", other.terms().bv_sort( 32 ) ) );
+}
+
+SYMSALA_TEST( text_buffers_need_only_outlive_the_call )
+{
+    ExprHelpersFixture f;
+    const auto sort = f.ctx.bv_sort( 32 );
+    Expr literal, named, first, second;
+    {
+        const std::string_view text = "18446744073709551616:ignored";
+        std::string decimal( text.substr( 0, text.find( ':' ) ) );
+        std::string name = "transient_symbol";
+
+        literal = f.ctx.bv_val( decimal.c_str(), 128 );
+        named = f.ctx.named( name.c_str(), sort );
+        first = f.ctx.fresh( name.c_str(), sort );
+        second = f.ctx.fresh( name.c_str(), sort );
+
+        decimal.assign( decimal.size(), '0' );
+        name.assign( name.size(), 'x' );
+    }
+
+    SYMSALA_CHECK_EQUAL( {
+        .actual = literal.numeral_string(),
+        .expected = "18446744073709551616",
+    } );
+    SYMSALA_CHECK( named.identical( f.ctx.named( "transient_symbol", sort ) ) );
+    SYMSALA_CHECK( first.str().starts_with( "transient_symbol" ) );
+    SYMSALA_CHECK( second.str().starts_with( "transient_symbol" ) );
+    SYMSALA_CHECK( !first.identical( second ) );
+}
+
+SYMSALA_TEST( text_arguments_distinguish_empty_strings_from_null_pointers )
+{
+    ExprHelpersFixture f;
+    const auto sort = f.ctx.bv_sort( 8 );
+
+    SYMSALA_CHECK_THROWS_AS( exc::Assert, f.ctx.bv_val( nullptr, 8 ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Assert, f.ctx.named( nullptr, sort ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Assert, f.ctx.fresh( nullptr, sort ) );
+
+    SYMSALA_CHECK( f.ctx.named( "", sort ).identical( f.ctx.named( "", sort ) ) );
+    SYMSALA_CHECK( !f.ctx.fresh( "", sort ).identical( f.ctx.fresh( "", sort ) ) );
 }
 
 SYMSALA_TEST( expression_display )
@@ -486,7 +529,7 @@ SYMSALA_TEST( equality_and_identity )
     SYMSALA_CHECK( !a.identical( Expr{} ) );
 
     smt::Context other( smt::ProviderKind::Z3 );
-    SYMSALA_CHECK( !a.identical( other.terms().bv_val( 0, 8 ) ) );
+    SYMSALA_CHECK( !a.identical( other.terms().bv_zero( 8 ) ) );
 }
 
 SYMSALA_TEST( ite_arrays_and_concat )

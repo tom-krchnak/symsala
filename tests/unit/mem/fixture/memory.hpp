@@ -47,7 +47,7 @@ struct MemoryFixture : MemoryInspection
         return MemoryInspection::live_base( source, memory.layout(), base );
     }
 
-    Expr symbolic_pointer( std::string_view name = "address" )
+    Expr symbolic_pointer( const char *name = "address" )
     {
         return test::symbolic_pointer( ctx, memory.layout(), name );
     }

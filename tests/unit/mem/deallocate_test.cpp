@@ -270,7 +270,7 @@ SYMSALA_TEST( symbolic_and_malformed_addresses )
         } );
 
         const auto unsupported_step_2 = f.memory.deallocate(
-            std::move( f.state ), f.ctx.bv_val( 0, bits == 32 ? 64 : 32 ) );
+            std::move( f.state ), f.ctx.bv_zero( bits == 32 ? 64 : 32 ) );
 
         f.check_incomplete( {
             .step = unsupported_step_2,
@@ -293,7 +293,7 @@ SYMSALA_TEST( invalid_expressions )
         MemoryFixture f( bits );
 
         smt::Context other( smt::ProviderKind::Z3 );
-        const auto foreign = other.terms().bv_val( 0, bits );
+        const auto foreign = other.terms().bv_zero( bits );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.memory.deallocate( std::move( f.state ), Expr{} ) );

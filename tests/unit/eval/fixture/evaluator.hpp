@@ -24,7 +24,7 @@ struct EvaluatorFixture : MemoryInspection
         return test::pointer_bytes( config.layout.ptr_bits );
     }
 
-    Expr symbolic_pointer( std::string_view name = "address" )
+    Expr symbolic_pointer( const char *name = "address" )
     {
         return test::symbolic_pointer( ctx, config.layout, name );
     }

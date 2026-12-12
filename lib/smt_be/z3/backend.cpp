@@ -93,12 +93,13 @@ struct Z3_Backend final : backend::Provider
         return own( value ? Z3_mk_true( _ctx ) : Z3_mk_false( _ctx ) );
     }
 
-    ExprHandle numeral( std::string_view decimal, u32 width ) override
+    ExprHandle numeral( const char *decimal, u32 width ) override
     {
+        ASSERT( decimal, "decimal text must not be null" );
         ASSERT( width != 0 );
 
         auto sort = Z3_mk_bv_sort( _ctx, width );
-        return own( Z3_mk_numeral( _ctx, decimal.data(), sort ) );
+        return own( Z3_mk_numeral( _ctx, decimal, sort ) );
     }
 
     ExprHandle numeral_u64( u64 value, u32 width ) override
@@ -109,14 +110,15 @@ struct Z3_Backend final : backend::Provider
         return own( Z3_mk_unsigned_int64( _ctx, value, sort ) );
     }
 
-    ExprHandle symbol( std::string_view name, Expr::Sort sort, bool fresh ) override
+    ExprHandle symbol( const char *name, Expr::Sort sort, bool fresh ) override
     {
+        ASSERT( name, "symbol name must not be null" );
         Z3_sort native = native_sort( sort );
 
         if ( fresh )
-            return own( Z3_mk_fresh_const( _ctx, name.data(), native ) );
+            return own( Z3_mk_fresh_const( _ctx, name, native ) );
 
-        auto symbol = Z3_mk_string_symbol( _ctx, name.data() );
+        auto symbol = Z3_mk_string_symbol( _ctx, name );
         return own( Z3_mk_const( _ctx, symbol, native ) );
     }
 

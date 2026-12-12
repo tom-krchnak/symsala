@@ -286,7 +286,7 @@ SYMSALA_TEST( symbolic_and_malformed_ranges )
         } );
 
         const auto unsupported_step_3 = f.memory.symbolize(
-            std::move( f.state ), f.ctx.bv_val( 0, bits + 8 ), f.pointer( 0 ) );
+            std::move( f.state ), f.ctx.bv_zero( bits + 8 ), f.pointer( 0 ) );
 
         f.check_incomplete( {
             .step = unsupported_step_3,
@@ -298,7 +298,7 @@ SYMSALA_TEST( symbolic_and_malformed_ranges )
                 Expr{}, f.pointer( 0 ) ) );
 
         smt::Context other( smt::ProviderKind::Z3 );
-        const auto foreign = other.terms().bv_val( 0, bits );
+        const auto foreign = other.terms().bv_zero( bits );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.memory.symbolize( std::move( f.state ), address, foreign ) );
@@ -380,7 +380,7 @@ SYMSALA_TEST( path_isolation )
         const auto child_value = MemoryFixture::accept( child,
             f.memory.load( std::move( child ), address, f.load_spec( 4 ) ) );
 
-        check_can_differ( f, child_value, f.ctx.bv_val( 0, 32 ) );
+        check_can_differ( f, child_value, f.ctx.bv_zero( 32 ) );
 
         SYMSALA_CHECK_EQUAL( {
             .actual = f.load( address, 4 ).numeral_u64(),
@@ -402,7 +402,7 @@ SYMSALA_TEST( copied_value_independence )
 
         const auto old = f.load( src, 4 );
         f.copy( dst, src, 4 );
-        f.fill( src, f.ctx.bv_val( 0, 8 ), 4 );
+        f.fill( src, f.ctx.bv_zero( 8 ), 4 );
 
         SYMSALA_CHECK_EXPR( f.solvers, {
             .actual = f.load( dst, 4 ),

@@ -4,7 +4,7 @@
 #include "core/layout.hpp"
 #include "core/statistics.hpp"
 
-#include <string_view>
+#include <string>
 
 
 namespace sala::sym::test
@@ -24,7 +24,7 @@ void for_pointer_widths( Callback &&callback )
 }
 
 inline Expr symbolic_pointer( Expr::Context &ctx, TargetLayout layout,
-    std::string_view name = "address" )
+    const char *name = "address" )
 {
     return ctx.fresh( name, ctx.bv_sort( layout.ptr_bits ) );
 }

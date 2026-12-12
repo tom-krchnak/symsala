@@ -605,7 +605,7 @@ SYMSALA_TEST( symbolic_low_bit_access )
         load_spec.access.value_bits = 1;
         load_spec.access.sub_byte = mem::SubBytePolicy::LowBit;
         load_spec.enable = enable;
-        load_spec.fallback = f.ctx.bv_val( 0, 1 );
+        load_spec.fallback = f.ctx.bv_zero( 1 );
 
         const auto value = MemoryFixture::accept( enabled.state(),
             f.memory.load( std::move( enabled.state() ), address, load_spec ) );
@@ -1041,7 +1041,7 @@ SYMSALA_TEST( enable_and_fallback_types )
                 {
                     Expr{},
                     f.ctx.bool_val( false ),
-                    f.ctx.bv_val( 0, 8 ),
+                    f.ctx.bv_zero( 8 ),
                 };
 
             for_subtests( combinations( fallback_cases ),
@@ -1053,12 +1053,12 @@ SYMSALA_TEST( enable_and_fallback_types )
             } );
         } );
 
-        load_spec.fallback = other.terms().bv_val( 0, 32 );
+        load_spec.fallback = other.terms().bv_zero( 32 );
 
         SYMSALA_CHECK_THROWS_AS( exc::Error,
             f.memory.load( std::move( f.state ), address, load_spec ) );
 
-        load_spec.fallback = f.ctx.bv_val( 0, 32 );
+        load_spec.fallback = f.ctx.bv_zero( 32 );
 
         const std::array invalid_enable_cases =
             {

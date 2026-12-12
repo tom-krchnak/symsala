@@ -10,10 +10,8 @@ struct AllocationPolicyFixture : EvaluatorFixture
 {
     explicit AllocationPolicyFixture( unsigned bits,
         AllocFail policy = AllocFail::MayFail )
-        : EvaluatorFixture( { test::pointer_bytes( bits ), 4 }, {}, bits )
-    {
-        config.alloc_failure = policy;
-    }
+        : EvaluatorFixture( { test::pointer_bytes( bits ), 4 }, {}, bits, {}, policy )
+    {}
 
     Expr live_base( const exec::State &state, const Expr &base )
     {

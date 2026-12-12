@@ -51,6 +51,29 @@ SYMSALA_TEST( empty_entry_restart )
     } );
 }
 
+SYMSALA_TEST( temporary_configuration_survives_restarts )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        ExecutorFixture f( bits );
+        f.cover_error_call();
+        const auto main = f.function();
+        const auto target = f.function( "reach_error" );
+        f.emit( main, 0, Opcode::CALL, "f", { target } );
+        f.emit( main, 0, Opcode::RET );
+        f.emit( target, 0, Opcode::RET );
+
+        exec::Executor executor( Program( f.program ), ExecConfig( f.config ) );
+        for ( unsigned run = 0; run < 2; ++run )
+        {
+            SYMSALA_CHECK_EQUAL( {
+                .actual = executor.run(),
+                .expected = exec::RunResult::Covered,
+            } );
+        }
+    } );
+}
+
 SYMSALA_TEST( nonzero_entry_index )
 {
     for_pointer_widths( [ & ]( u32 bits )

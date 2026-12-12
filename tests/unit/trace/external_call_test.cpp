@@ -18,14 +18,15 @@ SYMSALA_TEST( synchronous_external_effects_preserve_publication_and_terminal_cur
     {
         ExternalCallTraceFixture f( bits, name );
         f.config.search.strategy = strategy;
+        f.config.trace.file = f.files.path / "trace.jsonl";
         const bool allocates = std::string_view( name ) == "calloc";
         const auto expected_status = allocates || std::string_view( name ) == "exit"
             ? exec::State::Status::Completed : exec::State::Status::Aborted;
 
         for_subtests( combinations( runs ),
-            [ & ]( u32 run )
+            [ & ]( u32 )
         {
-            f.config.trace.file = f.files.path / ( std::to_string( run ) + ".jsonl" );
+            std::filesystem::remove( f.config.trace.file );
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.run(),
                 .expected = exec::RunResult::Exhausted,

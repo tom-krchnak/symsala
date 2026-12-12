@@ -69,7 +69,7 @@ private:
 
     const ConcreteTestCase *_forced = nullptr;
     Program _program;
-    const ExecConfig &_config;
+    const ExecConfig _config;
 
     Statistics _stats;
     Analysis _analysis;

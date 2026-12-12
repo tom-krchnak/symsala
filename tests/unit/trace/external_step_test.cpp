@@ -23,10 +23,10 @@ SYMSALA_TEST( external_continuations_are_published_at_the_call_until_completion 
         f.external( "reach_error" );
         f.config.search.strategy = strategy;
 
-        for_subtests( combinations( runs ), [ & ]( u32 run )
+        f.config.trace.file = f.files.path / "external.jsonl";
+        for_subtests( combinations( runs ), [ & ]( u32 )
         {
-            f.config.trace.file = f.files.path
-                / ( "external-" + std::to_string( run ) + ".jsonl" );
+            std::filesystem::remove( f.config.trace.file );
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.run(),
                 .expected = exec::RunResult::Exhausted,
@@ -116,10 +116,10 @@ SYMSALA_TEST( external_forks_publish_ordered_continuation_and_advance_outcomes )
         f.external( "reach_error" );
         f.config.search.strategy = strategy;
 
-        for_subtests( combinations( runs ), [ & ]( u32 run )
+        f.config.trace.file = f.files.path / "fork.jsonl";
+        for_subtests( combinations( runs ), [ & ]( u32 )
         {
-            f.config.trace.file = f.files.path
-                / ( "fork-" + std::to_string( run ) + ".jsonl" );
+            std::filesystem::remove( f.config.trace.file );
             SYMSALA_CHECK_EQUAL( {
                 .actual = f.run(),
                 .expected = exec::RunResult::Exhausted,

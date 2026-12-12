@@ -17,7 +17,7 @@ Executor::Executor( Program program, const ExecConfig &config,
     StateManager::ReleaseObserver before_release )
     : _program( std::move( program ) )
     , _config( verify_config( config, _program ) )
-    , _analysis( config.analysis )
+    , _analysis( _config.analysis )
     , _smt( _config.solver.provider )
     , _ctx( _smt.terms() )
     , _states( _stats.exec, std::move( before_release ) )

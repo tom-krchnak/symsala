@@ -335,8 +335,7 @@ SYMSALA_TEST( external_call_query_failures_preserve_other_allocation_arms )
     for_subtests( combinations( pointer_widths, failed_arms, stages, kinds ),
         [ & ]( u32 bits, u32 failed, QueryStage stage, auto kind )
     {
-        ExternalCallFixture f( bits );
-        f.config.alloc_failure = AllocFail::MayFail;
+        ExternalCallFixture f( bits, AllocFail::MayFail );
         f.fail_at( stage, kind );
         f.faults.skip = failed;
 
@@ -368,8 +367,7 @@ SYMSALA_TEST( external_call_late_pointer_store_failure_retains_earlier_advance )
     for_subtests( combinations( pointer_widths, kinds ),
         [ & ]( u32 bits, auto kind )
     {
-        ExternalCallFixture f( bits );
-        f.config.alloc_failure = AllocFail::MayFail;
+        ExternalCallFixture f( bits, AllocFail::MayFail );
         const auto buffer = f.allocate( 2 * bits / 8 );
         const auto choose = f.ctx.fresh( "destination", f.ctx.bool_sort() );
         const auto destination = ite( choose, buffer, buffer + f.pointer( bits / 8 ) );

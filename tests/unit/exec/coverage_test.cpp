@@ -44,8 +44,9 @@ SYMSALA_TEST( direct_target )
             .expected = 0u,
         } );
 
-        // Re-running resets coverage and does not retain a stale hit.
+        // A new executor applies the modified coverage target.
         f.cover_error_call( "other" );
+        f.executor.reset();
 
         const auto run_result_2 = f.run();
 
@@ -217,23 +218,23 @@ SYMSALA_TEST( analysis_snapshots )
 
     SYMSALA_CHECK_EQUAL( {
         .actual = run_result_2,
-        .expected = AnalysisResult::Incomplete,
+        .expected = AnalysisResult::Covered,
     } );
     SYMSALA_CHECK_EQUAL( {
         .actual = analysis.request().coverage().target,
-        .expected = "other",
+        .expected = "reach_error",
     } );
     SYMSALA_CHECK_EQUAL( {
         .actual = analysis.result(),
-        .expected = AnalysisResult::Incomplete,
+        .expected = AnalysisResult::Covered,
     } );
-    SYMSALA_CHECK( !analysis.coverage_hit() );
+    SYMSALA_CHECK( analysis.coverage_hit() );
 
     f.config.analysis = Coverage{ Coverage::Kind::Branches, {} };
     SYMSALA_CHECK_THROWS_AS( exc::Unsupported,
-        f.run() );
-    SYMSALA_CHECK( !analysis.has_result() );
-    SYMSALA_CHECK( !analysis.coverage_hit() );
+        exec::Executor( Program( f.program ), f.config ) );
+    SYMSALA_CHECK( analysis.has_result() );
+    SYMSALA_CHECK( analysis.coverage_hit() );
 }
 
 SYMSALA_TEST( confirmed_hit )

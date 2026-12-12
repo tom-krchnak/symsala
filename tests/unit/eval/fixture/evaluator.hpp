@@ -45,11 +45,13 @@ struct EvaluatorFixture : MemoryInspection
 
     EvaluatorFixture( il< u64 > local_sizes = {},
             il< il< u8 > > constants = {}, unsigned pointer_bits = 64,
-            ptr< smt::backend::Provider > provider = {} )
+            ptr< smt::backend::Provider > provider = {},
+            AllocFail alloc_failure = AllocFail::Never )
         : owner( provider ? std::move( provider ) : smt::make_z3() )
     {
         program.set_num_cpu_bits( pointer_bits );
         config.layout.ptr_bits = pointer_bits;
+        config.alloc_failure = alloc_failure;
         program.set_entry_function( 0 );
         add_function( local_sizes );
 

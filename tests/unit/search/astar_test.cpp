@@ -539,6 +539,7 @@ SYMSALA_TEST( short_target_path )
 
     const auto dfs_steps = f.executor->statistics().eval.instructions;
     f.config.search.strategy = search::Strategy::AStar;
+    f.executor.reset();
 
     const auto run_result_2 = f.run();
 

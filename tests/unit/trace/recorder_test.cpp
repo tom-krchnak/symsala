@@ -205,40 +205,32 @@ SYMSALA_TEST( trace_observers_reset_cleanly_between_runs )
 {
     TraceFixture f;
     f.enable();
-    const auto first = f.config.trace.file;
+    const auto file = f.config.trace.file;
     auto executor = f.plain_executor();
+    f.config.trace.file = f.files.path / "unused.jsonl";
 
-    SYMSALA_CHECK_EQUAL( {
-        .actual = executor.run(),
-        .expected = exec::RunResult::Exhausted,
-    } );
-    const auto original = read_text( first );
-    f.config.trace.file.clear();
-    SYMSALA_CHECK_EQUAL( {
-        .actual = executor.run(),
-        .expected = exec::RunResult::Exhausted,
-    } );
-    SYMSALA_CHECK( !executor.trace_error() );
-    SYMSALA_CHECK_EQUAL( {
-        .actual = read_text( first ),
-        .expected = original,
-    } );
-    f.config.trace.file = f.files.path / "second.jsonl";
-    SYMSALA_CHECK_EQUAL( {
-        .actual = executor.run(),
-        .expected = exec::RunResult::Exhausted,
-    } );
-    const auto records = f.records();
-    SYMSALA_CHECK( trace_type( records.front(), "run_begin" ) );
-    SYMSALA_CHECK_EQUAL( {
-        .actual = trace_count( records, "state_created" ),
-        .expected = 1u,
-    } );
-    SYMSALA_CHECK_EQUAL( {
-        .actual = trace_count( records, "fork" ),
-        .expected = 1u,
-    } );
-    SYMSALA_CHECK( !executor.trace_error() );
+    for ( unsigned run = 0; run < 3; ++run )
+    {
+        std::filesystem::remove( file );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = executor.run(),
+            .expected = exec::RunResult::Exhausted,
+        } );
+
+        const auto records = trace_records( file );
+        SYMSALA_CHECK( trace_type( records.front(), "run_begin" ) );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = trace_count( records, "state_created" ),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = trace_count( records, "fork" ),
+            .expected = 1u,
+        } );
+        SYMSALA_CHECK( !executor.trace_error() );
+    }
+
+    SYMSALA_CHECK( !std::filesystem::exists( f.config.trace.file ) );
 }
 
 SYMSALA_TEST( trace_records_dfs_and_astar_coverage_without_policy_changes )

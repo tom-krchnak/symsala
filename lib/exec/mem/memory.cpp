@@ -1,5 +1,4 @@
 #include "exec/mem/memory.hpp"
-#include "core/config.hpp"
 #include "exec/mem/transition.hpp"
 #include "exec/query/queries.hpp"
 #include "expr/context.hpp"
@@ -22,7 +21,7 @@ QueryResult< bool > MemoryAccess::prove_on_path( const State &state,
 MemoryAccess::MemoryAccess( const ExecConfig &config,
         Expr::Context &context, StateManager &states, Queries &queries )
     : _config( config )
-    , _memory( make_ptr< mem::Memory >( context, config.layout ) )
+    , _memory( make_ptr< mem::Memory >( context, _config.layout ) )
     , _states( states )
     , _queries( queries )
 {

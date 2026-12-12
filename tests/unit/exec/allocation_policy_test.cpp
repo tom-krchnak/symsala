@@ -18,6 +18,53 @@ SYMSALA_TEST( policy_modes )
     } );
 }
 
+SYMSALA_TEST( temporary_memory_configuration_keeps_heap_policy )
+{
+    const std::array policies = { AllocFail::Never, AllocFail::MayFail };
+
+    for_subtests( combinations( pointer_widths, policies ),
+        [ & ]( u32 bits, AllocFail policy )
+    {
+        AllocationPolicyFixture f( bits, policy );
+        exec::MemoryAccess memory( ExecConfig( f.config ), f.ctx, f.states, f.queries );
+        auto &state = f.states.create( memory.initial() );
+
+        const auto arms = memory.allocate_heap( state, { .size = f.extent( 4 ) } );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = policy == AllocFail::Never ? 1u : 2u,
+        } );
+        f.check_partition( {}, arms );
+        for ( const auto &arm : arms )
+            SYMSALA_CHECK( arm.result.has_value() );
+    } );
+}
+
+SYMSALA_TEST( configuration_changes_do_not_reconfigure_memory )
+{
+    const std::array policies = { AllocFail::Never, AllocFail::MayFail };
+
+    for_subtests( combinations( pointer_widths, policies ),
+        [ & ]( u32 bits, AllocFail policy )
+    {
+        AllocationPolicyFixture f( bits, policy );
+        f.config.alloc_failure = policy == AllocFail::Never
+            ? AllocFail::MayFail : AllocFail::Never;
+        const auto path = f.state->path_cond;
+
+        const auto arms = f.heap( *f.state, f.extent( 4 ) );
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = arms.size(),
+            .expected = policy == AllocFail::Never ? 1u : 2u,
+        } );
+        f.check_partition( path.constraints(), arms );
+        for ( const auto &arm : arms )
+            SYMSALA_CHECK( arm.result.has_value() );
+    } );
+}
+
 SYMSALA_TEST( heap_success_and_null )
 {
     const std::array size_cases = { 0u, 4u };

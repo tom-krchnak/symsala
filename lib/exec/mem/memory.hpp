@@ -1,10 +1,9 @@
 #pragma once
 
+#include "core/config.hpp"
 #include "exec/state.hpp"
 #include "exec/query/result.hpp"
 #include "utils/expected.hpp"
-
-namespace sala::sym { struct ExecConfig; }
 
 namespace sala::sym::exec
 {
@@ -89,7 +88,7 @@ struct MemoryAccess
 
 private:
 
-    const ExecConfig &_config;
+    const ExecConfig _config;
     ptr< mem::Memory > _memory;
     StateManager &_states;
     Queries &_queries;

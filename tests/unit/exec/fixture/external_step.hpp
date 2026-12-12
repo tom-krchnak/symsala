@@ -24,8 +24,8 @@ enum class ExternalStepCase
 
 struct ExternalStepFixture : QueryFailureFixture
 {
-    explicit ExternalStepFixture( u32 bits )
-        : config{ .layout = { .ptr_bits = bits } }
+    explicit ExternalStepFixture( u32 bits, AllocFail alloc_failure = AllocFail::Never )
+        : config{ .layout = { .ptr_bits = bits }, .alloc_failure = alloc_failure }
         , memory( config, ctx, states, queries )
     {
         state = &states.create( memory.initial() );

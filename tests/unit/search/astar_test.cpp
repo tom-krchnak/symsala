@@ -1,5 +1,6 @@
 #include "framework.hpp"
 #include "fixture/search.hpp"
+#include "exec/fixture/executor.hpp"
 #include "search/target_distances.hpp"
 #include "search/progress_astar.hpp"
 
@@ -503,7 +504,7 @@ SYMSALA_TEST( infinite_distance )
 
 SYMSALA_TEST( short_target_path )
 {
-    SearchFixture f;
+    ExecutorFixture f;
 
     const auto main = f.function( "main", { 4, 8 } );
     const auto nondet = f.function( "__VERIFIER_nondet_uint", {}, { 8 } );
@@ -563,7 +564,7 @@ SYMSALA_TEST( short_target_path )
 
 SYMSALA_TEST( missing_target )
 {
-    SearchFixture f;
+    ExecutorFixture f;
 
     const auto main = f.function( "main", { 4, 8 } );
     const auto nondet = f.function( "__VERIFIER_nondet_uint", {}, { 8 } );
@@ -622,7 +623,7 @@ SYMSALA_TEST( missing_target )
 
 SYMSALA_TEST( target_requirement )
 {
-    SearchFixture f;
+    ExecutorFixture f;
 
     const auto main = f.function();
     f.emit( main, 0, Opcode::RET );

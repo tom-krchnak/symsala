@@ -37,7 +37,7 @@ SYMSALA_TEST( trace_materializes_only_the_bounded_variable_prefix )
         const auto shared = f.target.mem;
         const auto *backing = &mem::memory_data( std::as_const( f.target.mem ) );
 
-        trace::Recorder recorder( f.config.trace, program, "dfs" );
+        trace::Recorder recorder( f.config, program, "dfs" );
         SYMSALA_CHECK_EQUAL( {
             .actual = f.bindings->materialized_count(),
             .expected = 0u
@@ -151,7 +151,7 @@ SYMSALA_TEST( trace_capture_respects_definition_and_binding_counts )
 
         f.enable( 100, 64 );
         Program program( f.program );
-        trace::Recorder recorder( f.config.trace, program, "dfs" );
+        trace::Recorder recorder( f.config, program, "dfs" );
 
         recorder.selected( f.target, 0 );
         recorder.finish( "exhausted", Statistics{} );
@@ -195,7 +195,7 @@ SYMSALA_TEST( symbolic_trace_addresses_consume_only_the_variable_budget )
         f.bindings->set_local( 0, f.ctx.fresh( "address", f.ctx.bv_sort( bits ) ) );
         f.enable( 100, 1 );
         Program program( f.program );
-        trace::Recorder recorder( f.config.trace, program, "dfs" );
+        trace::Recorder recorder( f.config, program, "dfs" );
 
         recorder.selected( f.target, 0 );
         recorder.selected( f.target, 0 );
@@ -244,7 +244,7 @@ SYMSALA_TEST( trace_without_page_backing_leaves_bindings_lazy )
 
         f.enable( 100, 64 );
         Program program( f.program );
-        trace::Recorder recorder( f.config.trace, program, "dfs" );
+        trace::Recorder recorder( f.config, program, "dfs" );
 
         recorder.selected( f.target, 0 );
         recorder.finish( "exhausted", Statistics{} );
@@ -274,9 +274,9 @@ SYMSALA_TEST( skipped_and_post_budget_trace_events_leave_bindings_lazy )
         const std::vector< u64 > sizes( 1024, 1 );
         TraceCaptureFixture f( bits, sizes, sizes );
         f.enable( 1, 64 );
-        f.config.trace.skip_events = skip ? 1 : 0;
+        f.config.skip_events = skip ? 1 : 0;
         Program program( f.program );
-        trace::Recorder recorder( f.config.trace, program, "dfs" );
+        trace::Recorder recorder( f.config, program, "dfs" );
         if ( !skip )
         {
             exec::State empty( 1, {} );

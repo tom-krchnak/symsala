@@ -5,6 +5,7 @@
 #include "sala/streaming_utils.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory_inspection.hpp"
+#include "fixture/program_builder.hpp"
 
 #include <initializer_list>
 #include <string_view>
@@ -14,7 +15,7 @@
 namespace sala::sym::test
 {
 
-struct ExecutorFixture : MemoryInspection
+struct ExecutorFixture : ProgramBuilder, MemoryInspection
 {
     struct InspectingExecutor : exec::Executor
     {
@@ -53,124 +54,11 @@ struct ExecutorFixture : MemoryInspection
         config.analysis = Coverage{ Coverage::Kind::ErrorCall, std::move( target ) };
     }
 
-    struct Operand
-    {
-        u32 index;
-        Descriptor descriptor;
-    };
-
     explicit ExecutorFixture( unsigned bits = 64 )
+        : ProgramBuilder( bits )
     {
-        program.set_num_cpu_bits( bits );
-        program.set_entry_function( 1 );
         config.layout.ptr_bits = bits;
         config.output.enabled = false;
-        auto &init = program.push_back_function( sala::Program::static_initializer_name() );
-        init.push_back_basic_block().push_back_instruction().set_opcode( Opcode::RET );
-    }
-
-    u32 function( const std::string &name = "main",
-        std::initializer_list< u64 > locals = {}, std::initializer_list< u64 > params = {} )
-    {
-        const bool initializer = name == sala::Program::static_initializer_name();
-        const auto index = initializer
-            ? 0u
-            : static_cast< u32 >( program.functions().size() );
-
-        auto &function = initializer
-            ? program.function_ref( 0 )
-            : program.push_back_function( name );
-
-        if ( initializer )
-        {
-            function = sala::Function{};
-            function.set_program( &program );
-            function.set_index( index );
-        }
-
-        function.set_name( name );
-        function.push_back_basic_block();
-        if ( name == "main" )
-            program.set_entry_function( index );
-
-        for ( const auto bytes : locals )
-            function.push_back_local_variable().set_num_bytes( bytes );
-
-        for ( const auto bytes : params )
-            function.push_back_parameter().set_num_bytes( bytes );
-
-        return index;
-    }
-
-    u32 block( u32 function )
-    {
-        auto &f = program.function_ref( function );
-        const auto index = static_cast< u32 >( f.basic_blocks().size() );
-        f.push_back_basic_block();
-        return index;
-    }
-
-    u32 constant( u64 value, u32 bytes )
-    {
-        SYMSALA_CHECK( bytes <= sizeof( value ) );
-        const auto index = static_cast< u32 >( program.constants().size() );
-        auto &constant = program.push_back_constant();
-        for ( u32 i = 0; i < bytes; ++i )
-            constant.push_back_byte( static_cast< u8 >( value >> ( 8 * i ) ) );
-        return index;
-    }
-
-    u32 global( u64 bytes )
-    {
-        const auto index = static_cast< u32 >( program.static_variables().size() );
-        program.push_back_static_variable().set_num_bytes( bytes );
-        return index;
-    }
-
-    Instr &emit( u32 function, u32 block, Opcode opcode,
-        std::string_view descriptors = {}, std::initializer_list< u32 > operands = {},
-        std::string_view modifier = {} )
-    {
-        SYMSALA_CHECK_EQUAL( {
-            .actual = descriptors.size(),
-            .expected = operands.size(),
-        } );
-
-        Modifier mod = Modifier::NONE;
-        if ( modifier == "s" )
-            mod = Modifier::SIGNED;
-        else if ( modifier == "u" )
-            mod = Modifier::UNSIGNED;
-        else if ( modifier == "f" )
-            mod = Modifier::FLOATING;
-        else if ( modifier == "w" )
-            mod = Modifier::FLOATING_UNORDERED;
-        else if ( !modifier.empty() )
-            throw ERROR( "invalid test instruction modifier" );
-
-        auto &instr = program.function_ref( function ).basic_block_ref( block )
-            .push_back_instruction();
-        instr.set_opcode( opcode );
-        instr.set_modifier( mod );
-
-        u32 i = 0;
-        for ( const auto operand : operands )
-        {
-            Descriptor descriptor;
-            switch ( descriptors[ i++ ] )
-            {
-                case 's': descriptor = Descriptor::STATIC;    break;
-                case 'l': descriptor = Descriptor::LOCAL;     break;
-                case 'p': descriptor = Descriptor::PARAMETER; break;
-                case 'c': descriptor = Descriptor::CONSTANT;  break;
-                case 'f': descriptor = Descriptor::FUNCTION;  break;
-                default: throw ERROR( "invalid test operand descriptor" );
-            }
-
-            instr.push_back_operand( operand, descriptor );
-        }
-
-        return instr;
     }
 
     u32 expect_equal( u32 function, u32 source, Operand value, u64 expected, u32 bytes )
@@ -334,7 +222,6 @@ struct ExecutorFixture : MemoryInspection
         } );
     }
 
-    sala::Program program;
     ExecConfig config;
     ptr< InspectingExecutor > executor;
 };

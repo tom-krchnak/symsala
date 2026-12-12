@@ -1,5 +1,5 @@
 #include "framework.hpp"
-#include "fixture/search.hpp"
+#include "exec/fixture/executor.hpp"
 #include "search/bfs.hpp"
 
 
@@ -66,7 +66,7 @@ SYMSALA_TEST( bfs_start_replaces_pending_states )
 
 SYMSALA_TEST( bfs_runs_without_a_property )
 {
-    SearchFixture f;
+    ExecutorFixture f;
     const auto main = f.function();
     f.emit( main, 0, Opcode::RET );
     f.config.search.strategy = search::Strategy::BFS;

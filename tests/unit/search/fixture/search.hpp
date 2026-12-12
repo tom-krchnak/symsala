@@ -1,6 +1,8 @@
 #pragma once
 
-#include "exec/fixture/executor.hpp"
+#include "fixture/program_builder.hpp"
+#include "exec/state.hpp"
+#include "search/search.hpp"
 
 #include <chrono>
 
@@ -15,18 +17,8 @@ struct DispatchClock
     static time_point now() { return time; }
 };
 
-struct SearchFixture : ExecutorFixture
+struct SearchFixture : ProgramBuilder
 {
-    void successors( u32 function, u32 block,
-        std::initializer_list< u32 > targets )
-    {
-        auto &function_ref = program.function_ref( function );
-        auto &source = function_ref.basic_block_ref( block );
-
-        for ( const auto target : targets )
-            source.push_back_successor( target );
-    }
-
     exec::State pending( u32 id,
         std::initializer_list< ProgramLocation > locations )
     {

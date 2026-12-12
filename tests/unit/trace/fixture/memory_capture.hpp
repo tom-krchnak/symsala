@@ -1,6 +1,10 @@
 #pragma once
 
-#include "trace/fixture/trace.hpp"
+#include "fixture/directory.hpp"
+#include "fixture/memory_inspection.hpp"
+#include "fixture/program_builder.hpp"
+#include "trace/fixture/records.hpp"
+#include "trace/recorder.hpp"
 #include "mem/memory.hpp"
 
 
@@ -17,26 +21,31 @@ struct TraceCaptureCase
     u32 captured_parameters;
 };
 
-struct TraceCaptureFixture : TraceFixture
+struct TraceCaptureFixture : ProgramBuilder, MemoryInspection
 {
     TraceCaptureFixture( u32 bits, const std::vector< u64 > &locals,
         const std::vector< u64 > &parameters )
-        : TraceFixture( bits )
+        : ProgramBuilder( bits )
         , owner( smt::ProviderKind::Z3 )
         , ctx( owner.terms() )
         , memory( ctx, TargetLayout{ .ptr_bits = bits } )
         , target( 0, memory.initial() )
     {
-        function_index = function( "capture" );
-        auto &definition = program.function_ref( function_index );
-        for ( const auto size : locals )
-            definition.push_back_local_variable().set_num_bytes( size );
-        for ( const auto size : parameters )
-            definition.push_back_parameter().set_num_bytes( size );
-
+        function_index = append_function( program, "capture", locals, parameters );
         emit( function_index, 0, Opcode::RET );
         bind( locals.size(), parameters.size() );
     }
+
+    void enable( u64 limit = 10000, u32 memory_bytes = 0 )
+    {
+        config = {
+            .file = files.path / "trace.jsonl",
+            .max_events = limit,
+            .memory_bytes = memory_bytes
+        };
+    }
+
+    TraceRecords records() const { return trace_records( config.file ); }
 
     static u64 base( u64 index ) { return 1 + index * 1024; }
 
@@ -53,7 +62,7 @@ struct TraceCaptureFixture : TraceFixture
             storage( target ).write( base( i ), u8( 0x80 + i ) );
 
         bindings->bind_concrete( std::move( bases ), parameters,
-            ctx.bv_zero( config.layout.ptr_bits ) );
+            ctx.bv_zero( memory.layout().ptr_bits ) );
         target.frames.clear();
         target.frames.push_back( exec::Frame{
             .loc = { function_index, 0, 0 },
@@ -61,6 +70,9 @@ struct TraceCaptureFixture : TraceFixture
             .bindings = bindings
         } );
     }
+
+    trace::Config config;
+    TemporaryDirectory files;
 
     smt::Context owner;
     Expr::Context &ctx;

@@ -1,5 +1,5 @@
 #include "framework.hpp"
-#include "fixture/program.hpp"
+#include "fixture/program_builder.hpp"
 #include "utils/string.hpp"
 
 #include <type_traits>
@@ -13,8 +13,10 @@ SYMSALA_CHECK_TYPE( const sala::Function &, std::declval< Program >().entry() );
 SYMSALA_TEST( assertion_error_type )
 {
     ASSERT( true );
+
     int evaluations = 0;
     ASSERT( ++evaluations == 1 );
+
     SYMSALA_CHECK_EQUAL( {
         .actual = evaluations,
         .expected = 1,
@@ -58,7 +60,7 @@ SYMSALA_TEST( source_ownership )
 {
     const auto build = []
     {
-        ProgramFixture f;
+        ProgramBuilder f;
 
         f.program.set_entry_function( f.function() );
         return Program( std::move( f.program ) );
@@ -76,7 +78,7 @@ SYMSALA_TEST( source_ownership )
     } );
     SYMSALA_CHECK( &copy.entry() != &program.entry() );
 
-    ProgramFixture f;
+    ProgramBuilder f;
 
     f.program.set_entry_function( f.function() );
     const Program owned( f.program );
@@ -90,7 +92,7 @@ SYMSALA_TEST( source_ownership )
 
 SYMSALA_TEST( reserved_initializer )
 {
-    ProgramFixture f;
+    ProgramBuilder f;
 
     f.function( "helper" );
     const auto main = f.function();
@@ -124,7 +126,7 @@ SYMSALA_TEST( reserved_initializer )
 
 SYMSALA_TEST( readonly_lookup )
 {
-    ProgramFixture f;
+    ProgramBuilder f;
 
     const auto main = f.function();
     f.program.function_ref( main ).push_back_basic_block()
@@ -134,7 +136,9 @@ SYMSALA_TEST( readonly_lookup )
     const auto &function = program.function( main );
     const auto &block = function.basic_blocks()[ 1 ];
     const auto &instr = block.instructions()[ 0 ];
+
     const ProgramLocation loc{ .func = main, .block = 1, .instr = 0 };
+
     SYMSALA_CHECK_EQUAL( {
         .actual = &program.block( loc ),
         .expected = &block,
@@ -147,7 +151,7 @@ SYMSALA_TEST( readonly_lookup )
 
 SYMSALA_TEST( invalid_navigation )
 {
-    ProgramFixture f;
+    ProgramBuilder f;
 
     const auto main = f.function();
     f.program.set_entry_function( 9 );
@@ -171,7 +175,7 @@ SYMSALA_TEST( invalid_navigation )
 
 SYMSALA_TEST( owned_collections )
 {
-    ProgramFixture f;
+    ProgramBuilder f;
 
     f.program.push_back_constant().push_back_byte( 42 );
     f.program.push_back_static_variable().set_num_bytes( 8 );
@@ -195,7 +199,7 @@ SYMSALA_TEST( operand_sizes )
         Descriptor::CONSTANT, Descriptor::FUNCTION
     };
 
-    ProgramFixture f;
+    ProgramBuilder f;
 
     const auto main = f.function();
     f.program.function_ref( main ).push_back_local_variable().set_num_bytes( 7 );
@@ -239,7 +243,7 @@ SYMSALA_TEST( invalid_operands )
         Descriptor::CONSTANT, Descriptor::FUNCTION
     };
 
-    ProgramFixture f;
+    ProgramBuilder f;
 
     const auto main = f.function();
     auto &instruction = f.program.function_ref( main )

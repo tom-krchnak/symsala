@@ -8,6 +8,7 @@
 #include "exec/query/queries.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/memory_inspection.hpp"
+#include "fixture/program_builder.hpp"
 #include "fixture/solver.hpp"
 
 #include <initializer_list>
@@ -24,7 +25,10 @@ bool result_is( const exec::eval::Result &result )
 
 struct EvaluatorFixture : MemoryInspection
 {
-    u64 pointer_bytes() const { return test::pointer_bytes( config.layout.ptr_bits ); }
+    u64 pointer_bytes() const
+    {
+        return test::pointer_bytes( config.layout.ptr_bits );
+    }
 
     Expr symbolic_pointer( std::string_view name = "address" )
     {
@@ -40,18 +44,14 @@ struct EvaluatorFixture : MemoryInspection
     using Modifier   = sala::Instruction::Modifier;
     using Descriptor = sala::Instruction::Descriptor;
 
-    struct Operand
-    {
-        u32 index;
-        Descriptor descriptor;
-    };
+    using Operand = ProgramOperand;
 
     template< typename T >
     using il = std::initializer_list< T >;
 
     EvaluatorFixture( il< u64 > local_sizes = {},
-        il< il< u8 > > constants = {}, unsigned pointer_bits = 64,
-        ptr< smt::backend::Provider > provider = {} )
+            il< il< u8 > > constants = {}, unsigned pointer_bits = 64,
+            ptr< smt::backend::Provider > provider = {} )
         : owner( provider ? std::move( provider ) : smt::make_z3() )
     {
         program.set_num_cpu_bits( pointer_bits );
@@ -74,6 +74,7 @@ struct EvaluatorFixture : MemoryInspection
 
             const auto address = allocate( bytes.size(), mem::StorageDuration::Global );
             bindings->constants.push_back( address );
+
             u64 offset = 0;
             for ( const auto byte : bytes )
             {
@@ -81,21 +82,15 @@ struct EvaluatorFixture : MemoryInspection
                 memory->store( *state, pointer, 1, ctx.bv_val( byte, 8 ) );
             }
         }
+
         state->global_bindings = std::move( bindings );
     }
 
     u32 add_function( il< u64 > local_sizes = {}, il< u64 > parameter_sizes = {} )
     {
         const auto index = static_cast< u32 >( program.functions().size() );
-        auto &function = program.push_back_function( "function_" + std::to_string( index ) );
-        function.push_back_basic_block();
-
-        for ( const auto size : local_sizes )
-            function.push_back_local_variable().set_num_bytes( size );
-        for ( const auto size : parameter_sizes )
-            function.push_back_parameter().set_num_bytes( size );
-
-        return index;
+        return append_function( program, "function_" + std::to_string( index ),
+            local_sizes, parameter_sizes );
     }
 
     void enter( u32 function_index )
@@ -128,16 +123,8 @@ struct EvaluatorFixture : MemoryInspection
     Instr &add( Opcode opcode, il< Operand > operands = {},
         Modifier modifier = Modifier::NONE, u32 block_id = 0 )
     {
-        auto &function = program.function_ref( state->frame().loc.func );
-        auto &block = function.basic_block_ref( block_id );
-        auto &instr = block.push_back_instruction();
-
-        instr.set_opcode( opcode );
-        instr.set_modifier( modifier );
-        for ( const auto operand : operands )
-            instr.push_back_operand( operand.index, operand.descriptor );
-
-        return instr;
+        return append_instruction( program, state->frame().loc.func,
+            block_id, opcode, operands, modifier );
     }
 
     void add_unary( Opcode opcode, u32 destination, u32 source, Modifier modifier )
@@ -154,17 +141,12 @@ struct EvaluatorFixture : MemoryInspection
 
     u32 add_block()
     {
-        auto &function = program.function_ref( state->frame().loc.func );
-        const auto index = static_cast< u32 >( function.basic_blocks().size() );
-        function.push_back_basic_block();
-        return index;
+        return append_block( program, state->frame().loc.func );
     }
 
     void successors( u32 block, il< u32 > values )
     {
-        auto &function = program.function_ref( state->frame().loc.func );
-        for ( const auto value : values )
-            function.basic_block_ref( block ).push_back_successor( value );
+        add_successors( program, state->frame().loc.func, block, values );
     }
 
     void pc( u32 block, u32 instr )

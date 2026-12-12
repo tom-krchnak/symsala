@@ -56,15 +56,6 @@ struct PredicateFoldFixture : NondetMemoryFixture
         return id;
     }
 
-    void successors( u32 function, u32 block, std::initializer_list< u32 > edges )
-    {
-        for ( auto edge : edges )
-        {
-            program.function_ref( function ).basic_block_ref( block )
-                .push_back_successor( edge );
-        }
-    }
-
     // Caller slots: data[ 2 ], data pointer, result, result pointer, input A,
     // input B, expected result, comparison scratch.
     u32 caller( bool initialized = true )

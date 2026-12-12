@@ -1,6 +1,7 @@
 #pragma once
 
 #include "search/fixture/search.hpp"
+#include "core/config.hpp"
 
 
 namespace sala::sym::test

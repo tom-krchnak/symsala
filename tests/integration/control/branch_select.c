@@ -1,5 +1,6 @@
 // RUN: %symsala_case --source "%s" --work-dir "%t/dfs" --expect covered
 // RUN: %symsala_case --search astar --source "%s" --work-dir "%t/astar" --expect covered
+// RUN: %symsala_case --fold-branches --source "%s" --work-dir "%t/folded" --expect covered
 
 extern _Bool __VERIFIER_nondet_bool(void);
 volatile unsigned int error_marker;

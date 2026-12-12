@@ -162,8 +162,17 @@ def run_case(args):
     execute([tools / "sala2sala", "--input", raw, "--output", optimized],
         work, "sala2sala", args.timeout, deadline)
 
+    optimizations = []
+    if args.finite_input:
+        optimizations.append("--finite-input")
+    if args.fold_branches:
+        optimizations.append("--fold-branches")
+    if args.testcomp:
+        optimizations.append("--testcomp")
+
     stdout, stderr = execute([
         executor,
+        *optimizations,
         "--search", args.search,
         "--property", prop,
         "--generate-tests",
@@ -231,6 +240,9 @@ def main():
     parser.add_argument("--expect-generation-failure")
     parser.add_argument("--search", choices=("dfs", "bfs", "astar", "astar2",
         "scout:dfs,astar", "scout:greedy,astar"), default="dfs")
+    parser.add_argument("--finite-input", action="store_true")
+    parser.add_argument("--fold-branches", action="store_true")
+    parser.add_argument("--testcomp", action="store_true")
     parser.add_argument("--stderr-contains")
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--testcoca-timeout", type=float, default=120)

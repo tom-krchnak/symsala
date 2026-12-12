@@ -99,8 +99,8 @@ opt< FiniteTrial > try_finite_input( Program &program, const ExecConfig &config 
 #ifdef __linux__
 
     verify_config( config, program );
-    const bool eligible = config.analysis.cover_error_call() && !config.trace.enabled()
-        && config.alloc_failure == AllocFail::Never;
+    const bool eligible = config.finite_input && config.analysis.cover_error_call()
+        && !config.trace.enabled() && config.alloc_failure == AllocFail::Never;
     if ( !eligible )
         return {};
 

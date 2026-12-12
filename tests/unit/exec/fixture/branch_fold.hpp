@@ -8,7 +8,11 @@ namespace sala::sym::test
 
 struct BranchFoldFixture : FloatingConversionFixture
 {
-    using FloatingConversionFixture::FloatingConversionFixture;
+    explicit BranchFoldFixture( unsigned bits = 64 )
+        : FloatingConversionFixture( bits )
+    {
+        config.fold_branches = true;
+    }
 
     struct Shape
     {

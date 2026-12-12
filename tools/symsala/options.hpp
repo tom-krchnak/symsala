@@ -23,7 +23,9 @@ inline const char *usage()
         "                       scout:dfs,astar, or scout:greedy,astar\n"
         "                       A* modes require an error-call property; astar is always plain A*\n"
         "                       Scouts run first for 75s or 2000000 selections, then hand off to A*\n"
-        "                       On Linux, eligible error-call runs try bounded scalar input loops first\n"
+        "  --finite-input       Try bounded finite-input search before execution (Linux; opt-in)\n"
+        "  --fold-branches      Fold eligible branch regions during execution (opt-in)\n"
+        "  --testcomp           Enable --finite-input and --fold-branches\n"
         "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
         "  --trace file         Write an exclusive-create bounded diagnostic JSONL trace\n"
         "  --trace-events N     Payload event limit, 1..1000000 (default: 10000)\n"
@@ -49,6 +51,8 @@ struct Options
     unsigned data_bits = 0;
 
     bool generate_tests = false;
+    bool finite_input = false;
+    bool fold_branches = false;
     bool verbose = false;
     bool help = false;
 };
@@ -150,6 +154,15 @@ inline Options parse_options( int argc, char **argv )
         }
         else if ( arg == "--generate-tests" )
             opts.generate_tests = true;
+        else if ( arg == "--finite-input" )
+            opts.finite_input = true;
+        else if ( arg == "--fold-branches" )
+            opts.fold_branches = true;
+        else if ( arg == "--testcomp" )
+        {
+            opts.finite_input = true;
+            opts.fold_branches = true;
+        }
         else if ( arg == "--verbose" )
             opts.verbose = true;
         else if ( arg == "--help" )

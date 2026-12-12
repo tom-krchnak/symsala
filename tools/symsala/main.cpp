@@ -33,6 +33,8 @@ bool run( const Options &opts )
 
     ExecConfig config;
     config.layout.ptr_bits = program.num_cpu_bits();
+    config.finite_input = opts.finite_input;
+    config.fold_branches = opts.fold_branches;
     if ( !opts.search.empty() )
         config.search.strategy = search::parse_strategy( opts.search );
 

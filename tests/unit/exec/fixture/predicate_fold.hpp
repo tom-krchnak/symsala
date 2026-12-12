@@ -12,7 +12,11 @@ namespace sala::sym::test
 
 struct PredicateFoldFixture : NondetMemoryFixture
 {
-    using NondetMemoryFixture::NondetMemoryFixture;
+    explicit PredicateFoldFixture( unsigned bits = 64 )
+        : NondetMemoryFixture( bits )
+    {
+        config.fold_branches = true;
+    }
 
     enum class Kind
     {

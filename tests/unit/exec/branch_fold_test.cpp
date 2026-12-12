@@ -60,6 +60,25 @@ SYMSALA_TEST( bounded_direct_object_loads_preserve_execution_and_astar_depth )
     } );
 }
 
+SYMSALA_TEST( branch_folding_is_opt_in )
+{
+    for_pointer_widths( [ & ]( u32 bits )
+    {
+        BranchFoldFixture f( bits );
+        f.config.fold_branches = ExecConfig{}.fold_branches;
+        f.diamond();
+
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.run(),
+            .expected = exec::RunResult::Exhausted,
+        } );
+        SYMSALA_CHECK_EQUAL( {
+            .actual = f.executor->num_states(),
+            .expected = 2u,
+        } );
+    } );
+}
+
 SYMSALA_TEST( scalar_diamonds )
 {
     struct Case

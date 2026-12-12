@@ -37,7 +37,8 @@ struct ExecConfig
     SolverConfig solver;
 
     AllocFail alloc_failure = AllocFail::Never;
-    bool fold_branches = true;
+    bool finite_input = false;
+    bool fold_branches = false;
 
     output::Config output;
     trace::Config trace;

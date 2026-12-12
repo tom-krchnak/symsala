@@ -96,6 +96,12 @@ SYMSALA_TEST( scalar_diamonds )
             0x12345678abcdef80, 0x123456780102037f, 0xabcdef80, 0x0102037f },
         Case{ "i2p", Opcode::I2P, Modifier::UNSIGNED, 4, 8,
             0xabcdef80, 0x0102037f, 0xabcdef80, 0x0102037f },
+        Case{ "signed p2i widens without sign extension", Opcode::P2I, Modifier::SIGNED, 4, 8,
+            0x80000000, 0xffffffff, 0x80000000, 0xffffffff },
+        Case{ "signed i2p widens without sign extension", Opcode::I2P, Modifier::SIGNED, 4, 8,
+            0x80000000, 0xffffffff, 0x80000000, 0xffffffff },
+        Case{ "same-width p2i", Opcode::P2I, Modifier::SIGNED, 4, 4,
+            0x80000000, 0xffffffff, 0x80000000, 0xffffffff },
     };
     const std::array modes = { false, true };
 

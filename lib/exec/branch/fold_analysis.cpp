@@ -1,4 +1,5 @@
 #include "exec/branch/fold_analysis.hpp"
+#include "exec/branch/fold_checks.hpp"
 #include "core/external_symbol.hpp"
 
 #include <algorithm>
@@ -20,27 +21,6 @@ bool fold_block( const sala::BasicBlock &block )
         && instructions.back().descriptors().empty();
 
     return valid;
-}
-
-u32 fold_arity( Opcode opcode )
-{
-    switch ( opcode )
-    {
-        case Opcode::COPY:
-        case Opcode::EXTEND:
-        case Opcode::TRUNCATE:
-        case Opcode::P2I:
-        case Opcode::I2P:
-            return 2;
-        case Opcode::AND:
-        case Opcode::OR:
-        case Opcode::XOR:
-        case Opcode::SHL:
-        case Opcode::SHR:
-            return 3;
-        default:
-            return 0;
-    }
 }
 
 } // namespace
@@ -327,7 +307,7 @@ bool BranchFoldAnalysis::valid_instruction( u32 function, const Instr &instr ) c
 {
     const auto &f = _program.function( function );
     const auto local_count = f.local_variables().size();
-    const auto arity = fold_arity( instr.opcode() );
+    const auto arity = fold::value_arity( instr.opcode() );
 
     const bool invalid = arity == 0 || instr.operands().size() != arity
         || instr.descriptors().size() != arity

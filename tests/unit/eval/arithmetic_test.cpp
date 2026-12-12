@@ -2,6 +2,7 @@
 #include "fixture/combinations.hpp"
 #include "fixture/helpers.hpp"
 #include "fixture/evaluator.hpp"
+#include "fixture/native.hpp"
 #include "utils.hpp"
 
 #include <limits>
@@ -237,6 +238,44 @@ SYMSALA_TEST( wide_concrete_fallback )
     SYMSALA_CHECK_EXPR( f.solvers, {
         .actual = actual,
         .expected = expected,
+    } );
+}
+
+SYMSALA_TEST( symbolic_integer_operations )
+{
+    struct Case
+    {
+        Opcode opcode;
+        bool comparison = false;
+    };
+    const std::array cases = {
+        Case{ Opcode::ADD }, Case{ Opcode::SUB }, Case{ Opcode::MUL },
+        Case{ Opcode::AND }, Case{ Opcode::OR }, Case{ Opcode::XOR },
+        Case{ Opcode::SHL }, Case{ Opcode::SHR },
+        Case{ Opcode::EQUAL, true }, Case{ Opcode::UNEQUAL, true },
+        Case{ Opcode::LESS, true }, Case{ Opcode::LESS_EQUAL, true },
+        Case{ Opcode::GREATER, true }, Case{ Opcode::GREATER_EQUAL, true }
+    };
+    const std::array widths = { 8u, 128u };
+    const std::array modifiers = { s_mod, u_mod };
+
+    for_subtests( combinations( cases, widths, modifiers ),
+        [ & ]( const Case &test, u32 width, Modifier modifier )
+    {
+        const u64 bytes = width / 8;
+        EvaluatorFixture f{ { bytes, bytes, test.comparison ? 1 : bytes } };
+        const auto left = f.ctx.fresh( "left", f.ctx.bv_sort( width ) );
+        const auto right = f.ctx.fresh( "right", f.ctx.bv_sort( width ) );
+
+        f.set_local( 0, left );
+        f.set_local( 1, right );
+        f.add_binary( test.opcode, 2, 0, 1, modifier );
+
+        SYMSALA_CHECK_EXPR( f.solvers, {
+            .actual = f.evaluate( 2 ),
+            .expected = NativeFixture::reference( test.opcode,
+                modifier == s_mod, left, right ),
+        } );
     } );
 }
 

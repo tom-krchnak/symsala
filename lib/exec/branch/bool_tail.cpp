@@ -2,6 +2,7 @@
 #include "exec/branch/fold_checks.hpp"
 #include "exec/branch/fold_memory.hpp"
 #include "exec/branch/folder.hpp"
+#include "exec/eval/pure.hpp"
 #include "expr/context.hpp"
 
 #include <algorithm>
@@ -166,15 +167,10 @@ struct BooleanEvaluation
             case Opcode::COPY:
                 break;
             case Opcode::EXTEND:
-            {
-                value = i.modifier() == Modifier::SIGNED
-                    ? sext( *source, bytes * 8 - source->width() )
-                    : zext( *source, bytes * 8 - source->width() );
-                break;
-            }
             case Opcode::TRUNCATE:
             {
-                value = source->extract( bytes * 8 - 1, 0 );
+                value = eval::resize( *source, bytes * 8,
+                    i.modifier() == Modifier::SIGNED );
                 break;
             }
             case Opcode::EQUAL:
@@ -187,9 +183,8 @@ struct BooleanEvaluation
                 if ( !rhs )
                     return false;
 
-                const auto condition = i.opcode() == Opcode::EQUAL
-                    ? ( *source == *rhs )
-                    : ( *source != *rhs );
+                const auto condition = eval::integer_compare(
+                    i.opcode(), false, *source, *rhs );
 
                 value = ite( condition, _ctx.bv_one( 8 ),
                     _ctx.bv_zero( 8 ) ).simplify();

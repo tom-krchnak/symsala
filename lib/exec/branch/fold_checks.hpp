@@ -9,6 +9,27 @@
 namespace sala::sym::exec::fold
 {
 
+inline u32 value_arity( Opcode opcode )
+{
+    switch ( opcode )
+    {
+        case Opcode::COPY:
+        case Opcode::EXTEND:
+        case Opcode::TRUNCATE:
+        case Opcode::P2I:
+        case Opcode::I2P:
+            return 2;
+        case Opcode::AND:
+        case Opcode::OR:
+        case Opcode::XOR:
+        case Opcode::SHL:
+        case Opcode::SHR:
+            return 3;
+        default:
+            return 0;
+    }
+}
+
 inline bool has_arity( const Instr &instr, u64 count )
 {
     ASSERT( instr.operands().size() == instr.descriptors().size(),

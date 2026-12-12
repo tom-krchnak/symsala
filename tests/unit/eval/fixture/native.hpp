@@ -8,7 +8,7 @@ namespace sala::sym::test
 
 struct NativeFixture : ExprHelpersFixture
 {
-    Expr reference( Opcode opcode, bool sign, const Expr &a, const Expr &b )
+    static Expr reference( Opcode opcode, bool sign, const Expr &a, const Expr &b )
     {
         switch ( opcode )
         {
@@ -38,8 +38,9 @@ struct NativeFixture : ExprHelpersFixture
         }
     }
 
-    Expr predicate( const Expr &condition )
+    static Expr predicate( const Expr &condition )
     {
+        auto &ctx = condition.ctx();
         return ite( condition, ctx.bv_one( 8 ), ctx.bv_zero( 8 ) );
     }
 

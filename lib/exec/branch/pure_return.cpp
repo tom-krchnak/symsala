@@ -2,6 +2,7 @@
 #include "exec/branch/fold_checks.hpp"
 #include "exec/branch/fold_memory.hpp"
 #include "exec/branch/folder.hpp"
+#include "exec/eval/pure.hpp"
 #include "expr/context.hpp"
 
 #include <algorithm>
@@ -244,38 +245,21 @@ class PureEvaluation
                 return ( source + *rhs * *stride ).simplify();
             }
             case Opcode::ADD:
-                return source + *rhs;
             case Opcode::SUB:
-                return source - *rhs;
             case Opcode::MUL:
-                return source * *rhs;
             case Opcode::AND:
-                return source & *rhs;
             case Opcode::OR:
-                return source | *rhs;
             case Opcode::XOR:
-                return source ^ *rhs;
             case Opcode::SHL:
-                return shl( source, *rhs );
             case Opcode::SHR:
-                return sign ? ashr( source, *rhs ) : lshr( source, *rhs );
+                return eval::integer_binary( i.opcode(), sign, source, *rhs );
             case Opcode::EQUAL:
-                condition = source == *rhs;
-                break;
             case Opcode::UNEQUAL:
-                condition = source != *rhs;
-                break;
             case Opcode::LESS:
-                condition = sign ? slt( source, *rhs ) : ult( source, *rhs );
-                break;
             case Opcode::LESS_EQUAL:
-                condition = sign ? sle( source, *rhs ) : ule( source, *rhs );
-                break;
             case Opcode::GREATER:
-                condition = sign ? sgt( source, *rhs ) : ugt( source, *rhs );
-                break;
             case Opcode::GREATER_EQUAL:
-                condition = sign ? sge( source, *rhs ) : uge( source, *rhs );
+                condition = eval::integer_compare( i.opcode(), sign, source, *rhs );
                 break;
             default:
                 return {};
@@ -308,14 +292,11 @@ class PureEvaluation
             value = load( *source, bytes, env );
         else if ( op == Opcode::COPY )
             ;
-        else if ( op == Opcode::EXTEND )
+        else if ( op == Opcode::EXTEND || op == Opcode::TRUNCATE )
         {
-            value = i.modifier() == Modifier::SIGNED
-                ? sext( *source, bytes * 8 - source->width() )
-                : zext( *source, bytes * 8 - source->width() );
+            value = eval::resize( *source, bytes * 8,
+                i.modifier() == Modifier::SIGNED );
         }
-        else if ( op == Opcode::TRUNCATE )
-            value = source->extract( bytes * 8 - 1, 0 );
         else
             value = calculate( i, *source, env );
 

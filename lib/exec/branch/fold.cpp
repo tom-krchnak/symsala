@@ -1,4 +1,6 @@
 #include "exec/branch/folder.hpp"
+#include "exec/branch/fold_checks.hpp"
+#include "exec/eval/pure.hpp"
 #include "expr/context.hpp"
 
 #include <algorithm>
@@ -7,31 +9,6 @@
 
 namespace sala::sym::exec
 {
-namespace
-{
-
-u32 fold_arity( Opcode opcode )
-{
-    switch ( opcode )
-    {
-        case Opcode::COPY:
-        case Opcode::EXTEND:
-        case Opcode::TRUNCATE:
-        case Opcode::P2I:
-        case Opcode::I2P:
-            return 2;
-        case Opcode::AND:
-        case Opcode::OR:
-        case Opcode::XOR:
-        case Opcode::SHL:
-        case Opcode::SHR:
-            return 3;
-        default:
-            return 0;
-    }
-}
-
-} // namespace
 
 opt< Expr > BranchFolder::fold_value( const State &state, const Instr &instr,
     view< Temporary > temporaries, std::vector< FoldInput > &inputs )
@@ -89,7 +66,7 @@ opt< Expr > BranchFolder::fold_value( const State &state, const Instr &instr,
     const auto width = source->width();
     const auto opcode = instr.opcode();
 
-    if ( fold_arity( opcode ) == 3 )
+    if ( fold::value_arity( opcode ) == 3 )
     {
         const auto rhs = read( 2 );
         const bool invalid_widths = !rhs || width != target
@@ -97,19 +74,8 @@ opt< Expr > BranchFolder::fold_value( const State &state, const Instr &instr,
         if ( invalid_widths )
             return {};
 
-        switch ( opcode )
-        {
-            case Opcode::AND: return *source & *rhs;
-            case Opcode::OR:  return *source | *rhs;
-            case Opcode::XOR: return *source ^ *rhs;
-            case Opcode::SHL: return shl( *source, *rhs );
-            case Opcode::SHR:
-            {
-                return instr.modifier() == Modifier::SIGNED
-                    ? ashr( *source, *rhs ) : lshr( *source, *rhs );
-            }
-            default: UNREACHABLE();
-        }
+        return eval::integer_binary( opcode,
+            instr.modifier() == Modifier::SIGNED, *source, *rhs );
     }
 
     const bool invalid_resize = ( opcode == Opcode::COPY && target != width )
@@ -118,19 +84,9 @@ opt< Expr > BranchFolder::fold_value( const State &state, const Instr &instr,
     if ( invalid_resize )
         return {};
 
-    if ( target < width )
-        return source->extract( target - 1, 0 );
-
-    if ( target > width )
-    {
-        const bool sign = opcode == Opcode::EXTEND
-            && instr.modifier() == Modifier::SIGNED;
-        return sign
-            ? sext( *source, target - width )
-            : zext( *source, target - width );
-    }
-
-    return *source;
+    const bool sign_extend = opcode == Opcode::EXTEND
+        && instr.modifier() == Modifier::SIGNED;
+    return eval::resize( *source, target, sign_extend );
 }
 
 opt< PreparedFold > BranchFolder::prepare_diamond(

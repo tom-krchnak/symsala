@@ -1,6 +1,7 @@
 #include "exec/eval/eval.hpp"
 #include "exec/attempt.hpp"
 #include "exec/eval/native.hpp"
+#include "exec/eval/pure.hpp"
 #include "expr/context.hpp"
 
 #include <algorithm>
@@ -483,19 +484,7 @@ Expr Evaluator::conversion( const State &state,
     if ( auto converted = native_resize( value, target, sign_extend ) )
         return *converted;
 
-    Expr converted = value;
-    if ( target < source )
-    {
-        converted = extract( value, target - 1, 0 );
-    }
-    else if ( target > source )
-    {
-        converted = sign_extend
-            ? sext( value, target - source )
-            : zext( value, target - source );
-    }
-
-    return converted.simplify();
+    return resize( value, target, sign_extend ).simplify();
 }
 
 void Evaluator::evaluate( State &state,
@@ -527,8 +516,7 @@ void Evaluator::evaluate( State &state,
         save( value.value() );
     };
 
-    using Binary = Expr ( * )( const Expr &, const Expr & );
-    auto binary = [ & ]( Binary operation )
+    auto binary = [ & ]
     {
         check_widths( v[ 0 ], v[ 1 ] );
         if ( floating )
@@ -536,7 +524,7 @@ void Evaluator::evaluate( State &state,
         else if ( auto value = native_binary( opcode, sign, v[ 0 ], v[ 1 ] ) )
             save( *value );
         else
-            save( operation( v[ 0 ], v[ 1 ] ).simplify() );
+            save( integer_binary( opcode, sign, v[ 0 ], v[ 1 ] ).simplify() );
     };
 
     auto predicate = [ & ]( const Expr &condition )
@@ -547,7 +535,7 @@ void Evaluator::evaluate( State &state,
         save( ite( condition, _ctx.bv_one( 8 ), _ctx.bv_zero( 8 ) ).simplify() );
     };
 
-    auto compare = [ & ]( Binary operation )
+    auto compare = [ & ]
     {
         check_widths( v[ 0 ], v[ 1 ] );
         if ( !floating )
@@ -562,7 +550,7 @@ void Evaluator::evaluate( State &state,
 
         predicate( floating
             ? floating_compare( instr, v[ 0 ], v[ 1 ] )
-            : operation( v[ 0 ], v[ 1 ] ) );
+            : integer_compare( opcode, sign, v[ 0 ], v[ 1 ] ) );
     };
 
     switch ( opcode )
@@ -650,14 +638,15 @@ void Evaluator::evaluate( State &state,
             return save( ( v[ 0 ] + offset ).simplify() );
         }
 
-        case Opcode::ADD: return binary( operator+ );
-        case Opcode::SUB: return binary( operator- );
-        case Opcode::MUL: return binary( operator* );
-        case Opcode::AND: return binary( operator& );
-        case Opcode::OR:  return binary( operator| );
-        case Opcode::XOR: return binary( operator^ );
-        case Opcode::SHL: return binary( shl );
-        case Opcode::SHR: return binary( sign ? ashr : lshr );
+        case Opcode::ADD:
+        case Opcode::SUB:
+        case Opcode::MUL:
+        case Opcode::AND:
+        case Opcode::OR:
+        case Opcode::XOR:
+        case Opcode::SHL:
+        case Opcode::SHR:
+            return binary();
 
         case Opcode::NEG:
         {
@@ -678,7 +667,7 @@ void Evaluator::evaluate( State &state,
         case Opcode::DIV:
         {
             if ( floating )
-                return binary( operator/ );
+                return binary();
 
             const auto op = sign ? Op::SDiv : Op::UDiv;
             return divide( op );
@@ -689,12 +678,13 @@ void Evaluator::evaluate( State &state,
             return divide( op );
         }
 
-        case Opcode::EQUAL:         return compare( eq );
-        case Opcode::UNEQUAL:       return compare( distinct );
-        case Opcode::LESS:          return compare( sign ? slt : ult );
-        case Opcode::LESS_EQUAL:    return compare( sign ? sle : ule );
-        case Opcode::GREATER:       return compare( sign ? sgt : ugt );
-        case Opcode::GREATER_EQUAL: return compare( sign ? sge : uge );
+        case Opcode::EQUAL:
+        case Opcode::UNEQUAL:
+        case Opcode::LESS:
+        case Opcode::LESS_EQUAL:
+        case Opcode::GREATER:
+        case Opcode::GREATER_EQUAL:
+            return compare();
 
         case Opcode::I2F:
             return save( integer_to_floating( state, instr, v[ 0 ] ) );

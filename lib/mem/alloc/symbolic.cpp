@@ -185,7 +185,10 @@ Expr SymbolicAllocator::deallocate( const Expr &ptr )
 {
     check_pointer( ptr );
     auto &ctx = *_ctx;
-    auto valid = ptr == ctx.bv_zero( _layout.ptr_bits );
+    auto valid = ( ptr == ctx.bv_zero( _layout.ptr_bits ) ).simplify();
+    if ( valid.is_true() )
+        return valid;
+
     auto next = _allocations;
 
     for ( std::size_t i = 0; i < next.size(); ++i )
@@ -197,7 +200,8 @@ Expr SymbolicAllocator::deallocate( const Expr &ptr )
         const auto match = allocation.present && ( ptr == allocation.base );
         valid = valid || ( match && allocation.alive );
         auto alive = ( allocation.alive && !match ).simplify();
-        next.mutate( i ).alive = std::move( alive );
+        if ( !alive.identical( allocation.alive ) )
+            next.mutate( i ).alive = std::move( alive );
     }
 
     valid = valid.simplify();

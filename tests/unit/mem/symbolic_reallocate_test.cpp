@@ -1,6 +1,6 @@
 #include "framework.hpp"
 #include "fixture/combinations.hpp"
-#include "fixture/symbolic_reallocate.hpp"
+#include "fixture/symbolic_bulk.hpp"
 
 
 namespace sala::sym::test
@@ -11,7 +11,7 @@ SYMSALA_TEST( exact_prefix_and_growth )
     for_subtests( combinations( pointer_widths ),
         [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto old = f.allocate( 8, mem::StorageDuration::Heap,
             mem::InitialContents::Uninitialized );
@@ -91,7 +91,7 @@ SYMSALA_TEST( allocation_sizes_and_bases )
     for_subtests( combinations( pointer_widths ),
         [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto prefix_size = f.extent();
         const auto old_size = f.extent();
@@ -152,7 +152,7 @@ SYMSALA_TEST( conditional_initializedness )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto old = f.allocate( 2, mem::StorageDuration::Heap,
             mem::InitialContents::Uninitialized );
@@ -202,7 +202,7 @@ SYMSALA_TEST( unsigned_prefix_minimum )
     for_subtests( combinations( pointer_widths ),
         [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto size = f.extent();
         f.path.push_back( size == bv_power_of_two( f.ctx, bits - 1, bits ) );
@@ -243,7 +243,7 @@ SYMSALA_TEST( aliases_and_lifetimes )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto first = f.allocate( 2 );
         const auto second = f.allocate( 2 );
@@ -319,7 +319,7 @@ SYMSALA_TEST( zero_size_at_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto old = f.allocate( f.memory.layout().max(),
             mem::StorageDuration::Heap, mem::InitialContents::Uninitialized );
@@ -366,7 +366,7 @@ SYMSALA_TEST( null_source )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto old = f.allocate( f.memory.layout().max(), mem::StorageDuration::Heap,
             mem::InitialContents::Uninitialized );
@@ -407,7 +407,7 @@ SYMSALA_TEST( wide_extent_failure )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto old = f.allocate( 4 );
         f.store( old, f.ctx.bv_val( 41, 32 ) );
@@ -443,7 +443,7 @@ SYMSALA_TEST( narrow_extent_capacity )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         f.allocate( f.memory.layout().max() - 4, mem::StorageDuration::Heap,
             mem::InitialContents::Uninitialized );
@@ -493,7 +493,7 @@ SYMSALA_TEST( internal_copy_permissions )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         const auto size = f.extent();
         f.path.push_back( uge( size, f.pointer( 2 ) ) && ule( size, f.pointer( 4 ) ) );
@@ -533,7 +533,7 @@ SYMSALA_TEST( absent_allocation )
 {
     for_pointer_widths( [ & ]( u32 bits )
     {
-        SymbolicReallocateFixture f( bits );
+        SymbolicBulkFixture f( bits );
 
         f.allocate( f.memory.layout().max() - 1, mem::StorageDuration::Heap,
             mem::InitialContents::Uninitialized );

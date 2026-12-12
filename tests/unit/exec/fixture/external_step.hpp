@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/fixture/query_failure.hpp"
+#include "exec/fixture/memory_outcomes.hpp"
 #include "core/config.hpp"
 #include "exec/external/step.hpp"
 #include "exec/mem/memory.hpp"
@@ -48,38 +49,19 @@ struct ExternalStepFixture : QueryFailureFixture
     Expr allocate( u64 bytes,
         mem::InitialContents contents = mem::InitialContents::Zero )
     {
-        auto arms = memory.allocate( *state, mem::AllocRequest{
-            .size = pointer( bytes ), .contents = contents } );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = arms.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( arms[ 0 ].result.has_value() );
-
-        return arms[ 0 ].result.value().base;
+        return memory_value( memory.allocate( *state,
+            { .size = pointer( bytes ), .contents = contents } ) ).base;
     }
 
     void store( exec::State &state, const Expr &address,
         u64 bytes, const Expr &value )
     {
-        const auto arms = memory.store( state, address, bytes, value );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = arms.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( arms[ 0 ].result.has_value() );
+        memory_value( memory.store( state, address, bytes, value ) );
     }
 
     Expr load( exec::State &state, const Expr &address, u64 bytes )
     {
-        auto arms = memory.load( state, address, bytes );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = arms.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( arms[ 0 ].result.has_value() );
-
-        return std::move( arms[ 0 ].result.value() );
+        return memory_value( memory.load( state, address, bytes ) );
     }
 
     void start( ExternalStepCase which )

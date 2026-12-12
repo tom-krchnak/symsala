@@ -85,14 +85,14 @@ struct SymbolicAllocatorFixture : MemoryFixture
         } );
     }
 
-    template< typename T >
-    Expr success_guard( const mem::Memory::Step< T > &step )
+    template< typename T, typename Predicate >
+    Expr guard_where( const mem::Memory::Step< T > &step, Predicate matches )
     {
         auto guard = ctx.bool_val( false );
 
         for ( u64 i = 0; i < step.size(); ++i )
         {
-            if ( step[ i ].is_success() )
+            if ( matches( step[ i ] ) )
                 guard = guard || step[ i ].guard;
         }
 
@@ -100,17 +100,25 @@ struct SymbolicAllocatorFixture : MemoryFixture
     }
 
     template< typename T >
+    Expr success_guard( const mem::Memory::Step< T > &step )
+    {
+        return guard_where( step,
+            [ ]( const auto &outcome ) { return outcome.is_success(); } );
+    }
+
+    template< typename T >
     Expr fault_guard( const mem::Memory::Step< T > &step, mem::FaultKind kind )
     {
-        auto guard = ctx.bool_val( false );
+        return guard_where( step, [ kind ]( const auto &outcome )
+            { return outcome.is_fault() && outcome.fault().kind == kind; } );
+    }
 
-        for ( u64 i = 0; i < step.size(); ++i )
-        {
-            if ( step[ i ].is_fault() && step[ i ].fault().kind == kind )
-                guard = guard || step[ i ].guard;
-        }
-
-        return guard.simplify();
+    template< typename T >
+    Expr incomplete_guard( const mem::Memory::Step< T > &step, mem::IncompleteKind kind )
+    {
+        return guard_where( step, [ kind ]( const auto &outcome )
+            { return outcome.is_incomplete()
+                && outcome.incomplete().kind == kind; } );
     }
 
     template< typename T >

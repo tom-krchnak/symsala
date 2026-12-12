@@ -83,28 +83,19 @@ SYMSALA_TEST( synchronous_external_effects_preserve_publication_and_terminal_cur
                         .expected = std::to_string( published ),
                     } );
 
-                    const auto &pc = record.at( "frames" ).as_array().back()
-                        .as_object().at( "pc" ).as_object();
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = pc.at( "function" ).as_int64(),
-                        .expected = f.main,
-                    } );
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = pc.at( "instruction" ).as_int64(),
-                        .expected = 2u,
-                    } );
+                    const auto &frame = record.at( "frames" ).as_array().back();
+                    const auto pc = trace_pc( frame.as_object().at( "pc" ) );
+                    check_trace_pc( pc, { .func = f.main, .block = 0, .instr = 2 } );
+
                     SYMSALA_CHECK( !record.contains( "external" ) );
                     ++published;
                 }
 
                 if ( !allocates && trace_type( record, "state_status" ) )
                 {
-                    const auto &pc = record.at( "frames" ).as_array().back()
-                        .as_object().at( "pc" ).as_object();
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = pc.at( "instruction" ).as_int64(),
-                        .expected = 1u,
-                    } );
+                    const auto &frame = record.at( "frames" ).as_array().back();
+                    const auto pc = trace_pc( frame.as_object().at( "pc" ) );
+                    check_trace_pc( pc, { .func = f.main, .block = 0, .instr = 1 } );
 
                     ++terminal;
                 }

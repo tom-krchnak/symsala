@@ -1,6 +1,7 @@
 #pragma once
 
 #include "framework.hpp"
+#include "exec/fixture/memory_outcomes.hpp"
 #include "core/config.hpp"
 #include "exec/branch/folder.hpp"
 #include "exec/query/queries.hpp"
@@ -96,24 +97,13 @@ struct BranchFolderFixture
 
     Expr allocate()
     {
-        auto outcomes = memory.allocate( state,
-            mem::AllocRequest{ .size = ctx.bv_one( config.layout.ptr_bits ) } );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = outcomes.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( outcomes.front().result.has_value() );
-        return outcomes.front().result.value().base;
+        return memory_value( memory.allocate( state,
+            { .size = ctx.bv_one( config.layout.ptr_bits ) } ) ).base;
     }
 
     void store( const Expr &address, u64 value )
     {
-        auto outcomes = memory.store( state, address, 1, ctx.bv_val( value, 8 ) );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = outcomes.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( outcomes.front().result.has_value() );
+        memory_value( memory.store( state, address, 1, ctx.bv_val( value, 8 ) ) );
     }
 
     Expr destination( const exec::State &image )

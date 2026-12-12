@@ -63,17 +63,10 @@ SYMSALA_TEST( external_continuations_are_published_at_the_call_until_completion 
 
                 const auto &frames = record.at( "frames" ).as_array();
                 SYMSALA_CHECK( !frames.empty() );
-                const auto &pc = frames.back().as_object().at( "pc" ).as_object();
+                const auto pc = trace_pc( frames.back().as_object().at( "pc" ) );
                 if ( record.contains( "external" ) )
                 {
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = pc.at( "function" ).as_int64(),
-                        .expected = call.main,
-                    } );
-                    SYMSALA_CHECK_EQUAL( {
-                        .actual = pc.at( "instruction" ).as_int64(),
-                        .expected = 3u,
-                    } );
+                    check_trace_pc( pc, { .func = call.main, .block = 0, .instr = 3 } );
                     SYMSALA_CHECK_EQUAL( {
                         .actual = record.at( "external" ).as_object()
                             .at( "offset" ).as_string(),
@@ -86,8 +79,7 @@ SYMSALA_TEST( external_continuations_are_published_at_the_call_until_completion 
 
                     ++continuations;
                 }
-                else if ( pc.at( "function" ).as_int64() == call.main
-                    && pc.at( "instruction" ).as_int64() == 4 )
+                else if ( pc.func == call.main && pc.instr == 4 )
                 {
                     SYMSALA_CHECK_EQUAL( {
                         .actual = record.at( "depth" ).as_string(),
@@ -178,11 +170,10 @@ SYMSALA_TEST( external_forks_publish_ordered_continuation_and_advance_outcomes )
                     .expected = published == 0,
                 } );
 
-                const auto &pc = record.at( "frames" ).as_array().back()
-                    .as_object().at( "pc" ).as_object();
-                SYMSALA_CHECK_EQUAL( {
-                    .actual = pc.at( "instruction" ).as_int64(),
-                    .expected = 11 + published,
+                const auto &frame = record.at( "frames" ).as_array().back();
+                const auto pc = trace_pc( frame.as_object().at( "pc" ) );
+                check_trace_pc( pc,
+                    { .func = call.main, .block = 0, .instr = 11 + published,
                 } );
 
                 ++published;

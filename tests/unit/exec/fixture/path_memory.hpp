@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/fixture/path_sharing.hpp"
+#include "exec/fixture/memory_outcomes.hpp"
 #include "core/config.hpp"
 #include "exec/branch/transitions.hpp"
 #include "exec/mem/memory.hpp"
@@ -16,15 +17,10 @@ struct PathMemoryFixture : PathSharingFixture
         , config{ .layout = { .ptr_bits = bits } }
     {
         state = &states.create( memory.initial() );
-        auto allocated = memory.allocate( *state, mem::AllocRequest{
-            .size = ctx.bv_val( 16, bits ), .contents = mem::InitialContents::Zero } );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = allocated.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( allocated.front().result.has_value() );
-
-        address = allocated.front().result.value().base;
+        address = memory_value( memory.allocate( *state, {
+            .size = ctx.bv_val( 16, bits ),
+            .contents = mem::InitialContents::Zero
+        } ) ).base;
         state->path_cond = path;
         exec::BranchTransitions branches( states, queries );
         const auto arms = branches.apply( *state, { guard, 0, 1 } );

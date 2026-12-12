@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/fixture/query_failure.hpp"
+#include "exec/fixture/memory_outcomes.hpp"
 #include "core/config.hpp"
 #include "exec/eval/eval.hpp"
 
@@ -76,13 +77,8 @@ struct CallOperandsFixture : QueryFailureFixture
         for ( u64 i = 0; i < constant_count; ++i )
         {
             const auto address = allocate( bytes( i ) );
-            auto stored = memory.store( state, address, bytes( i ),
-                ctx.bv_val( value( i ), bytes( i ) * 8 ) );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = stored.size(),
-                .expected = 1u,
-            } );
-            SYMSALA_CHECK( stored.front().result.has_value() );
+            memory_value( memory.store( state, address, bytes( i ),
+                ctx.bv_val( value( i ), bytes( i ) * 8 ) ) );
 
             bindings->constants.push_back( address );
         }
@@ -101,14 +97,7 @@ struct CallOperandsFixture : QueryFailureFixture
             .duration = mem::StorageDuration::Global
         };
 
-        auto outcomes = memory.allocate( state, request );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = outcomes.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( outcomes.front().result.has_value() );
-
-        return outcomes.front().result.value().base;
+        return memory_value( memory.allocate( state, request ) ).base;
     }
 
     void replace_address( u64 index, Expr address )

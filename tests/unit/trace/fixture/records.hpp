@@ -1,6 +1,7 @@
 #pragma once
 
 #include "framework.hpp"
+#include "core/program.hpp"
 
 #include <boost/json.hpp>
 
@@ -9,6 +10,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 
@@ -37,6 +39,27 @@ inline TraceRecords trace_records( const std::filesystem::path &path )
     }
 
     return records;
+}
+
+inline ProgramLocation trace_pc( const boost::json::value &value )
+{
+    const auto &pc = value.as_object();
+    const auto number = [ & ]( const char *field )
+    {
+        const auto &entry = pc.at( field );
+        SYMSALA_CHECK( entry.is_int64() || entry.is_uint64() );
+        return boost::json::value_to< u32 >( entry );
+    };
+
+    return { number( "function" ), number( "block" ), number( "instruction" ) };
+}
+
+inline void check_trace_pc( ProgramLocation actual, ProgramLocation expected )
+{
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::tie( actual.func, actual.block, actual.instr ),
+        .expected = std::tie( expected.func, expected.block, expected.instr ),
+    } );
 }
 
 inline bool trace_type( const boost::json::object &record, std::string_view type )

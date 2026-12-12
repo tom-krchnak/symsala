@@ -187,19 +187,7 @@ SYMSALA_TEST( trace_terminal_snapshots_match_owned_diagnostics_after_state_recla
             } );
             SYMSALA_CHECK( terminal.location.has_value() );
 
-            const auto &pc = record.at( "terminal_pc" ).as_object();
-            SYMSALA_CHECK_EQUAL( {
-                .actual = boost::json::value_to< u32 >( pc.at( "function" ) ),
-                .expected = terminal.location->func
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = boost::json::value_to< u32 >( pc.at( "block" ) ),
-                .expected = terminal.location->block
-            } );
-            SYMSALA_CHECK_EQUAL( {
-                .actual = boost::json::value_to< u32 >( pc.at( "instruction" ) ),
-                .expected = terminal.location->instr
-            } );
+            check_trace_pc( trace_pc( record.at( "terminal_pc" ) ), *terminal.location );
             SYMSALA_CHECK( record.at( "memory" ).as_object().at( "storage" ).as_string()
                 != "released" );
 

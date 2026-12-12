@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/fixture/query_failure.hpp"
+#include "exec/fixture/memory_outcomes.hpp"
 #include "core/config.hpp"
 #include "fixture/memory_inspection.hpp"
 #include "fixture/helpers.hpp"
@@ -34,27 +35,16 @@ struct PathFixedStoreFixture : QueryFailureFixture, MemoryInspection
 
     Expr allocate( u64 bytes, mem::Permissions permissions = {} )
     {
-        const auto outcomes = memory.allocate( *state, {
+        return memory_value( memory.allocate( *state, {
             .size = pointer( bytes ),
             .contents = mem::InitialContents::Zero,
             .permissions = permissions,
-        } );
-        SYMSALA_CHECK_EQUAL( {
-            .actual = outcomes.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( outcomes[ 0 ].result.has_value() );
-        return outcomes[ 0 ].result.value().base;
+        } ) ).base;
     }
 
     exec::State &check_single_success( const exec::MemoryOutcomes< Unit > &outcomes )
     {
-        SYMSALA_CHECK_EQUAL( {
-            .actual = outcomes.size(),
-            .expected = 1u,
-        } );
-        SYMSALA_CHECK( outcomes[ 0 ].result.has_value() );
-        return *outcomes[ 0 ].state;
+        return *single_memory_success( outcomes ).state;
     }
 
     mem::StoreSpec spec( const Expr &enable )

@@ -14,6 +14,7 @@ namespace sala::sym::test
 struct MemoryFixture : MemoryInspection
 {
     using MemoryInspection::allocator;
+    using MemoryInspection::live_base;
     using MemoryInspection::storage;
 
     mem::Allocator &allocator()
@@ -39,6 +40,11 @@ struct MemoryFixture : MemoryInspection
     u64 pointer_bytes() const
     {
         return test::pointer_bytes( memory.layout().ptr_bits );
+    }
+
+    Expr live_base( const mem::State &source, const Expr &base )
+    {
+        return MemoryInspection::live_base( source, memory.layout(), base );
     }
 
     Expr symbolic_pointer( std::string_view name = "address" )

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "framework.hpp"
+#include "exec/fixture/memory_outcomes.hpp"
 #include "exec/mem/memory.hpp"
 
 namespace sala::sym::test
@@ -12,59 +12,45 @@ struct MemoryDriver : exec::MemoryAccess
     using MemoryAccess::load;
     using MemoryAccess::store;
 
-    template< typename T >
-    static T value( exec::MemoryOutcomes< T > arms )
-    {
-        SYMSALA_CHECK_EQUAL( {
-            .actual = arms.size(),
-            .expected = 1u,
-        } );
-        auto &result = arms.front().result;
-        if ( !result.has_value() )
-            throw ERROR( result.error().reason() );
-
-        return std::move( result.value() );
-    }
-
     Expr allocate( exec::State &state, const mem::AllocRequest &request )
     {
-        return value( MemoryAccess::allocate( state, request ) ).base;
+        return memory_value( MemoryAccess::allocate( state, request ) ).base;
     }
 
     void deallocate( exec::State &state, const Expr &address )
     {
-        value( MemoryAccess::deallocate( state, address ) );
+        memory_value( MemoryAccess::deallocate( state, address ) );
     }
 
     void copy( exec::State &state, const Expr &dst, const Expr &src,
         const Expr &extent, mem::OverlapPolicy overlap )
     {
-        value( MemoryAccess::copy( state, dst, src, extent, overlap ) );
+        memory_value( MemoryAccess::copy( state, dst, src, extent, overlap ) );
     }
 
     void fill( exec::State &state, const Expr &dst, const Expr &expr, const Expr &extent )
     {
-        value( MemoryAccess::fill( state, dst, expr, extent ) );
+        memory_value( MemoryAccess::fill( state, dst, expr, extent ) );
     }
 
     Expr reallocate( exec::State &state, const Expr &address, const Expr &extent )
     {
-        return value( MemoryAccess::reallocate( state, address, extent ) );
+        return memory_value( MemoryAccess::reallocate( state, address, extent ) );
     }
 
     void symbolize( exec::State &state, const Expr &address, const Expr &extent )
     {
-        value( MemoryAccess::symbolize( state, address, extent ) );
+        memory_value( MemoryAccess::symbolize( state, address, extent ) );
     }
 
     Expr load( exec::State &state, const Expr &address, u64 bytes )
     {
-        return value( MemoryAccess::load( state, address, bytes ) );
+        return memory_value( MemoryAccess::load( state, address, bytes ) );
     }
 
     void store( exec::State &state, const Expr &address, u64 bytes, const Expr &expr )
     {
-        value( MemoryAccess::store( state, address, bytes, expr ) );
+        memory_value( MemoryAccess::store( state, address, bytes, expr ) );
     }
 };
 

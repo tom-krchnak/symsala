@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/error.hpp"
+#include "search/types.hpp"
 
 #include <charconv>
 #include <cstdint>
@@ -18,9 +19,10 @@ inline const char *usage()
         "  --generate-tests     Publish concrete error-call tests immediately\n"
         "  --source file.c      Original C source for generated test metadata\n"
         "  --data-model model   LP64 or ILP32 (required with --generate-tests)\n"
-        "  --search strategy    dfs (default), bfs, astar, progress-astar, or astar2\n"
-        "                       A* modes require an error-call property\n"
-        "                       astar can try bounded DFS at a fork in nonreturning input loops\n"
+        "  --search strategy    dfs (default), bfs, astar, astar2,\n"
+        "                       scout:dfs,astar, or scout:greedy,astar\n"
+        "                       A* modes require an error-call property; astar is always plain A*\n"
+        "                       Scouts run first for 75s or 2000000 selections, then hand off to A*\n"
         "                       On Linux, eligible error-call runs try bounded scalar input loops first\n"
         "  --allocation-failure policy  never (default) or may-fail; may-fail cannot generate tests\n"
         "  --trace file         Write an exclusive-create bounded diagnostic JSONL trace\n"
@@ -112,10 +114,7 @@ inline Options parse_options( int argc, char **argv )
         else if ( arg == "--search" )
         {
             value( opts.search );
-            const bool valid_strategy = opts.search == "dfs" || opts.search == "bfs"
-                || opts.search == "astar" || opts.search == "progress-astar" || opts.search == "astar2";
-            if ( !valid_strategy )
-                throw ERROR( "--search expects dfs, bfs, astar, progress-astar, or astar2" );
+            (void) sala::sym::search::parse_strategy( opts.search );
         }
         else if ( arg == "--allocation-failure" )
         {

@@ -3,7 +3,8 @@
 #include "fixture/state_lifetime.hpp"
 #include "search/bfs.hpp"
 #include "search/dfs.hpp"
-#include "search/progress_astar.hpp"
+#include "search/astar.hpp"
+#include "search/greedy.hpp"
 #include "search/scouted.hpp"
 
 #include <algorithm>
@@ -600,10 +601,7 @@ SYMSALA_TEST( terminal_transition_allocation_failure_preserves_counters_status_a
 
 SYMSALA_TEST( all_search_queues_can_outlive_reclaimed_state_objects_without_dereferencing_them )
 {
-    const std::array strategies = { search::Strategy::DFS, search::Strategy::BFS,
-        search::Strategy::AStar, search::Strategy::ProgressAStar, search::Strategy::AStar2 };
-
-    for_subtests( combinations( strategies ),
+    for_subtests( combinations( search::all_strategies ),
         [ & ]( search::Strategy strategy )
     {
         LiveQueueFixture f;
@@ -658,13 +656,15 @@ SYMSALA_TEST( all_search_queues_can_outlive_reclaimed_state_objects_without_dere
     } );
 }
 
-SYMSALA_TEST( progress_astar_rescores_using_copied_depth_after_queued_state_destruction )
+SYMSALA_TEST( greedy_scout_handoff_drops_reclaimed_state_objects )
 {
     LiveQueueFixture f;
     auto &retired = f.create( 100 );
     auto &live = f.create( 1 );
     const auto retired_id = retired.id;
-    search::ProgressAStar< DispatchClock > searcher( Program( f.program ), "reach_error" );
+    search::Scouted< search::AStar, search::Greedy, 75, 2'000'000, DispatchClock > searcher(
+        f.states, search::AStar( Program( f.program ), "reach_error" ),
+        search::Greedy( Program( f.program ), "reach_error" ) );
     DispatchClock::time = {};
     searcher.start( retired );
     {
@@ -674,15 +674,15 @@ SYMSALA_TEST( progress_astar_rescores_using_copied_depth_after_queued_state_dest
 
     f.states.set_status( retired, exec::State::Status::Infeasible );
     f.states.reclaim_terminal_states();
-    DispatchClock::time += std::chrono::seconds( 90 );
+    DispatchClock::time += std::chrono::seconds( 75 );
 
     SYMSALA_CHECK_EQUAL( {
         .actual = searcher.take(),
         .expected = live.id
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = searcher.take(),
-        .expected = retired_id
+        .actual = f.states.find( retired_id ),
+        .expected = nullptr
     } );
     SYMSALA_CHECK( !searcher.take() );
 }
@@ -696,9 +696,8 @@ SYMSALA_TEST( scout_handoff_resolves_ids_and_drops_retired_work_including_an_emp
         auto &first = f.create();
         auto &second = f.create();
         const auto first_id = first.id, second_id = second.id;
-        search::Scouted< search::AStar, search::DFS, 0 > searcher( f.states,
-            search::AStar( Program( f.program ), "reach_error" ), {},
-            []( const auto &, view< exec::State * > children ) { return children.size() == 2; } );
+        search::Scouted< search::AStar, search::DFS, 75, 1 > searcher( f.states,
+            search::AStar( Program( f.program ), "reach_error" ), {} );
 
         searcher.start( root );
         SYMSALA_CHECK_EQUAL( {

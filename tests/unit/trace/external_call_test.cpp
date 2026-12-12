@@ -8,12 +8,10 @@ namespace sala::sym::test
 
 SYMSALA_TEST( synchronous_external_effects_preserve_publication_and_terminal_cursors )
 {
-    const std::array strategies = { search::Strategy::DFS, search::Strategy::BFS,
-        search::Strategy::AStar, search::Strategy::ProgressAStar, search::Strategy::AStar2 };
     const std::array names = { "calloc", "exit", "abort", "__assert_fail" };
     const std::array runs = { 0u, 1u };
 
-    for_subtests( combinations( pointer_widths, strategies, names ),
+    for_subtests( combinations( pointer_widths, search::all_strategies, names ),
         [ & ]( u32 bits, auto strategy, const char *name )
     {
         ExternalCallTraceFixture f( bits, name );

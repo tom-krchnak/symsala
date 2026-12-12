@@ -1,8 +1,11 @@
 #include "framework.hpp"
 #include "fixture/search.hpp"
+#include "fixture/scouted.hpp"
 #include "exec/fixture/executor.hpp"
 #include "search/target_distances.hpp"
-#include "search/progress_astar.hpp"
+#include "search/astar.hpp"
+#include "search/scouted.hpp"
+#include "search/greedy.hpp"
 
 #include <string_view>
 
@@ -28,15 +31,31 @@ SYMSALA_TEST( strategy_names )
         .expected = "astar",
     } );
     SYMSALA_CHECK_EQUAL( {
-        .actual = std::string_view( search::to_string( search::Strategy::ProgressAStar ) ),
-        .expected = "progress-astar",
+        .actual = std::string_view( search::to_string( search::Strategy::ScoutDFS ) ),
+        .expected = "scout:dfs,astar",
+    } );
+    SYMSALA_CHECK_EQUAL( {
+        .actual = std::string_view( search::to_string( search::Strategy::ScoutGreedy ) ),
+        .expected = "scout:greedy,astar",
     } );
     SYMSALA_CHECK_EQUAL( {
         .actual = std::string_view( search::to_string( search::Strategy::AStar2 ) ),
         .expected = "astar2",
     } );
+    for ( const auto strategy : search::all_strategies )
+    {
+        SYMSALA_CHECK_EQUAL( {
+            .actual = search::parse_strategy( search::to_string( strategy ) ),
+            .expected = strategy,
+        } );
+    }
+
     SYMSALA_CHECK_THROWS_AS( exc::Error,
         search::to_string( static_cast< search::Strategy >( 99 ) ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        search::parse_strategy( "scout:dfs,bfs" ) );
+    SYMSALA_CHECK_THROWS_AS( exc::Error,
+        search::parse_strategy( "scout:greedy,astar,dfs" ) );
 }
 
 SYMSALA_TEST( cfg_target_distance )
@@ -377,27 +396,22 @@ SYMSALA_TEST( queue_order )
     } );
 }
 
-SYMSALA_TEST( progress_astar_deadline_and_retention )
+SYMSALA_TEST( greedy_scout_deadline_and_retention )
 {
-    SearchFixture f;
-    const auto main = f.function();
-    const auto target = f.function( "reach_error" );
-    const auto done = f.block( main );
-    f.emit( main, 0, Opcode::NOP );
-    f.emit( main, 0, Opcode::NOP );
-    f.emit( main, 0, Opcode::CALL, "f", { target } );
-    f.emit( main, done, Opcode::RET );
-
+    ScoutedFixture f;
+    const auto main = f.goal.func;
     const Program program( f.program );
-    search::ProgressAStar< DispatchClock > search( program, "reach_error" );
-    auto far = f.pending( 0, { { main, 0, 0 } } );       // h=2, f=2
-    auto deep = f.pending( 1, { { main, 0, 2 } } );      // h=0, f=90
-    auto second = f.pending( 2, { { main, 0, 2 } } );    // h=0, f=20
-    auto held = f.pending( 3, { { main, 0, 2 } } );      // h=0, f=50
-    auto near = f.pending( 4, { { main, 0, 1 } } );      // h=1, f=2
-    auto twin = f.pending( 5, { { main, 0, 1 } } );
-    auto later = f.pending( 6, { { main, 0, 1 } } );
-    auto unreachable = f.pending( 7, { { main, done, 0 } } );
+    search::Scouted< search::AStar, search::Greedy, 75, 2'000'000, DispatchClock > search(
+        f.states, search::AStar( program, "reach_error" ),
+        search::Greedy( program, "reach_error" ) );
+    auto &far = f.pending( 0, { { main, 0, 0 } } );       // h=2, f=2
+    auto &deep = f.pending( 1, { { main, 0, 2 } } );      // h=0, f=90
+    auto &second = f.pending( 2, { { main, 0, 2 } } );    // h=0, f=20
+    auto &held = f.pending( 3, { { main, 0, 2 } } );      // h=0, f=50
+    auto &near = f.pending( 4, { { main, 0, 1 } } );      // h=1, f=2
+    auto &twin = f.pending( 5, { { main, 0, 1 } } );
+    auto &later = f.pending( 6, { { main, 0, 1 } } );
+    auto &unreachable = f.pending( 7, { f.unreachable } );
     deep.depth = 90;
     second.depth = 20;
     held.depth = 50;
@@ -411,7 +425,7 @@ SYMSALA_TEST( progress_astar_deadline_and_retention )
         .actual = search.take(),
         .expected = deep.id
     } );  // FIFO at h=0, regardless of depth
-    DispatchClock::time += std::chrono::milliseconds( 89999 );
+    DispatchClock::time += std::chrono::milliseconds( 74'999 );
     SYMSALA_CHECK_EQUAL( {
         .actual = search.take(),
         .expected = second.id
@@ -439,11 +453,9 @@ SYMSALA_TEST( progress_astar_deadline_and_retention )
     } );
 
     // Same pending states: the existing modes have distinct, unchanged orders.
-    ExecStatistics statistics;
-    exec::StateManager states( statistics );
     for ( auto strategy : { search::Strategy::AStar, search::Strategy::DFS } )
     {
-        auto baseline = make_searcher( { strategy }, program, "reach_error", states );
+        auto baseline = make_searcher( { strategy }, program, "reach_error", f.states );
         baseline->start( far );
         baseline->update( far, siblings );
         SYMSALA_CHECK_EQUAL( {
@@ -629,8 +641,8 @@ SYMSALA_TEST( target_requirement )
     const auto main = f.function();
     f.emit( main, 0, Opcode::RET );
 
-    for ( auto strategy : { search::Strategy::AStar, search::Strategy::ProgressAStar,
-            search::Strategy::AStar2 } )
+    for ( auto strategy : { search::Strategy::AStar, search::Strategy::ScoutDFS,
+            search::Strategy::ScoutGreedy, search::Strategy::AStar2 } )
     {
         f.config.analysis = Verification{};
         f.config.search.strategy = strategy;

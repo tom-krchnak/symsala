@@ -1,4 +1,5 @@
-// RUN: %symsala_case --search progress-astar --source "%s" --work-dir "%t" --expect covered
+// RUN: %symsala_case --search scout:dfs,astar --source "%s" --work-dir "%t.dfs" --expect covered
+// RUN: %symsala_case --search scout:greedy,astar --source "%s" --work-dir "%t.greedy" --expect covered
 
 extern unsigned int __VERIFIER_nondet_uint(void);
 volatile unsigned int error_marker;

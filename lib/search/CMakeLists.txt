@@ -9,10 +9,10 @@ target_sources(symsala-lib
         finite/probe.cpp
         dfs.hpp
         bfs.hpp
-        progress_astar.hpp
         scouted.hpp
+        best_first.hpp
         astar.hpp
-        astar.cpp
+        greedy.hpp
         astar2.hpp
         astar2.cpp
         visit_counts.hpp

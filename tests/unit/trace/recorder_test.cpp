@@ -235,7 +235,7 @@ SYMSALA_TEST( trace_observers_reset_cleanly_between_runs )
 
 SYMSALA_TEST( trace_records_dfs_and_astar_coverage_without_policy_changes )
 {
-    for ( const auto strategy : { search::Strategy::DFS, search::Strategy::AStar } )
+    for ( const auto strategy : search::all_strategies )
     {
         TraceFixture f( 64, true );
         f.config.search.strategy = strategy;
@@ -248,7 +248,7 @@ SYMSALA_TEST( trace_records_dfs_and_astar_coverage_without_policy_changes )
         const auto records = f.records();
         SYMSALA_CHECK_EQUAL( {
             .actual = records.front().at( "search" ).as_string(),
-            .expected = strategy == search::Strategy::DFS ? "dfs" : "astar",
+            .expected = search::to_string( strategy ),
         } );
         SYMSALA_CHECK_EQUAL( {
             .actual = records.back().at( "result" ).as_string(),

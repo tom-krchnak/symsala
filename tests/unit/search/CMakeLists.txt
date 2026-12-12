@@ -1,6 +1,5 @@
 add_unit_test(search-bfs bfs_test.cpp)
 add_unit_test(search-astar astar_test.cpp)
 add_unit_test(search-scouted scouted_test.cpp)
-target_sources(search-scouted-test PRIVATE symbols_test.cpp)
 add_unit_test(search-astar2 astar2_test.cpp)
 target_sources(search-astar2-test PRIVATE visit_counts_test.cpp)

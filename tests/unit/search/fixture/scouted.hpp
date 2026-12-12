@@ -11,12 +11,6 @@ struct ScoutedFixture : SearchFixture
 {
     enum class Entry { Clock, Returning, NoBackEdge, MemoryInput, InternalInput };
 
-    struct Symbol
-    {
-        const char *name;
-        bool scouted;
-    };
-
     explicit ScoutedFixture( Entry shape = Entry::Clock,
         const std::string &scalar_name = "__VERIFIER_nondet_uint" )
     {
@@ -58,9 +52,9 @@ struct ScoutedFixture : SearchFixture
         unreachable = { main, done, 0 };
     }
 
-    ptr< Searcher > astar() const
+    ptr< Searcher > make( search::Strategy strategy ) const
     {
-        return make_searcher( { search::Strategy::AStar },
+        return make_searcher( { strategy },
             Program( program ), "reach_error", states );
     }
 

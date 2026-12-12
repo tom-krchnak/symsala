@@ -9,44 +9,31 @@
 namespace sala::sym::search
 {
 
-// One scout window per run. After reset(), the scout accepts updates from a
-// primary-selected parent. drain_pending() empties the scout in publication
-// order (not selection order); adopt_pending() adds to the primary's live queue.
+// One scout window from the start of each run, followed by the primary policy.
+// Handoff preserves pending publication order and resolves IDs through the live
+// state manager; queues must not retain pointers to reclaimable state objects.
 template< typename Primary, typename Scout, u32 TimeLimitSeconds = 75,
     u64 SelectionLimit = 2'000'000, typename Clock = std::chrono::steady_clock >
 struct Scouted final : Searcher
 {
-    using Trigger = bool ( * )( const Primary &, view< exec::State * > );
-
-    Scouted( const exec::StateManager &states, Primary primary,
-            Scout scout, Trigger trigger )
+    Scouted( const exec::StateManager &states, Primary primary, Scout scout )
         : _states( states )
         , _primary( std::move( primary ) )
         , _scout( std::move( scout ) )
-        , _trigger( trigger )
-    {
-        ASSERT( _trigger != nullptr, "scouting requires an activation predicate" );
-    }
+    {}
 
     void start( exec::State &initial ) override
     {
-        _phase = Phase::Waiting;
+        _scouting = true;
         _remaining = SelectionLimit;
-        _scout.reset();
-        _primary.start( initial );
+        _deadline = Clock::now() + std::chrono::seconds( TimeLimitSeconds );
+        _primary.reset();
+        _scout.start( initial );
     }
 
     void update( const exec::State &parent, view< exec::State * > successors ) override
     {
-        const bool activate = _phase == Phase::Waiting
-            && _trigger( _primary, successors );
-        if ( activate )
-        {
-            _phase = Phase::Scouting;
-            _deadline = Clock::now() + std::chrono::seconds( TimeLimitSeconds );
-        }
-
-        if ( _phase == Phase::Scouting )
+        if ( _scouting )
             _scout.update( parent, successors );
         else
             _primary.update( parent, successors );
@@ -54,7 +41,7 @@ struct Scouted final : Searcher
 
     opt< u32 > take() override
     {
-        if ( _phase == Phase::Scouting )
+        if ( _scouting )
         {
             const bool can_scout = !_scout.empty()
                 && _remaining && Clock::now() < _deadline;
@@ -74,7 +61,7 @@ struct Scouted final : Searcher
                 _primary.adopt_pending( pending );
             }
 
-            _phase = Phase::Finished;
+            _scouting = false;
         }
 
         return _primary.take();
@@ -85,14 +72,11 @@ struct Scouted final : Searcher
 
 private:
 
-    enum class Phase { Waiting, Scouting, Finished };
-
     const exec::StateManager &_states;
     Primary _primary;
     Scout _scout;
-    Trigger _trigger;
 
-    Phase _phase = Phase::Waiting;
+    bool _scouting = false;
     u64 _remaining = SelectionLimit;
     typename Clock::time_point _deadline{};
 };

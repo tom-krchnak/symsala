@@ -229,8 +229,8 @@ def main():
     prop.add_argument("--target")
     parser.add_argument("--expect", choices=RESULTS, required=True)
     parser.add_argument("--expect-generation-failure")
-    parser.add_argument("--search", choices=("dfs", "bfs", "astar", "progress-astar", "astar2"),
-        default="dfs")
+    parser.add_argument("--search", choices=("dfs", "bfs", "astar", "astar2",
+        "scout:dfs,astar", "scout:greedy,astar"), default="dfs")
     parser.add_argument("--stderr-contains")
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--testcoca-timeout", type=float, default=120)

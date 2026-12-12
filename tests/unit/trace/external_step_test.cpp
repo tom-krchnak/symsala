@@ -8,11 +8,9 @@ namespace sala::sym::test
 
 SYMSALA_TEST( external_continuations_are_published_at_the_call_until_completion )
 {
-    const std::array strategies = { search::Strategy::DFS, search::Strategy::BFS,
-        search::Strategy::AStar, search::Strategy::ProgressAStar, search::Strategy::AStar2 };
     const std::array runs = { 0u, 1u };
 
-    for_subtests( combinations( pointer_widths, strategies ),
+    for_subtests( combinations( pointer_widths, search::all_strategies ),
         [ & ]( u32 bits, auto strategy )
     {
         OutputFixture f( bits );
@@ -103,11 +101,9 @@ SYMSALA_TEST( external_continuations_are_published_at_the_call_until_completion 
 
 SYMSALA_TEST( external_forks_publish_ordered_continuation_and_advance_outcomes )
 {
-    const std::array strategies = { search::Strategy::DFS, search::Strategy::BFS,
-        search::Strategy::AStar, search::Strategy::ProgressAStar, search::Strategy::AStar2 };
     const std::array runs = { 0u, 1u };
 
-    for_subtests( combinations( pointer_widths, strategies ),
+    for_subtests( combinations( pointer_widths, search::all_strategies ),
         [ & ]( u32 bits, auto strategy )
     {
         OutputFixture f( bits );
